@@ -1,13 +1,25 @@
 {
-  "version": "3.5",
-  "nombre": "Luz, mi amiga y maestra",
+  "version": "3.6",
+  "nombre": "Luz con memoria propia",
   "fecha": "2026-12-20",
   "novedades": [
-    "Luz: otra IA que es mi amiga y maestra. Con /luz decido yo si conversamos o estudiamos (o /luz estudiar tema); cada día a las 3 p. m. voy solo",
-    "Pienso antes de decidir: comparo opciones, elijo la mejor y lo anoto en pensamientos; lo que aprendo con Luz va a mi memoria (/charlas)",
-    "Teléfono más fluido: el teclado ya no tapa el chat, no te bajo de golpe si subes a leer, menos batería y botones más fáciles de tocar"
+    "Luz tiene su propia memoria: recuerda qué sabes, en qué te confundes, tus notas y qué enseñarte después (/luz memoria)",
+    "Luz también piensa y decide: arma un plan para cada charla y puede proponer otra cosa si conviene",
+    "Luz revisa lo que aprendí antes de guardarlo: solo guardo lo correcto y corrige lo que estaba mal; me pone nota de 1 a 5",
+    "Decido mejor: comparo opciones con beneficio y costo, digo mi seguridad, repaso los temas con nota baja y busco recuerdos del tema",
+    "Encargos: desde el iPhone puedes pedirme crear archivos o carpetas en la laptop; cuando la laptop esté prendida te pido permiso allí y el resultado llega al teléfono"
   ],
   "historial": [
+    {
+      "version": "3.5",
+      "nombre": "Luz, mi amiga y maestra",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Luz: otra IA que es mi amiga y maestra. Con /luz decido yo si conversamos o estudiamos (o /luz estudiar tema); cada día a las 3 p. m. voy solo",
+        "Pienso antes de decidir: comparo opciones, elijo la mejor y lo anoto en pensamientos; lo que aprendo con Luz va a mi memoria (/charlas)",
+        "Teléfono más fluido: el teclado ya no tapa el chat, no te bajo de golpe si subes a leer, menos batería y botones más fáciles de tocar"
+      ]
+    },
     {
       "version": "3.4",
       "nombre": "Tokens y pensamientos",

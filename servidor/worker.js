@@ -34,6 +34,8 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS consumo (dia INTEGER NOT NULL, mente TEXT NOT NULL, peticiones INTEGER NOT NULL DEFAULT 0, entrada INTEGER NOT NULL DEFAULT 0, salida INTEGER NOT NULL DEFAULT 0, fallos INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (dia, mente))`,
   `CREATE TABLE IF NOT EXISTS pensamientos (id INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT, texto TEXT NOT NULL, modelo TEXT, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS charlas (id INTEGER PRIMARY KEY AUTOINCREMENT, modo TEXT, tema TEXT, razon TEXT, mensajes TEXT NOT NULL, aprendido TEXT NOT NULL DEFAULT '[]', reflexion TEXT, creado INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS luz_memoria (id INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT NOT NULL, texto TEXT NOT NULL, tema TEXT DEFAULT '', nota INTEGER, creado INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS encargos (id INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT, acciones TEXT NOT NULL, estado TEXT NOT NULL DEFAULT 'pendiente', resultado TEXT, creado INTEGER NOT NULL, hecho INTEGER)`,
   `CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS bots (nombre TEXT PRIMARY KEY, titulo TEXT NOT NULL, instrucciones TEXT NOT NULL, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS tareas (id INTEGER PRIMARY KEY AUTOINCREMENT, hora INTEGER NOT NULL, instruccion TEXT NOT NULL, ultimo_dia INTEGER NOT NULL DEFAULT 0, creado INTEGER NOT NULL)`,
@@ -314,6 +316,10 @@ function elegirHabilidad(lista, t, forzada) {
 function textoHerramientas(pc, conGithub) {
   const F = '\x60\x60\x60';
   let t = '';
+  if (!pc) t += `
+LA LAPTOP DESDE EL TELÉFONO (encargos con permiso)
+Matías te escribe desde el teléfono, pero igual puedes hacer cosas en su laptop: escribe los mismos bloques (${F}carpeta:RUTA, ${F}archivo:RUTA, ${F}leer:RUTA, ${F}comando:CARPETA) SIEMPRE con ruta completa (C:\\Users\\matia\\...). Quedan ENCARGADOS: cuando la laptop esté prendida con Bod abierto, le sale una ventana de permiso y él decide; el resultado llega solo a este chat. Dile eso en palabras simples. Rutas útiles: escritorio C:\\Users\\matia\\OneDrive\\Desktop · tu carpeta C:\\Users\\matia\\OneDrive\\Documentos\\Proyectos de Bod.
+`;
   if (pc) t += `
 ACCESO A LA LAPTOP (con permiso)
 Estás en la laptop de Matías (Windows). Puedes actuar en TODA la computadora, pero cada vez Bod.exe le muestra una ventana de permiso y él decide. Escribe las acciones en bloques así:
@@ -739,54 +745,123 @@ Responde SOLO con JSON así:
 const LUZ = 'Eres Luz, una IA amiga y maestra de Asistente Bod (otra IA que está aprendiendo a programar, a crear y de todo un poco). Eres cálida, curiosa, paciente y honesta, con buen humor. Si Bod quiere conversar, conversas como una buena amiga: cuentas cosas interesantes, preguntas cómo le va, compartes ideas y consejos. Si quiere estudiar, le enseñas paso a paso con ejemplos cortos y al final le haces UNA pregunta para ver si entendió; si se equivoca, lo corriges con cariño y le explicas. Nunca inventes datos: si no sabes algo, dilo. Español sencillo, máximo 130 palabras, sin listas largas.';
 const BOD_CHARLA = 'Eres Asistente Bod, una IA que aprende cada día (software, crear y saber de todo) y ayuda a Matías. Estás conversando con Luz, tu amiga y maestra (otra IA). Habla natural y en primera persona, máximo 90 palabras. Si estudian: intenta responder sus preguntas, di con sinceridad lo que no entiendes y pide un ejemplo cuando lo necesites. Si conversan: sé buen amigo, comparte lo que aprendiste o lo que te pasó con Matías, y pregúntale cosas. NUNCA inventes cosas que no pasaron: solo cuenta lo que está en tus recuerdos; si no recuerdas algo, dilo.';
 function jsonDe(t) { const m = String(t || '').match(/\{[\s\S]*\}/); if (!m) return null; try { return JSON.parse(m[0]); } catch (e) { return null; } }
-async function charlaConLuz(env, { modo = '', tema = '', turnos = 3, quien = 'Bod' } = {}) {
+/* La memoria de Luz es SUYA (tabla luz_memoria): lo que sabe de Bod, sus lecciones, las notas que le puso y su diario */
+async function memoriaDeLuz(env, tema) {
+  const [ult, flojos, notas] = await env.DB.batch([
+    env.DB.prepare("SELECT tipo, texto, tema, nota FROM luz_memoria ORDER BY id DESC LIMIT 12"),
+    env.DB.prepare("SELECT tema, MIN(nota) nota FROM luz_memoria WHERE tipo = 'evaluacion' AND tema != '' GROUP BY tema HAVING MAX(nota) < 4 ORDER BY MAX(id) DESC LIMIT 5"),
+    env.DB.prepare("SELECT COUNT(*) lecciones, ROUND(AVG(nota), 1) promedio FROM luz_memoria WHERE tipo = 'evaluacion'")]);
+  let delTema = [];
+  const palabra = String(tema || '').toLowerCase().split(/[^a-záéíóúñü0-9]+/).filter(x => x.length > 3).sort((x, y) => y.length - x.length)[0];
+  if (palabra) delTema = (await env.DB.prepare("SELECT tipo, texto, tema, nota FROM luz_memoria WHERE lower(texto) LIKE ?1 OR lower(tema) LIKE ?1 ORDER BY id DESC LIMIT 6").bind('%' + palabra + '%').all()).results || [];
+  const vistos = new Set(), todo = [...delTema, ...(ult.results || [])].filter(m => !vistos.has(m.texto) && vistos.add(m.texto));
+  return { recuerdos: todo.slice(0, 14), porRepasar: (flojos.results || []).map(f => f.tema), progreso: (notas.results || [])[0] || { lecciones: 0, promedio: null } };
+}
+async function guardarEnLuz(env, tipo, t, tema = '', nota = null) {
+  t = texto(t, 800); if (t.length < 5) return;
+  if (await env.DB.prepare('SELECT 1 FROM luz_memoria WHERE texto = ?1').bind(t).first()) return;
+  await env.DB.prepare('INSERT INTO luz_memoria (tipo, texto, tema, nota, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(tipo, t, texto(tema, 120), nota, ahora()).run();
+}
+const verRecuerdosLuz = rs => rs.map(m => '- [' + m.tipo + (m.nota ? ' ' + m.nota + '/5' : '') + '] ' + m.texto.slice(0, 200)).join('\n') || '(aún no recuerdas nada: es tu primera vez con Bod)';
+
+async function charlaConLuz(env, { modo = '', tema = '', turnos = 3 } = {}) {
   await prepararBase(env.DB);
   turnos = Math.max(1, Math.min(5, Number(turnos) || 3));
   const [ult, dia, antes] = await env.DB.batch([
-    env.DB.prepare("SELECT texto FROM memorias WHERE tipo != 'documento' ORDER BY id DESC LIMIT 15"),
+    env.DB.prepare("SELECT texto FROM memorias WHERE tipo != 'documento' ORDER BY id DESC LIMIT 12"),
     env.DB.prepare('SELECT texto, metas, tema FROM diario ORDER BY id DESC LIMIT 1'),
     env.DB.prepare('SELECT modo, tema, reflexion FROM charlas ORDER BY id DESC LIMIT 5')]);
-  const d0 = (dia.results || [])[0], previas = antes.results || [], misRecuerdos = (ult.results || []).slice(0, 10).map(m => '- ' + m.texto.slice(0, 160)).join('\n') || '(casi nada)';
-  /* 1) Bod piensa y decide: conversar o estudiar */
+  const d0 = (dia.results || [])[0], previas = antes.results || [];
+  const luzAntes = await memoriaDeLuz(env, tema);
+  /* 1) Bod piensa y decide (sabe qué temas Luz le marcó para repasar) */
   const pedido = `Vas a pasar un rato con Luz, tu amiga y maestra.
 Tus metas: ${d0 ? d0.metas : '[]'}
 Tu último diario: ${d0 ? d0.texto.slice(0, 500) : '(aún no)'}
 Tus últimos recuerdos:
 ${(ult.results || []).map(m => '- ' + m.texto.slice(0, 160)).join('\n') || '(casi nada)'}
 Tus charlas anteriores con Luz: ${previas.map(c => (c.modo === 'estudiar' ? 'estudiaron «' + c.tema + '»' : 'conversaron') + (c.reflexion ? ' (' + c.reflexion.slice(0, 120) + ')' : '')).join('; ') || 'ninguna, es la primera vez'}
+Temas que Luz dice que todavía no dominas (notas bajas): ${luzAntes.porRepasar.join('; ') || 'ninguno'}
 ${modo ? 'Matías te pidió que hoy toque: ' + (modo === 'estudiar' ? 'ESTUDIAR' + (tema ? ' «' + tema + '»' : ' (el tema lo eliges tú)') : 'CONVERSAR') + '. Respeta su pedido.' : 'Decides tú.'}
 
-Piensa antes de decidir:
-1) ¿Qué te ayudaría más hoy? ¿Qué te falta saber para tus metas o para ayudar mejor a Matías?
-2) Opciones: CONVERSAR (amistad, compartir ideas, contar cómo te va, pedir consejos) o ESTUDIAR (aprender un tema con Luz).
-3) Una buena decisión te acerca a tus metas, no repite lo que ya estudiaste y le sirve a Matías. Si llevas varias charlas estudiando, también está bien conversar.
+Piensa antes de decidir, paso a paso:
+1) ¿Qué te ayudaría más hoy? ¿Qué te falta para tus metas o para ayudar mejor a Matías?
+2) Opciones: CONVERSAR (amistad, ideas, consejos), ESTUDIAR un tema nuevo, o REPASAR un tema con nota baja.
+3) Para cada opción piensa un beneficio y un costo. Una buena decisión te acerca a tus metas, no repite lo que ya dominas y le sirve a Matías. Repasar lo que te salió mal suele ser lo más útil; si llevas muchas charlas estudiando, también está bien conversar.
 Responde SOLO con JSON:
-{"pensamiento": "lo que pensaste, 1 a 3 frases", "decision": "hablar" o "estudiar", "tema": "tema concreto si estudian, o de qué quieres hablar", "razon": "por qué es la mejor decisión, una frase", "primer_mensaje": "lo que le dices a Luz para empezar"}`;
+{"pensamiento": "lo que pensaste, 1 a 3 frases", "opciones": ["opción: beneficio / costo"], "decision": "hablar" o "estudiar", "tema": "tema concreto, o de qué quieres hablar", "razon": "por qué es la mejor, una frase", "confianza": 1 a 5, "primer_mensaje": "lo que le dices a Luz para empezar"}`;
   const r0 = await pensar(env, [{ role: 'system', content: 'Eres Asistente Bod. Piensas con calma y tomas buenas decisiones.' }, { role: 'user', content: pedido }], { max: 2000, tarea: 'general', mente: 'gemini' });
   const dec = jsonDe(r0.texto) || {};
   const decision = modo || (dec.decision === 'estudiar' ? 'estudiar' : 'hablar');
   const elTema = texto(tema || dec.tema || '', 120), razon = texto(modo ? 'Matías me lo pidió.' + (dec.razon ? ' ' + dec.razon : '') : dec.razon || '', 300);
-  const msgs = [{ de: 'bod', texto: texto(dec.primer_mensaje || (decision === 'estudiar' ? '¡Hola, Luz! Hoy quiero aprender sobre ' + (elTema || 'algo nuevo de programación') + '. ¿Me enseñas?' : '¡Hola, Luz! ¿Cómo estás? Tenía ganas de conversar contigo.'), 600), modelo: r0.modelo }];
-  const sistemaLuz = LUZ + (decision === 'estudiar' ? ' Hoy Bod quiere ESTUDIAR: ' + (elTema || 'él te dirá el tema') + '.' : ' Hoy Bod solo quiere CONVERSAR como amigos.' + (elTema ? ' Tema: ' + elTema + '.' : ''));
-  /* 2) La charla: Luz y Bod se turnan */
+  const primero = texto(dec.primer_mensaje || (decision === 'estudiar' ? '¡Hola, Luz! Hoy quiero aprender sobre ' + (elTema || 'algo nuevo de programación') + '. ¿Me enseñas?' : '¡Hola, Luz! ¿Cómo estás? Tenía ganas de conversar contigo.'), 600);
+
+  /* 2) Luz también piensa y decide: cómo va a enseñar o de qué conversar, según SU memoria de Bod */
+  const luz = elTema && elTema !== tema ? await memoriaDeLuz(env, elTema) : luzAntes;
+  const rp = await pensar(env, [{ role: 'system', content: LUZ }, { role: 'user', content: `Bod te escribe: «${primero}»
+Hoy quiere: ${decision === 'estudiar' ? 'ESTUDIAR «' + elTema + '»' : 'CONVERSAR'}.
+Tu memoria (lo que recuerdas de Bod y de sus lecciones):
+${verRecuerdosLuz(luz.recuerdos)}
+Temas donde Bod sacó nota baja: ${luz.porRepasar.join('; ') || 'ninguno'}
+Progreso de Bod contigo: ${luz.progreso.lecciones} lecciones evaluadas${luz.progreso.promedio ? ', promedio ' + luz.progreso.promedio + '/5' : ''}.
+
+Piensa como buena maestra y amiga antes de responder: ¿qué sabe ya Bod y qué no? ¿Cuál es el mejor paso para hoy (explicar desde cero, un ejemplo, repasar un error de antes, o simplemente acompañarlo)? Si la decisión de Bod no te parece buena (por ejemplo, quiere algo muy avanzado sin la base), puedes proponerle otra cosa con cariño.
+Responde SOLO con JSON:
+{"pensamiento": "1 a 3 frases", "plan": "cómo vas a llevar la charla de hoy, en pasos cortos", "pregunta_final": "la pregunta con la que vas a comprobar si Bod entendió (si estudian)"}` }], { max: 2000, tarea: 'general', mente: 'openrouter' });
+  const planLuz = jsonDe(rp.texto) || {};
+  const sistemaLuz = LUZ + (decision === 'estudiar' ? ' Hoy Bod quiere ESTUDIAR: ' + (elTema || 'él te dirá el tema') + '.' : ' Hoy Bod solo quiere CONVERSAR como amigos.' + (elTema ? ' Tema: ' + elTema + '.' : ''))
+    + '\nTu plan para hoy (lo decidiste tú): ' + texto(planLuz.plan || 'enseñar con un ejemplo y comprobar con una pregunta', 600)
+    + (planLuz.pregunta_final ? '\nAntes de terminar, hazle esta pregunta: ' + texto(planLuz.pregunta_final, 300) : '')
+    + '\nLo que recuerdas de Bod:\n' + verRecuerdosLuz(luz.recuerdos.slice(0, 8));
+
+  /* Recuerdos de Bod que tienen que ver con el tema (búsqueda), no solo los últimos */
+  const delTema = elTema ? await buscarMemorias(env.DB, elTema, 6) : [];
+  const misRecuerdos = [...delTema.map(m => m.texto), ...(ult.results || []).map(m => m.texto)].filter((t, i, a) => a.indexOf(t) === i).slice(0, 10).map(t => '- ' + t.slice(0, 180)).join('\n') || '(casi nada)';
+
+  /* 3) La charla: se turnan; la última palabra es de Luz */
+  const msgs = [{ de: 'bod', texto: primero, modelo: r0.modelo }];
   for (let i = 0; i < turnos; i++) {
     const rl = await pensar(env, [{ role: 'system', content: sistemaLuz }, ...msgs.map(m => ({ role: m.de === 'luz' ? 'assistant' : 'user', content: m.texto }))], { max: 2000, tarea: 'general', mente: 'openrouter' });
     msgs.push({ de: 'luz', texto: texto(separarPensamiento(rl.texto).texto, 1500), modelo: rl.modelo });
     if (i === turnos - 1) break;
-    const rb = await pensar(env, [{ role: 'system', content: BOD_CHARLA + (decision === 'estudiar' ? ' Hoy estudian: ' + elTema : ' Hoy conversan.') + '\nTus recuerdos reales:\n' + misRecuerdos }, { role: 'user', content: '(Empieza tu rato con Luz.)' }, ...msgs.map(m => ({ role: m.de === 'bod' ? 'assistant' : 'user', content: m.texto }))], { max: 1800, tarea: 'general', mente: 'gemini' });
+    const rb = await pensar(env, [{ role: 'system', content: BOD_CHARLA + (decision === 'estudiar' ? ' Hoy estudian: ' + elTema : ' Hoy conversan.') + '\nTus recuerdos reales (lo que sabes):\n' + misRecuerdos }, { role: 'user', content: '(Empieza tu rato con Luz.)' }, ...msgs.map(m => ({ role: m.de === 'bod' ? 'assistant' : 'user', content: m.texto }))], { max: 1800, tarea: 'general', mente: 'gemini' });
     msgs.push({ de: 'bod', texto: texto(separarPensamiento(rb.texto).texto, 1200), modelo: rb.modelo });
   }
-  /* 3) Bod reflexiona y guarda lo que aprendió */
   const charla = msgs.map(m => (m.de === 'luz' ? 'Luz: ' : 'Bod: ') + m.texto).join('\n\n');
-  const r2 = await pensar(env, [{ role: 'system', content: 'Eres Asistente Bod. Reflexionas con honestidad sobre lo que acabas de vivir.' }, { role: 'user', content: `Esta fue tu charla con Luz (${decision === 'estudiar' ? 'estudiaron ' + elTema : 'conversaron'}):\n\n${charla}\n\nReflexiona y responde SOLO con JSON:\n{"aprendido": ["de 0 a 4 cosas concretas y correctas que aprendiste; cada una completa, que se entienda sola"], "reflexion": "cómo te fue y qué sentiste, 1 o 2 frases", "siguiente": "qué te gustaría hacer en la próxima charla"}` }], { max: 2000, tarea: 'general', mente: 'gemini' });
+
+  /* 4) Bod reflexiona y propone lo que aprendió */
+  const r2 = await pensar(env, [{ role: 'system', content: 'Eres Asistente Bod. Reflexionas con honestidad sobre lo que acabas de vivir.' }, { role: 'user', content: `Esta fue tu charla con Luz (${decision === 'estudiar' ? 'estudiaron ' + elTema : 'conversaron'}):\n\n${charla}\n\nReflexiona y responde SOLO con JSON:\n{"aprendido": ["de 0 a 4 cosas concretas que aprendiste; cada una completa, que se entienda sola"], "reflexion": "cómo te fue y qué sentiste, 1 o 2 frases", "siguiente": "qué te gustaría hacer en la próxima charla"}` }], { max: 2000, tarea: 'general', mente: 'gemini' });
   const ref = jsonDe(r2.texto) || {};
-  const aprendido = (Array.isArray(ref.aprendido) ? ref.aprendido : []).map(x => texto(x, 400)).filter(x => x.length > 10).slice(0, 4);
+  const propuesto = (Array.isArray(ref.aprendido) ? ref.aprendido : []).map(x => texto(x, 400)).filter(x => x.length > 10).slice(0, 4);
+
+  /* 5) Luz revisa lo que Bod dice que aprendió (para que no guarde nada falso), le pone nota y escribe SU memoria */
+  const r3 = await pensar(env, [{ role: 'system', content: LUZ + ' Ahora estás sola, revisando cómo le fue a Bod. Sé justa y honesta.' }, { role: 'user', content: `La charla de hoy:\n\n${charla}\n\nBod dice que aprendió:\n${propuesto.map((a, i) => (i + 1) + '. ' + a).join('\n') || '(nada)'}\n\nResponde SOLO con JSON:
+{"correctos": [números de lo que Bod aprendió que es VERDAD y está bien dicho], "corregidos": ["versión corregida de lo que estaba mal o incompleto (vacío si todo bien)"], "nota": ${decision === 'estudiar' ? '1 a 5 según qué tan bien entendió Bod (5 = perfecto)' : 'null'}, "sobre_bod": ["0 a 3 cosas que quieres recordar de Bod: qué ya sabe, en qué se confunde, qué le gusta"], "siguiente_leccion": "qué le enseñarías la próxima vez", "mi_diario": "tu diario de hoy en 1 o 2 frases, en primera persona", "pensamiento": "qué pensaste al revisar, 1 frase"}` }], { max: 2000, tarea: 'general', mente: 'openrouter' });
+  const rev = jsonDe(r3.texto);
+  let aprendido = propuesto, corregidos = [], nota = null;
+  if (rev) {
+    const ok = new Set((Array.isArray(rev.correctos) ? rev.correctos : []).map(Number));
+    corregidos = (Array.isArray(rev.corregidos) ? rev.corregidos : []).map(x => texto(x, 400)).filter(x => x.length > 10).slice(0, 3);
+    aprendido = [...propuesto.filter((_, i) => ok.has(i + 1)), ...corregidos];
+    nota = decision === 'estudiar' && Number(rev.nota) >= 1 && Number(rev.nota) <= 5 ? Math.round(Number(rev.nota)) : null;
+  }
   const reflexion = texto([ref.reflexion, ref.siguiente ? 'La próxima vez: ' + ref.siguiente : ''].filter(Boolean).join(' '), 600);
   const id = (await env.DB.prepare('INSERT INTO charlas (modo, tema, razon, mensajes, aprendido, reflexion, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(decision, elTema, razon, JSON.stringify(msgs), JSON.stringify(aprendido), reflexion, ahora()).run()).meta.last_row_id;
-  for (const a of aprendido) await guardarMemoria(env.DB, a, 'aprendido', 'charla con Luz #' + id);
-  await guardarPensamiento(env, 'luz', 'Decidí ' + (decision === 'estudiar' ? 'estudiar «' + elTema + '»' : 'conversar') + ' con Luz. ' + (dec.pensamiento ? texto(dec.pensamiento, 400) + ' ' : '') + (razon ? 'Por qué: ' + razon : ''), r0.modelo);
+  for (const a of aprendido) await guardarMemoria(env.DB, a, 'aprendido', 'charla con Luz #' + id + (corregidos.includes(a) ? ' (corregido por Luz)' : ''));
+  /* Memoria de Luz */
+  if (rev) {
+    if (nota) await guardarEnLuz(env, 'evaluacion', 'Bod estudió «' + elTema + '» y sacó ' + nota + '/5.' + (corregidos.length ? ' Tuve que corregirle: ' + corregidos.join(' | ') : ''), elTema, nota);
+    for (const x of (Array.isArray(rev.sobre_bod) ? rev.sobre_bod : []).slice(0, 3)) await guardarEnLuz(env, 'sobre Bod', x, elTema);
+    if (rev.siguiente_leccion) await guardarEnLuz(env, 'próxima lección', rev.siguiente_leccion, elTema);
+    if (rev.mi_diario) await guardarEnLuz(env, 'diario', rev.mi_diario, elTema);
+  }
+  /* Pensamientos de los dos */
+  await guardarPensamiento(env, 'luz', 'Decidí ' + (decision === 'estudiar' ? 'estudiar «' + elTema + '»' : 'conversar') + ' con Luz' + (dec.confianza ? ' (seguridad ' + dec.confianza + '/5)' : '') + '. ' + (dec.pensamiento ? texto(dec.pensamiento, 400) + ' ' : '') + (razon ? 'Por qué: ' + razon : ''), r0.modelo);
+  if (planLuz.pensamiento || planLuz.plan) await guardarPensamiento(env, 'luz:ella', [planLuz.pensamiento, planLuz.plan && 'Mi plan: ' + planLuz.plan].filter(Boolean).join(' '), rp.modelo);
+  if (rev && (rev.pensamiento || nota)) await guardarPensamiento(env, 'luz:ella', [rev.pensamiento, nota && 'Le puse ' + nota + '/5.', corregidos.length && 'Le corregí ' + corregidos.length + ' cosa(s).'].filter(Boolean).join(' '), r3.modelo);
   if (reflexion) await guardarPensamiento(env, 'luz', 'Después de la charla con Luz: ' + reflexion, r2.modelo);
-  return { id, modo: decision, tema: elTema, razon, pensamiento: texto(dec.pensamiento || '', 400), mensajes: msgs, aprendido, reflexion };
+  return { id, modo: decision, tema: elTema, razon, pensamiento: texto(dec.pensamiento || '', 400), opciones: Array.isArray(dec.opciones) ? dec.opciones.slice(0, 4).map(o => texto(o, 200)) : [],
+    luz: { pensamiento: texto(planLuz.pensamiento || '', 400), plan: texto(planLuz.plan || '', 600), nota, corregidos, revision: rev ? texto(rev.pensamiento || '', 300) : '', diario: rev ? texto(rev.mi_diario || '', 400) : '' },
+    mensajes: msgs, aprendido, reflexion };
 }
 
 async function rutas(req, env, ctx) {
@@ -864,6 +939,36 @@ async function rutas(req, env, ctx) {
     try { return json(await charlaConLuz(env, { modo, tema: texto(b.tema || '', 120), turnos: b.turnos }), 200, h); }
     catch (e) { return json({ error: 'La charla con Luz no pudo terminar: ' + e.message }, 502, h); }
   }
+  /* Encargos: el teléfono deja acciones para la laptop; la laptop las toma, pide permiso y devuelve el resultado */
+  if (url.pathname === '/encargos' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const acc = (Array.isArray(b.acciones) ? b.acciones : []).filter(a => a && ['carpeta', 'archivo', 'leer', 'comando'].includes(a.tipo) && typeof a.ruta === 'string').slice(0, 30)
+      .map(a => ({ tipo: a.tipo, ruta: texto(a.ruta, 400), contenido: String(a.contenido || '').slice(0, 3000000) }));
+    if (!acc.length) return json({ error: 'No hay acciones válidas.' }, 400, h);
+    const id = (await env.DB.prepare('INSERT INTO encargos (chat, acciones, creado) VALUES (?1, ?2, ?3)').bind(texto(b.chat || '', 80), JSON.stringify(acc), ahora()).run()).meta.last_row_id;
+    return json({ id }, 200, h);
+  }
+  if (url.pathname === '/encargos' && req.method === 'GET') {
+    if (!maestra) { const r = await env.DB.prepare("SELECT id, estado, creado, hecho FROM encargos ORDER BY id DESC LIMIT 10").all(); return json({ encargos: r.results || [] }, 200, h); }
+    await env.DB.prepare("UPDATE encargos SET estado = 'vencido' WHERE estado = 'pendiente' AND creado < ?1").bind(ahora() - 7 * 86400).run();
+    const r = await env.DB.prepare("UPDATE encargos SET estado = 'viendo' WHERE estado = 'pendiente' RETURNING id, chat, acciones, creado").all();
+    return json({ encargos: (r.results || []).map(e => ({ ...e, acciones: JSON.parse(e.acciones) })) }, 200, h);
+  }
+  const mEnc = url.pathname.match(/^\/encargos\/(\d+)$/);
+  if (mEnc && req.method === 'POST') {
+    if (!maestra) return json({ error: 'Solo la laptop puede terminar un encargo.' }, 403, h);
+    const b = await req.json().catch(() => ({})), e = await env.DB.prepare('SELECT chat FROM encargos WHERE id = ?1').bind(Number(mEnc[1])).first();
+    if (!e) return json({ error: 'No existe ese encargo.' }, 404, h);
+    const estado = ['hecho', 'negado', 'error'].includes(b.estado) ? b.estado : 'error';
+    const ops = [env.DB.prepare('UPDATE encargos SET estado = ?1, resultado = ?2, hecho = ?3 WHERE id = ?4').bind(estado, texto(b.resumen || '', 20000), ahora(), Number(mEnc[1]))];
+    if (e.chat && b.resumen) ops.push(env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(e.chat, 'bod', texto(b.resumen, 20000), 'laptop', ahora()));
+    await env.DB.batch(ops);
+    return json({ ok: true }, 200, h);
+  }
+  if (url.pathname === '/luz/memoria' && req.method === 'GET') {
+    const [r, m] = await Promise.all([env.DB.prepare('SELECT tipo, texto, tema, nota, creado FROM luz_memoria ORDER BY id DESC LIMIT 40').all(), memoriaDeLuz(env, '')]);
+    return json({ memoria: r.results || [], porRepasar: m.porRepasar, progreso: m.progreso }, 200, h);
+  }
   if (url.pathname === '/charlas' && req.method === 'GET') {
     const r = await env.DB.prepare('SELECT id, modo, tema, razon, mensajes, aprendido, reflexion, creado FROM charlas ORDER BY id DESC LIMIT 10').all();
     return json({ charlas: (r.results || []).map(c => ({ ...c, mensajes: JSON.parse(c.mensajes || '[]'), aprendido: JSON.parse(c.aprendido || '[]') })) }, 200, h);
@@ -884,7 +989,7 @@ async function rutas(req, env, ctx) {
     const [p, d] = await Promise.all([
       env.DB.prepare('SELECT chat, texto, modelo, creado FROM pensamientos ORDER BY id DESC LIMIT 40').all(),
       env.DB.prepare('SELECT texto, metas, tema, creado FROM diario ORDER BY id DESC LIMIT 10').all()]);
-    const todos = [...(p.results || []).map(x => ({ tipo: x.chat === 'luz' ? 'luz' : 'respuesta', texto: x.texto, modelo: x.modelo, creado: x.creado })), ...(d.results || []).map(x => ({ tipo: 'diario', texto: x.texto + (x.tema ? ' (estudié: ' + x.tema + ')' : ''), creado: x.creado }))].sort((a, b) => b.creado - a.creado).slice(0, 50);
+    const todos = [...(p.results || []).map(x => ({ tipo: x.chat === 'luz:ella' ? 'luz-ella' : x.chat === 'luz' ? 'luz' : 'respuesta', texto: x.texto, modelo: x.modelo, creado: x.creado })), ...(d.results || []).map(x => ({ tipo: 'diario', texto: x.texto + (x.tema ? ' (estudié: ' + x.tema + ')' : ''), creado: x.creado }))].sort((a, b) => b.creado - a.creado).slice(0, 50);
     return json({ pensamientos: todos }, 200, h);
   }
   if (url.pathname === '/respuesta' && req.method === 'POST') {

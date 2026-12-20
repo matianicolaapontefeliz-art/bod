@@ -219,7 +219,15 @@ async function hacerAcciones(t) {
     } catch (e) { decir('Internet: ' + mensajeError(e), 'err'); res.push('• web:' + a.tipo + ' ' + a.q + ': ERROR ' + e.message); }
   }
   if (pc.length) {
-    if (!HOST) res.push('Estás en el teléfono: no se pueden hacer acciones en la laptop desde aquí. Usa GitHub o pídele a Matías que lo haga en la computadora.');
+    if (!HOST) {
+      const largas = pc.filter(a => RUTA_LARGA.test(a.ruta));
+      if (!largas.length) res.push('Desde el teléfono usa rutas completas (C:\\Users\\matia\\...) para encargarle cosas a la laptop.');
+      else try {
+        const j = await apiJson('/encargos', { chat: estado.chat, acciones: largas.map(({ tipo, ruta, contenido }) => ({ tipo, ruta, contenido })) });
+        decir('📦 Encargo #' + j.id + ' para la laptop:\n' + largas.map(a => '  • ' + { carpeta: 'crear carpeta', archivo: 'crear archivo', leer: 'leer', comando: 'ejecutar en' }[a.tipo] + ' ' + a.ruta).join('\n') + '\nCuando la laptop esté prendida con Bod abierto, te pide permiso allí. El resultado llega a este chat.', 'ok');
+        res.push('Las acciones quedaron ENCARGADAS (#' + j.id + '): la laptop pedirá permiso cuando esté prendida. No las repitas; dile a Matías que el resultado llegará a este chat.');
+      } catch (e) { decir('No pude dejar el encargo: ' + mensajeError(e), 'err'); res.push('Error al encargar: ' + e.message); }
+    }
     else {
       ponerEstado('esperando tu permiso…'); decir('Te pido permiso en la ventana de Windows…');
       const r = await alPrograma({ tipo: 'acciones', acciones: pc.map(({ tipo, ruta, contenido }) => ({ tipo, ruta, contenido })) }, 20 * 60 * 1000);
@@ -498,7 +506,8 @@ const AYUDA = `Comandos:
   /configuracion      tokens que gastó cada mente hoy, límites gratis, PIN y teléfonos
   /pensamientos       lo que pensé antes de cada respuesta, mis decisiones y mi diario
   /luz [hablar|estudiar tema]  me voy un rato con Luz, mi amiga y maestra (si no dices, decido yo)
-  /charlas            mis últimas charlas con Luz y lo que aprendí
+  /charlas            mis últimas charlas con Luz, lo que aprendí y la nota que me puso
+  /luz memoria        lo que Luz recuerda de mí, mis notas y qué debo repasar
   /version            mi número de versión y qué cambió en cada actualización
   /exportar           bajo todas las conversaciones (sirven para entrenarme)
   /limpiar            limpio la pantalla
@@ -770,7 +779,7 @@ async function verPensamientos() {
     if (!j.pensamientos.length) return decir('Todavía no tengo pensamientos guardados. Desde ahora, antes de cada respuesta anoto qué entendí y qué voy a hacer.');
     decir('MIS PENSAMIENTOS (lo más nuevo arriba)\n\n' + j.pensamientos.map(p => {
       const f = new Date(p.creado * 1000).toLocaleString('es-DO', { weekday: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-      return (p.tipo === 'diario' ? '📓 ' : p.tipo === 'luz' ? '🌟 ' : '💭 ') + f + (p.modelo ? '  · ' + String(p.modelo).split('/').pop() : '') + (p.tipo === 'diario' ? '  · mi diario' : '') + '\n   ' + p.texto;
+      return (p.tipo === 'diario' ? '📓 ' : p.tipo === 'luz-ella' ? '🌟 Luz · ' : p.tipo === 'luz' ? '🤝 ' : '💭 ') + f + (p.modelo ? '  · ' + String(p.modelo).split('/').pop() : '') + (p.tipo === 'diario' ? '  · mi diario' : '') + '\n   ' + p.texto;
     }).join('\n\n'), 'diario');
   } catch (e) { decir(mensajeError(e), 'err'); }
 }
@@ -778,15 +787,30 @@ async function verPensamientos() {
 function pintarCharla(c, titulo) {
   let t = titulo + '\n\n';
   if (c.pensamiento || c.razon) t += '💭 Pensé: ' + [c.pensamiento, c.razon && 'Decidí ' + (c.modo === 'estudiar' ? 'estudiar «' + c.tema + '»' : 'conversar') + '. Por qué: ' + c.razon].filter(Boolean).join(' ') + '\n\n';
+  if (c.opciones && c.opciones.length) t += 'Opciones que pesé:\n' + c.opciones.map(o => '  · ' + o).join('\n') + '\n\n';
+  if (c.luz && (c.luz.pensamiento || c.luz.plan)) t += '🌟 Luz pensó: ' + [c.luz.pensamiento, c.luz.plan && 'Su plan: ' + c.luz.plan].filter(Boolean).join(' ') + '\n\n';
   t += c.mensajes.map(m => (m.de === 'luz' ? 'Luz> ' : 'Bod> ') + m.texto).join('\n\n');
   if (c.aprendido && c.aprendido.length) t += '\n\nLO QUE APRENDÍ (ya lo guardé en mi memoria):\n' + c.aprendido.map(a => '  • ' + a).join('\n');
-  if (c.reflexion) t += '\n\n📓 ' + c.reflexion;
+  if (c.luz && c.luz.nota) t += '\n\nNOTA DE LUZ: ' + '★'.repeat(c.luz.nota) + '☆'.repeat(5 - c.luz.nota) + ' (' + c.luz.nota + '/5)';
+  if (c.luz && c.luz.corregidos && c.luz.corregidos.length) t += '\nLuz me corrigió: ' + c.luz.corregidos.join(' | ');
+  if (c.reflexion) t += '\n\n📓 Yo: ' + c.reflexion;
+  if (c.luz && c.luz.diario) t += '\n🌟 Diario de Luz: ' + c.luz.diario;
   return t;
 }
+async function verMemoriaLuz() {
+  try {
+    const j = await apiJson('/luz/memoria');
+    if (!j.memoria.length) return decir('Luz todavía no recuerda nada. Después de su primera charla con Bod empieza a guardar lo que sabe de él.');
+    const p = j.progreso;
+    decir('LA MEMORIA DE LUZ\n\n  Lecciones evaluadas: ' + p.lecciones + (p.promedio ? '   promedio de Bod: ' + p.promedio + '/5' : '') + '\n  Por repasar: ' + (j.porRepasar.join(', ') || 'nada, ¡va bien!') + '\n\n' +
+      j.memoria.map(m => '  [' + m.tipo + (m.nota ? ' ' + m.nota + '/5' : '') + '] ' + m.texto).join('\n'), 'diario');
+  } catch (e) { decir(mensajeError(e), 'err'); }
+}
 async function charlaLuz(arg) {
+  if (/^(memoria|recuerdos|mente)$/i.test((arg || '').trim())) return verMemoriaLuz();
   const p = (arg || '').trim().split(/\s+/), modo = ['hablar', 'conversar', 'charlar'].includes(p[0]) ? 'hablar' : ['estudiar', 'aprender'].includes(p[0]) ? 'estudiar' : '';
   const tema = modo ? p.slice(1).join(' ') : (arg || '').trim();
-  const espera = decir('Me voy un ratito con Luz, mi amiga y maestra' + (modo === 'estudiar' ? ' a estudiar' + (tema ? ' «' + tema + '»' : '') : modo === 'hablar' ? ' a conversar' : '; yo decido si conversamos o estudiamos') + '… (tarda como un minuto)', 'sis');
+  const espera = decir('Me voy un ratito con Luz, mi amiga y maestra' + (modo === 'estudiar' ? ' a estudiar' + (tema ? ' «' + tema + '»' : '') : modo === 'hablar' ? ' a conversar' : '; yo decido si conversamos o estudiamos') + '… (tarda uno o dos minutos: pensamos, conversamos y Luz revisa lo que aprendí)', 'sis');
   espera.classList.add('cursor');
   try {
     const c = await apiJson('/luz', { modo: modo || (tema ? 'estudiar' : ''), tema });
@@ -802,6 +826,27 @@ async function verCharlas() {
     decir(pintarCharla(u, 'MI ÚLTIMA CHARLA CON LUZ · ' + fecha(u)) + (resto.length ? '\n\nANTES:\n' + resto.map(c => '  ' + fecha(c) + '  ' + (c.modo === 'estudiar' ? 'estudiamos «' + c.tema + '»' : 'conversamos') + ' · aprendí ' + c.aprendido.length).join('\n') : ''), 'diario');
   } catch (e) { decir(mensajeError(e), 'err'); }
 }
+/* ---------- Encargos del teléfono: la laptop los hace con permiso ---------- */
+let haciendoEncargos = false;
+async function revisarEncargos() {
+  if (!HOST || haciendoEncargos || !CFG.clave) return;
+  haciendoEncargos = true;
+  try {
+    const j = await apiJson('/encargos');
+    for (const e of j.encargos) {
+      decir('📦 Encargo #' + e.id + ' desde tu teléfono:\n' + e.acciones.map(a => '  • ' + { carpeta: 'crear carpeta', archivo: 'crear archivo', leer: 'leer', comando: 'ejecutar en' }[a.tipo] + ' ' + a.ruta).join('\n') + '\nTe pido permiso en la ventana de Windows…', 'sis');
+      const r = await alPrograma({ tipo: 'acciones', acciones: e.acciones }, 20 * 60 * 1000);
+      let estadoE = 'hecho', resumen;
+      if (!r.ok) { estadoE = 'error'; resumen = '📦 Encargo #' + e.id + ': no se pudo hacer en la laptop (' + r.error + ').'; }
+      else if (!r.permiso) { estadoE = 'negado'; resumen = '📦 Encargo #' + e.id + ': en la laptop dijiste que NO. No hice nada.'; }
+      else resumen = '📦 Encargo #' + e.id + ' hecho en la laptop:\n' + r.resultados.map(x => (x.ok ? '✓ ' : '✗ ') + x.tipo + ' ' + x.ruta + (x.ok ? (x.tipo === 'leer' || x.tipo === 'comando' ? '\n' + corto(x.salida || '', 1500) : '') : ' — ' + x.error)).join('\n');
+      decir(resumen, estadoE === 'hecho' ? 'ok' : 'err');
+      await apiJson('/encargos/' + e.id, { estado: estadoE, resumen });
+    }
+  } catch (e) { /* sin internet: se intenta otra vez luego */ }
+  haciendoEncargos = false;
+}
+if (HOST) { setTimeout(revisarEncargos, 5000); setInterval(revisarEncargos, 30000); }
 async function avisosTareas() {
   try { const j = await apiJson('/avisos'); if (!j.avisos.length) return;
     for (const a of j.avisos) { decir('Tarea programada: ' + a.titulo + ' (' + new Date(a.creado * 1000).toLocaleString('es-DO', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + ')'); estado.msgs.push({ de: 'bod', texto: a.texto, t: Date.now(), meta: 'tarea programada' }); linea('bod', formatear(a.texto)); }
