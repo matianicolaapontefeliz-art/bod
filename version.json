@@ -1,13 +1,23 @@
 {
-  "version": "3.18",
-  "nombre": "NotebookLM en mi mente",
+  "version": "3.18.1",
+  "nombre": "Entrada y barra de escribir como Claude",
   "fecha": "2026-12-20",
   "novedades": [
-    "Me conecté a NotebookLM de Google (la API oficial y gratis): creo cuadernos en tu cuenta y les agrego fuentes (páginas web, videos de YouTube y textos, también lo que leo de tu Drive).",
-    "Nueva habilidad «cuaderno de fuentes»: respondo solo con tus fuentes y con citas [1], y hago resúmenes, guías de estudio, exámenes, tarjetas, líneas de tiempo y guiones de podcast.",
-    "Para que funcione NotebookLM: entra una vez a notebook.google.com y vuelve a conectar Google con /google conectar."
+    "Al abrir Bod solo aparece mi logo en el centro y se va solo, como Claude en el teléfono (ya no está el cubo 3D).",
+    "Nueva barra de escribir: caja redonda con «+» a la izquierda; sin texto, el botón principal es el micrófono y al escribir aparece la flecha de enviar.",
+    "Nuevo micrófono: al hablar, la barra muestra ondas que siguen tu voz, el tiempo, ✕ para cancelar y ✓ para mandar (Esc cancela, Ctrl+M manda)."
   ],
   "historial": [
+    {
+      "version": "3.18",
+      "nombre": "NotebookLM en mi mente",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Me conecté a NotebookLM de Google (la API oficial y gratis): creo cuadernos en tu cuenta y les agrego fuentes (páginas web, videos de YouTube y textos, también lo que leo de tu Drive).",
+        "Nueva habilidad «cuaderno de fuentes»: respondo solo con tus fuentes y con citas [1], y hago resúmenes, guías de estudio, exámenes, tarjetas, líneas de tiempo y guiones de podcast.",
+        "Para que funcione NotebookLM: entra una vez a notebook.google.com y vuelve a conectar Google con /google conectar."
+      ]
+    },
     {
       "version": "3.17.2",
       "nombre": "Mejor diseñador y elige bien sus habilidades",
