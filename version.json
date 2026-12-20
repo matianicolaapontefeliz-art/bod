@@ -1,12 +1,23 @@
 {
-  "version": "3.16",
-  "nombre": "Rust y desarrollador web",
+  "version": "3.17.2",
+  "nombre": "Mejor diseñador y elige bien sus habilidades",
   "fecha": "2026-12-20",
   "novedades": [
-    "Bod programa en Rust: crea el proyecto, lo compila en tu laptop y lo corrige hasta que funcione.",
-    "21 habilidades nuevas: HTML, CSS y JavaScript desde cero, accesibilidad, SEO, velocidad web, revisar y simplificar código, APIs, git, seguridad al programar y Rust."
+    "Elijo mejor mis habilidades: cada palabra cuenta una sola vez, las palabras raras (celular, restaurante, rust) pesan más que las comunes (página) y uso una habilidad de apoyo junto a la principal.",
+    "14 habilidades nuevas de diseño: catálogos de estilo y colores para 157 tipos de negocio y app, combinaciones de fuentes, estilos visuales, reglas de UX, landing pages, guías de Vercel y React, y los detalles de animación de Emil Kowalski.",
+    "Cuando un mensaje es muy grande para Groq (8000 tokens por minuto), paso directo a Gemini sin perder tiempo, y un límite por minuto me hace esperar 1 minuto, no 30.",
+    "Si un modelo de Gemini se queda sin cupo, sigo con los otros de Gemini (antes daba por agotado a todo Gemini y terminaba en una mente más lenta)."
   ],
   "historial": [
+    {
+      "version": "3.16",
+      "nombre": "Rust y desarrollador web",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Bod programa en Rust: crea el proyecto, lo compila en tu laptop y lo corrige hasta que funcione.",
+        "21 habilidades nuevas: HTML, CSS y JavaScript desde cero, accesibilidad, SEO, velocidad web, revisar y simplificar código, APIs, git, seguridad al programar y Rust."
+      ]
+    },
     {
       "version": "3.15.1",
       "nombre": "Batería, equipo y dibujos que no se pierden",

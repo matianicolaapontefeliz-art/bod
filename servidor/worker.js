@@ -436,13 +436,21 @@ const VERBO_CREAR = /\b(crea|crear|creame|haz|hazme|hacer|construye|construir|di
 function elegirHabilidad(lista, t, forzada) {
   if (forzada === 'ninguna') return null;
   if (forzada) return lista.find(h => h.nombre === forzada) || null;
-  const n = ' ' + sinAcentos(t) + ' ', palabras = n.match(/[a-z0-9ñ]+/g) || [];
-  let mejor = null, puntos = 0;
-  for (const h of lista) {
-    const p = h.claves.filter(c => palabras.some(w => w === c || (c.length > 4 && w.startsWith(c.slice(0, -1))))).length;
-    if (p > puntos) { mejor = h; puntos = p; }
-  }
-  return puntos >= 2 || (puntos === 1 && VERBO_CREAR.test(n)) ? mejor : null;
+  const n = ' ' + sinAcentos(t) + ' ', palabras = [...new Set(n.match(/[a-z0-9ñ]+/g) || [])];
+  const toca = (c, w) => w === c || (c.length > 4 && w.length <= c.length + 3 && w.startsWith(c.slice(0, -1)));  /* «saludando» ya no cuenta como «salud» */
+  /* Cada palabra del mensaje cuenta UNA vez por habilidad (página/páginas ya no suman doble) */
+  const hits = lista.map(h => palabras.filter(w => h.claves.some(c => toca(c, w))));
+  /* Una palabra que aparece en muchas habilidades dice poco («página»); una rara dice mucho («celular», «restaurante») */
+  const cuantas = {}; hits.forEach(ws => ws.forEach(w => { cuantas[w] = (cuantas[w] || 0) + 1; }));
+  const enNombre = (h, w) => sinAcentos(h.nombre).split(/[^a-z0-9ñ]+/).some(p => p.length > 3 && (w === p || w === p + 's' || p === w + 's'));
+  const cand = lista.map((h, i) => ({ h, ws: hits[i], p: hits[i].reduce((s, w) => s + (enNombre(h, w) ? 2 : 1) / cuantas[w], 0) }))
+    .filter(x => x.ws.length).sort((a, b) => b.p - a.p || b.ws.length - a.ws.length);
+  const verbo = VERBO_CREAR.test(n);
+  const principal = cand.find(x => x.ws.length >= 2 || x.p >= 1 || (verbo && x.p >= 0.5));  /* 2 palabras, o 1 palabra muy propia de esa habilidad, o 1 poco común con verbo de crear */
+  if (!principal) return null;
+  /* Una habilidad de apoyo (versión corta): la siguiente más específica, si tiene alguna palabra poco común */
+  const apoyo = cand.find(x => x !== principal && x.ws.some(w => cuantas[w] <= 3) && x.p >= principal.p * 0.4 && (x.ws.length >= 2 || x.ws.some(w => enNombre(x.h, w))));
+  return apoyo ? { ...principal.h, apoyo: apoyo.h } : principal.h;
 }
 
 /* ---------- Herramientas: lo que Bod puede hacer (cada acción la aprueba Matías) ---------- */
@@ -644,7 +652,12 @@ HABILIDAD ACTIVA: ${extra.habilidad.nombre} (${extra.habilidad.titulo})
 Sigue esta guía. Está en inglés: tú responde en español. Algunas partes hablan de herramientas, scripts o comandos que tú no tienes: usa solo las ideas y los criterios.
 <guia>
 ${extra.habilidad.texto.slice(0, 12000)}
-</guia>` : ''}`;
+</guia>${extra.habilidad.apoyo ? `
+
+HABILIDAD DE APOYO: ${extra.habilidad.apoyo.nombre} (${extra.habilidad.apoyo.titulo}). Úsala junto con la principal (es un resumen):
+<guia_apoyo>
+${extra.habilidad.apoyo.texto.slice(0, 3500)}
+</guia_apoyo>` : ''}` : ''}`;
 }
 function textoDe(r) {
   if (r == null) return '';
@@ -707,7 +720,7 @@ function proveedores(env) {
     gemini: env.GEMINI_CLAVE && { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', clave: env.GEMINI_CLAVE, modelos: lista(env.GEMINI_MODELOS), extra: { reasoning_effort: 'low' }, maxTope: 16000 },
     openai: env.OPENAI_CLAVE && { url: 'https://api.openai.com/v1/chat/completions', clave: env.OPENAI_CLAVE, modelos: lista(env.OPENAI_MODELOS), extra: {}, maxTope: 16000, maxNuevo: true },
     /* Groq: la más rápida (≈1 s). gpt-oss piensa por dentro: «medium» para programar, «low» para conversar; Qwen sin mostrar lo que piensa */
-    groq: env.GROQ_CLAVE && { url: 'https://api.groq.com/openai/v1/chat/completions', clave: env.GROQ_CLAVE, modelos: lista(env.GROQ_MODELOS), extra: {}, maxTope: 8000,
+    groq: env.GROQ_CLAVE && { url: 'https://api.groq.com/openai/v1/chat/completions', clave: env.GROQ_CLAVE, modelos: lista(env.GROQ_MODELOS), extra: {}, maxTope: 8000, tpm: 8000,
       extraModelo: (m, tarea) => /gpt-oss/.test(m) ? { reasoning_effort: tarea === 'codigo' ? 'medium' : 'low' } : /qwen/.test(m) ? { reasoning_format: 'hidden' } : {} },
     openrouter: env.OPENROUTER_CLAVE && { url: 'https://openrouter.ai/api/v1/chat/completions', clave: env.OPENROUTER_CLAVE, modelos: lista(env.OPENROUTER_MODELOS).filter(m => m.endsWith(':free')) /* solo modelos gratis: nunca gasta saldo */, extra: {}, maxTope: 8000, cabeceras: { 'HTTP-Referer': 'https://asistente-bod.whatsapp-servidor.workers.dev', 'X-Title': 'Asistente Bod' } },
     deepseek: env.DEEPSEEK_CLAVE && { url: 'https://api.deepseek.com/chat/completions', clave: env.DEEPSEEK_CLAVE, modelos: lista(env.DEEPSEEK_MODELOS || 'deepseek-chat'), extra: {}, maxTope: 8000 },
@@ -715,7 +728,10 @@ function proveedores(env) {
 }
 /* Mentes que fallan se apartan un rato (sin cupo o sin saldo: 30 min; caídas o lentas: 3 min) para no perder tiempo probándolas en cada mensaje */
 const enfriadas = new Map();
-const enfriar = (clave, error) => enfriadas.set(clave, Date.now() + (/\b(401|402|403|429)\b|quota|insufficient|saldo|rate.?limit|no está configurado/i.test(error) ? 30 : 3) * 60000);
+/* Un límite POR MINUTO (TPM de Groq) solo necesita esperar 1 minuto; sin cupo o sin clave, 30; otro error, 3 */
+const enfriar = (clave, error) => enfriadas.set(clave, Date.now() + (/tokens per minute|\(TPM\)|request too large|\b413\b/i.test(error) ? 1 : /\b(401|402|403|429)\b|quota|insufficient|saldo|rate.?limit|no está configurado/i.test(error) ? 30 : 3) * 60000);
+/* Tokens por minuto que le quedan a cada modelo (Groq lo dice en sus cabeceras; se renueva cada minuto) */
+const tpmLibre = new Map();
 const fria = clave => (enfriadas.get(clave) || 0) > Date.now();
 /* ---------- Cupos (la «batería»): cuánto le queda hoy a cada mente gratis ----------
    Groq dice el número exacto en sus cabeceras (100 al día por modelo, se recarga poco a poco).
@@ -740,7 +756,8 @@ async function guardarCupos(env) {
 function leerCabecerasCupo(nombre, modelo, r) {
   const lim = +r.headers.get('x-ratelimit-limit-requests'), resto = r.headers.get('x-ratelimit-remaining-requests');
   if (lim > 0 && resto !== null && resto !== '') anotarCupo(nombre + '/' + modelo, lim, +resto);
-  else if (r.status === 429 && LIMITE_DIA[nombre]) anotarCupo(nombre, 0, 0, true);
+  /* Un 429 agota SOLO ese modelo (Gemini tiene varios con cupos distintos: si uno se acaba, los otros siguen) */
+  else if (r.status === 429 && LIMITE_DIA[nombre]) anotarCupo(nombre + '/' + modelo, 0, 0, true);
 }
 async function pensarProveedor(nombre, p, messages, { stream, max, tarea }) {
   let ultimo = nombre + ' no está configurado';
@@ -750,7 +767,11 @@ async function pensarProveedor(nombre, p, messages, { stream, max, tarea }) {
   if (restoAhora(nombre) === 0) modelos = [];
   if (tarea === 'codigo') modelos = [...modelos.filter(m => resto(m) > 10), ...modelos.filter(m => resto(m) <= 10)];
   else if (tarea !== 'fondo') modelos = [...modelos].sort((a, b) => Math.min(resto(b), 1e6) - Math.min(resto(a), 1e6));
-  if (!modelos.length) throw new Error(nombre + ': sin cupo o descansando (fallaron hace poco)');
+  /* Si el mensaje no cabe en lo que le queda por minuto (Groq: 8000 tokens por minuto), ni se intenta: pasa directo a la siguiente mente */
+  const tokens = Math.ceil(messages.reduce((n, m) => n + String(m.content || '').length, 0) / 3.4);
+  const cabe = m => { const x = tpmLibre.get(nombre + '/' + m); return !x || Date.now() - x.t > 60000 ? tokens <= (p.tpm || Infinity) * 0.92 : tokens <= x.libre * 0.92; };
+  modelos = modelos.filter(cabe);
+  if (!modelos.length) throw new Error(nombre + ': sin cupo o descansando (fallaron hace poco o el mensaje no cabe en su límite por minuto)');
   for (const modelo of modelos) {
     /* Límite de espera: si no empieza a responder en 25 s (60 s si no es en vivo), paso a la siguiente */
     const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), stream ? 25000 : 60000);
@@ -758,6 +779,7 @@ async function pensarProveedor(nombre, p, messages, { stream, max, tarea }) {
       const r = await fetch(p.url, { method: 'POST', signal: corte.signal, headers: { Authorization: 'Bearer ' + p.clave, 'Content-Type': 'application/json', ...(p.cabeceras || {}) },
         body: JSON.stringify({ model: modelo, messages, ...(p.maxNuevo ? { max_completion_tokens: Math.min(max, p.maxTope) } : { max_tokens: Math.min(max, p.maxTope), temperature: 0.4 }), stream, ...p.extra, ...(p.extraModelo ? p.extraModelo(modelo, tarea) : {}) }) });
       leerCabecerasCupo(nombre, modelo, r);
+      const libres = r.headers.get('x-ratelimit-remaining-tokens'); if (libres !== null && libres !== '') tpmLibre.set(nombre + '/' + modelo, { libre: +libres, t: Date.now() });
       if (!r.ok) throw new Error(nombre + ' ' + r.status + ': ' + (await r.text()).slice(0, 200));
       clearTimeout(reloj);
       if (stream) return { modelo: nombre + '/' + modelo, flujo: r.body };
@@ -844,16 +866,16 @@ async function chat(req, env, ctx, h) {
     guardarPensamiento(env, chatId, sp.pensamiento, modelo)])); };
   const usadas = memorias.map(m => m.id);
   /* Mentes de la laptop (Antigravity, Hermes Agent): el servidor arma el contexto y Bod.exe hace la pregunta allá */
-  if (b.soloContexto) return json({ contexto: messages, memorias: usadas, habilidad: habilidad ? habilidad.nombre : '' }, 200, h);
+  if (b.soloContexto) return json({ contexto: messages, memorias: usadas, habilidad: habilidad ? habilidad.nombre + (habilidad.apoyo ? ' + ' + habilidad.apoyo.nombre : '') : '' }, 200, h);
   try {
     const tarea = tareaDe(contexto, habilidad, autonomo);
     const r = await pensar(env, messages, { stream: b.flujo !== false, max: autonomo ? 12000 : 8000, tarea, mente: texto(b.mente, 20) });
     if (r.flujo) {
       const salida = normalizarFlujo(r.flujo, t => { guardar(t, r.modelo); ctx.waitUntil(anotarConsumo(env, menteDe(r.modelo), r.entrada || 0, tokensDe(t))); });
-      return new Response(salida, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Bod-Modelo': r.modelo, 'X-Bod-Memorias': usadas.join(','), 'X-Bod-Habilidad': habilidad ? habilidad.nombre : '', 'Access-Control-Expose-Headers': 'X-Bod-Modelo, X-Bod-Memorias, X-Bod-Habilidad', ...h } });
+      return new Response(salida, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Bod-Modelo': r.modelo, 'X-Bod-Memorias': usadas.join(','), 'X-Bod-Habilidad': habilidad ? habilidad.nombre + (habilidad.apoyo ? ' + ' + habilidad.apoyo.nombre : '') : '', 'Access-Control-Expose-Headers': 'X-Bod-Modelo, X-Bod-Memorias, X-Bod-Habilidad', ...h } });
     }
     guardar(r.texto, r.modelo); const sp = separarPensamiento(r.texto);
-    return json({ texto: sp.texto || r.texto, pensamiento: sp.pensamiento, modelo: r.modelo, memorias: usadas, habilidad: habilidad ? habilidad.nombre : '' }, 200, h);
+    return json({ texto: sp.texto || r.texto, pensamiento: sp.pensamiento, modelo: r.modelo, memorias: usadas, habilidad: habilidad ? habilidad.nombre + (habilidad.apoyo ? ' + ' + habilidad.apoyo.nombre : '') : '' }, 200, h);
   } catch (e) {
     if (e.sinCupo) { await env.DB.prepare('INSERT INTO uso (dia, sin_ia) VALUES (?1, 1) ON CONFLICT(dia) DO UPDATE SET sin_ia = 1').bind(dia).run(); return json({ error: 'Por hoy se acabó la inteligencia artificial gratis de Cloudflare.', sinCupo: true, vuelve: Math.ceil(Date.now() / 86400000) * 86400000 }, 429, h); }
     return json({ error: 'No pude pensar ahora mismo. Intenta otra vez.', detalle: texto(e.message, 300) }, 502, h);
@@ -1140,7 +1162,7 @@ async function bateria(env) {
   }
   for (const [k, nombre, papel] of [['gemini', 'Gemini', 'trabajo de fondo y respaldo'], ['openrouter', 'OpenRouter (gratis)', 'trabajo de fondo y respaldo']]) {
     if (!ps[k] || !ps[k].modelos.length) continue;
-    const lim = LIMITE_DIA[k], r = restoAhora(k);
+    const lim = LIMITE_DIA[k], r = ps[k].modelos.every(m => restoAhora(k + '/' + m) === 0) ? 0 : restoAhora(k);
     mentes.push({ mente: k, nombre, papel, limite: lim, resto: r === 0 ? 0 : Math.max(0, lim - (usado[k] || 0)), exacto: false });
   }
   const total = mentes.reduce((a, m) => a + m.limite, 0), resto = mentes.reduce((a, m) => a + m.resto, 0);
