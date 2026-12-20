@@ -1,14 +1,25 @@
 {
-  "version": "3.24.2",
+  "version": "3.24.3",
   "nombre": "Nueva mente: Z.ai (GLM)",
   "fecha": "2026-12-20",
   "novedades": [
+    "NotebookLM sale en la batería 🔋: si está conectado y cuántas veces lo usé hoy (no gasta tokens).",
     "Z.ai ya sale en la batería 🔋 con su barra (su límite no es público: cuento una estimación de 200 al día).",
     "Mente nueva y gratis: Z.ai con GLM-4.5 Flash y GLM-4.7 Flash (son lentos: 10 a 30 segundos, por eso solo apoyan). Ayuda a estudiar y de respaldo cuando otras mentes se llenan. Solo usa los modelos gratis: los demás GLM piden saldo y no los toca.",
-    "Todo lo que practico ahora se guarda dentro de la carpeta «trabajos» de tus Documentos (Documentos\\trabajos\\Bod trabajo N).",
-    "Ya no espero 10 minutos entre clases: en cuanto termino una clase con Luz empiezo la siguiente, todo el día, mientras quede cupo de estudio."
+    "Todo lo que practico ahora se guarda dentro de la carpeta «trabajos» de tus Documentos (Documentos\\trabajos\\Bod trabajo N)."
   ],
   "historial": [
+    {
+      "version": "3.24.2",
+      "nombre": "Nueva mente: Z.ai (GLM)",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Z.ai ya sale en la batería 🔋 con su barra (su límite no es público: cuento una estimación de 200 al día).",
+        "Mente nueva y gratis: Z.ai con GLM-4.5 Flash y GLM-4.7 Flash (son lentos: 10 a 30 segundos, por eso solo apoyan). Ayuda a estudiar y de respaldo cuando otras mentes se llenan. Solo usa los modelos gratis: los demás GLM piden saldo y no los toca.",
+        "Todo lo que practico ahora se guarda dentro de la carpeta «trabajos» de tus Documentos (Documentos\\trabajos\\Bod trabajo N).",
+        "Ya no espero 10 minutos entre clases: en cuanto termino una clase con Luz empiezo la siguiente, todo el día, mientras quede cupo de estudio."
+      ]
+    },
     {
       "version": "3.24.1",
       "nombre": "Nueva mente: Z.ai (GLM)",

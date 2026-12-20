@@ -1525,10 +1525,13 @@ async function bateria(env) {
     const lim = LIMITE_DIA[k], r = ps[k].modelos.every(m => restoAhora(k + '/' + m) === 0) ? 0 : restoAhora(k);
     mentes.push({ mente: k, nombre, papel, limite: lim, resto: r === 0 ? 0 : Math.max(0, lim - (usado[k] || 0)), exacto: false });
   }
+  /* NotebookLM no es una mente (no habla ni gasta tokens): se muestra aparte, con cuántas veces se usó hoy */
+  const gN = await googleEstado(env).catch(() => ({})), conNb = !!(gN.conectado && (gN.alcances || []).some(a => /\/auth\/notebook$/.test(a)));
+  const notebook = { conectado: conNb, usos: usado.notebook || 0, papel: 'cuadernos con tus fuentes (Google; no gasta tokens, sin límite publicado)' };
   const total = mentes.reduce((a, m) => a + m.limite, 0), resto = mentes.reduce((a, m) => a + m.resto, 0);
   const porMensaje = uso && uso.mensajes ? Math.max(1, Object.values(usado).reduce((a, n) => a + n, 0) / uso.mensajes) : 1.5;
   return { porcentaje: total ? Math.round(100 * resto / total) : 0, resto, total, respuestas: Math.floor(resto / porMensaje), mentes,
-    cloudflare: { agotado: cloudflareSinCupo === diaUTC(), papel: 'dibuja imágenes y es el último respaldo', vuelve: '8:00 p. m.' },
+    cloudflare: { agotado: cloudflareSinCupo === diaUTC(), papel: 'dibuja imágenes y es el último respaldo', vuelve: '8:00 p. m.' }, notebook,
     hoy: { mensajes: uso ? uso.mensajes : 0, tope: TOPE_DIA } };
 }
 
@@ -1622,7 +1625,7 @@ async function rutas(req, env, ctx) {
   if (url.pathname === '/google' && req.method === 'DELETE') return json(await googleDesconectar(env), 200, h);
   if (url.pathname === '/google/conectar' && req.method === 'POST') { try { return json({ url: await googleConectar(env, url.origin) }, 200, h); } catch (e) { return json({ error: e.message }, 400, h); } }
   const mG = url.pathname.match(/^\/google\/(correo|calendario|drive|youtube|cuaderno)\/([a-z]+)$/);
-  if (mG && req.method === 'POST') { const b = await req.json().catch(() => ({})); try { return json(await googleAccion(env, mG[1], mG[2], b), 200, h); } catch (e) { return json({ error: e.message }, 400, h); } }
+  if (mG && req.method === 'POST') { const b = await req.json().catch(() => ({})); try { const r = await googleAccion(env, mG[1], mG[2], b); if (mG[1] === 'cuaderno') await anotarConsumo(env, 'notebook', 0, 0); return json(r, 200, h); } catch (e) { if (mG[1] === 'cuaderno') await anotarConsumo(env, 'notebook', 0, 0, true); return json({ error: e.message }, 400, h); } }
   if ((url.pathname === '/clima' || url.pathname === '/noticias') && req.method === 'POST') { const b = await req.json().catch(() => ({})); try { return json(url.pathname === '/clima' ? await clima(b.q) : await noticias(b.q), 200, h); } catch (e) { return json({ error: e.message }, 400, h); } }
   if (url.pathname === '/ver' && req.method === 'POST') return ver(req, env, h);
   if (url.pathname === '/laptop' && req.method === 'GET') return json(await estadoLaptop(env), 200, h);

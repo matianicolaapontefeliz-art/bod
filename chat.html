@@ -1038,6 +1038,7 @@ async function comando(t) {
     const html = `<div class="bd"><div class="bd-titulo"><span>🔋 Energía de hoy</span><strong>${j.porcentaje} %</strong></div><p>Unas <b>${j.respuestas}</b> respuestas más hoy.</p>` +
       j.mentes.map(m => fila(m.nombre, m.papel, 100 * m.resto / m.limite, (m.exacto ? '' : '≈') + m.resto + ' / ' + m.limite, m.resto / m.limite <= .2)).join('') +
       fila('Cloudflare', j.cloudflare.papel, j.cloudflare.agotado ? 0 : 100, j.cloudflare.agotado ? 'agotado hasta las ' + j.cloudflare.vuelve : 'disponible', j.cloudflare.agotado) +
+      (j.notebook ? fila('NotebookLM 📓', j.notebook.papel, j.notebook.conectado ? 100 : 0, j.notebook.conectado ? 'conectado · ' + j.notebook.usos + ' uso(s) hoy' : 'sin conectar (/google)', !j.notebook.conectado) : '') +
       `<p class="bd-nota">Trabajamos en equipo: Groq, el más rápido, habla contigo y usa el modelo al que más le queda. Gemini y OpenRouter hacen el trabajo de fondo (estudiar, traducir dibujos, reflexionar). Una mente agotada se salta sola.<br>Se recarga: Groq poco a poco durante el día; Gemini y OpenRouter a medianoche; Cloudflare a las 8:00 p. m. (≈ = estimado).</p></div>`;
     return linea('sis bd-caja', html);
   }
