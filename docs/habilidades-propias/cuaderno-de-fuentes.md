@@ -71,7 +71,13 @@ Después del guion, dile que puede escucharlo con la voz de Bod o pegarlo en Not
 
 ## 4. Guardar el cuaderno
 
-Si Matías quiere volver a usarlo, guárdalo en su laptop:
+**En su NotebookLM de verdad** (si lo pide, o si quiere el audio tipo podcast con voces reales o chatear allá):
+- `cuaderno:lista` para ver sus cuadernos; si no existe, `cuaderno:crear Título del tema`.
+- `cuaderno:agregar ID | https://enlace` por cada página o video de YouTube.
+- Para un documento de Drive o un texto: léelo primero y agrégalo con `cuaderno:agregar ID | Título` y el texto debajo.
+- Al final dile que lo abra en https://notebook.google.com: allá tiene el resumen en audio y el chat con sus fuentes.
+
+**En su laptop**, para volver a usarlo contigo:
 - Carpeta `C:\Users\matia\OneDrive\Documentos\Cuadernos\<tema>`.
 - `fuentes.md`: la lista numerada con enlaces, ids de Drive o rutas.
 - `notas.md`: los resúmenes, guías y respuestas que vayas haciendo, con fecha.

@@ -284,7 +284,7 @@ function alPrograma(msg, espera = 15000) {
 const RUTA_LARGA = /^[A-Za-z]:[\\/]/;
 /* ---------- Acciones: en la laptop (con ventana de permiso) y en GitHub (con botones) ---------- */
 function accionesDe(t) {
-  const lista = [], re = /```[ \t]*(archivo|carpeta|leer|comando|pantalla|github|web|imagen|bot|agente|correo|calendario|drive|youtube|clima|noticias):[ \t]*([^\n`]*)(?:\n([\s\S]*?))?\n?```/gi; let m;
+  const lista = [], re = /```[ \t]*(archivo|carpeta|leer|comando|pantalla|github|web|imagen|bot|agente|correo|calendario|drive|youtube|cuaderno|clima|noticias):[ \t]*([^\n`]*)(?:\n([\s\S]*?))?\n?```/gi; let m;
   while ((m = re.exec(t))) {
     const tipo = m[1].toLowerCase(), cab = m[2].trim(), cuerpo = m[3] || '';
     if (tipo === 'agente') {
@@ -301,7 +301,7 @@ function accionesDe(t) {
       const g = cab.match(/^(repos|leer|archivo)\s*(\S*)/i); if (!g) continue;
       const accion = g[1].toLowerCase(), partes = g[2].replace(/^https?:\/\/github\.com\//i, '').split('/');
       lista.push({ donde: 'github', tipo: accion, repo: partes.slice(0, 2).join('/'), ruta: partes.slice(2).join('/'), contenido: cuerpo });
-    } else if (['correo', 'calendario', 'drive', 'youtube', 'clima', 'noticias'].includes(tipo)) {
+    } else if (['correo', 'calendario', 'drive', 'youtube', 'cuaderno', 'clima', 'noticias'].includes(tipo)) {
       const g = accionGoogle(tipo, cab, cuerpo); if (g) lista.push(g);
     } else if (tipo === 'pantalla') {
       lista.push({ donde: 'pc', tipo, ruta: 'pantalla', contenido: (cab + '\n' + cuerpo).trim() });
@@ -327,6 +327,12 @@ function accionGoogle(tipo, cab, cuerpo) {
     if (acc === 'crear') { const [inicio, fin, ...ti] = resto.split('|').map(x => x.trim()); const titulo = ti.join(' | ') || fin; return { donde: 'google', ruta: '/google/calendario/crear', datos: { inicio, fin: ti.length ? fin : '', titulo, descripcion: cuerpo.trim() }, nombre: 'calendario: crear ' + titulo }; }
   }
   if (tipo === 'drive' && (acc === 'buscar' || acc === 'leer')) return { donde: 'google', ruta: '/google/drive/' + acc, datos: acc === 'leer' ? { id: resto } : { q: resto }, nombre: 'drive: ' + acc + ' ' + resto };
+  if (tipo === 'cuaderno') {
+    if (acc === 'lista') return { donde: 'google', ruta: '/google/cuaderno/lista', datos: {}, nombre: 'NotebookLM: tus cuadernos' };
+    if (acc === 'crear') return { donde: 'google', ruta: '/google/cuaderno/crear', datos: { titulo: resto || cuerpo.trim() }, nombre: 'NotebookLM: crear «' + resto + '»' };
+    if (acc === 'fuentes') return { donde: 'google', ruta: '/google/cuaderno/fuentes', datos: { id: resto }, nombre: 'NotebookLM: fuentes de ' + resto };
+    if (acc === 'agregar') { const [id, ...f] = resto.split('|'); const fuente = f.join('|').trim(); return { donde: 'google', ruta: '/google/cuaderno/agregar', datos: { id: id.trim(), fuente, texto: cuerpo }, nombre: 'NotebookLM: agregar ' + (fuente || 'texto').slice(0, 80) }; }
+  }
   if (tipo === 'youtube' && acc === 'buscar') return { donde: 'google', ruta: '/google/youtube/buscar', datos: { q: resto }, nombre: 'youtube: buscar ' + resto };
   return null;
 }
@@ -339,6 +345,10 @@ function textoGoogle(a, j) {
   if (j.enlace && j.titulo && j.inicio) return 'Evento creado: ' + j.titulo + ' · ' + f(j.inicio) + '\n' + j.enlace;
   if (j.archivos) return j.archivos.length ? j.archivos.map(x => '- [' + x.id + '] ' + x.nombre + ' (' + x.tipo + ', ' + f(x.cambiado) + ')').join('\n') : '(no encontré archivos)';
   if (j.texto !== undefined && j.nombre) return j.nombre + '\n' + j.enlace + '\n\n' + j.texto;
+  if (j.cuadernos) return j.cuadernos.length ? 'Tus cuadernos de NotebookLM (ábrelos en ' + j.abrir + '):\n' + j.cuadernos.map(c => '- [' + c.id + '] ' + c.titulo).join('\n') : 'No tienes cuadernos en NotebookLM todavía.';
+  if (j.fuentes) return 'Cuaderno «' + j.cuaderno.titulo + '» [' + j.cuaderno.id + ']:\n' + (j.fuentes.map(x => '- ' + x.titulo + ' · ' + x.estado + (x.error ? ' (' + x.error + ')' : '')).join('\n') || '(sin fuentes)');
+  if (j.fuente) return 'Fuente agregada al cuaderno [' + j.cuaderno + ']: ' + j.fuente.titulo + ' · ' + j.fuente.estado + (j.fuente.estado === 'procesando' ? ' (NotebookLM la lee en unos segundos)' : '') + '\nÁbrelo en ' + j.abrir;
+  if (j.cuaderno) return 'Cuaderno creado en NotebookLM: «' + j.cuaderno.titulo + '» [' + j.cuaderno.id + ']\nÁbrelo en ' + j.abrir;
   if (j.videos) return j.videos.map(v => '- ' + v.titulo + ' · ' + v.canal + '\n  ' + v.enlace + '\n  ' + v.descripcion).join('\n') || '(sin videos)';
   if (j.ahora) return j.lugar + '\nAhora: ' + j.ahora.temp + ' °C (se siente ' + j.ahora.sensacion + ' °C), ' + j.ahora.cielo + ', humedad ' + j.ahora.humedad + ' %, viento ' + j.ahora.viento + ' km/h\n' + j.dias.map(d => '- ' + d.dia + ': ' + d.cielo + ', ' + d.min + '–' + d.max + ' °C, lluvia ' + d.lluvia + ' %').join('\n');
   if (j.noticias) return j.noticias.length ? 'Noticias (' + j.tema + '):\n' + j.noticias.map(n => '- ' + n.titulo + (n.fuente ? ' (' + n.fuente + ')' : '') + (n.resumen ? '\n  ' + n.resumen : '') + '\n  ' + n.enlace).join('\n') : 'No encontré noticias de «' + j.tema + '».';
@@ -666,7 +676,7 @@ function formatear(t) {
   t = sinPensamiento(t);
   const partes = String(t).split(/```/);
   return partes.map((p, i) => {
-    if (i % 2) { const m = p.match(/^([^\n`]*)\n?([\s\S]*)$/); const len = m[1].trim(), ic = { archivo: '📄 ', carpeta: '📁 ', leer: '👁 ', comando: '▶ ', pantalla: '👀 ', correo: '✉ ', calendario: '📅 ', drive: '🗂 ', youtube: '▶ ', clima: '⛅ ', noticias: '📰 ', github: '⎇ ', web: '🌐 ', imagen: '🖼 ', bot: '🤖 ', agente: '🧠 ' }, tm = len.match(/^(archivo|carpeta|leer|comando|pantalla|github|web|imagen|bot|agente|correo|calendario|drive|youtube|clima|noticias):\s*(.*)$/i); const pre = `<pre><span class="len">${esc(tm ? ic[tm[1].toLowerCase()] + (/github|web|imagen|bot|agente|correo|calendario|drive|youtube|clima|noticias/i.test(tm[1]) ? tm[1].toLowerCase() + ' ' : '') + tm[2] : len)}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; const nl = m[2].split('\n').length; return tm && tm[1].toLowerCase() === 'archivo' && nl > 25 ? `<details class="codigo"><summary>📄 ${esc(tm[2])} · ver el código (${nl} líneas)${i === partes.length - 1 ? ' · escribiendo…' : ''}</summary>${pre}</details>` : pre; }
+    if (i % 2) { const m = p.match(/^([^\n`]*)\n?([\s\S]*)$/); const len = m[1].trim(), ic = { archivo: '📄 ', carpeta: '📁 ', leer: '👁 ', comando: '▶ ', pantalla: '👀 ', correo: '✉ ', calendario: '📅 ', drive: '🗂 ', youtube: '▶ ', cuaderno: '📓 ', clima: '⛅ ', noticias: '📰 ', github: '⎇ ', web: '🌐 ', imagen: '🖼 ', bot: '🤖 ', agente: '🧠 ' }, tm = len.match(/^(archivo|carpeta|leer|comando|pantalla|github|web|imagen|bot|agente|correo|calendario|drive|youtube|cuaderno|clima|noticias):\s*(.*)$/i); const pre = `<pre><span class="len">${esc(tm ? ic[tm[1].toLowerCase()] + (/github|web|imagen|bot|agente|correo|calendario|drive|youtube|clima|noticias/i.test(tm[1]) ? tm[1].toLowerCase() + ' ' : '') + tm[2] : len)}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; const nl = m[2].split('\n').length; return tm && tm[1].toLowerCase() === 'archivo' && nl > 25 ? `<details class="codigo"><summary>📄 ${esc(tm[2])} · ver el código (${nl} líneas)${i === partes.length - 1 ? ' · escribiendo…' : ''}</summary>${pre}</details>` : pre; }
     return markdown(p);
   }).join('');
 }
@@ -999,7 +1009,7 @@ async function comando(t) {
         const l = lista.lastElementChild; l.after(botones([['abrir inicio de sesión de Google', () => window.open(j.url, '_blank')]]));
         return;
       }
-      return decir(e.conectado ? '✓ Conectado a Google con ' + e.correo + '.\nPuedo: leer tu correo y dejarte borradores (nunca envío), ver y crear eventos, buscar y leer en Drive y buscar en YouTube.\nPara desconectar: /google desconectar' : 'No estoy conectado a Google. Escribe /google conectar.', e.conectado ? 'ok' : 'sis');
+      return decir(e.conectado ? '✓ Conectado a Google con ' + e.correo + '.\nPuedo: leer tu correo y dejarte borradores (nunca envío), ver y crear eventos, buscar y leer en Drive, buscar en YouTube y crear cuadernos en NotebookLM con sus fuentes.\nPara desconectar: /google desconectar' : 'No estoy conectado a Google. Escribe /google conectar.', e.conectado ? 'ok' : 'sis');
     } catch (er) { return decir(mensajeError(er), 'err'); }
   }
   if (cmd === 'clima' || cmd === 'noticias') {

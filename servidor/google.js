@@ -14,6 +14,7 @@ const ALCANCES = [
   'https://www.googleapis.com/auth/calendar.events',
   'https://www.googleapis.com/auth/drive.readonly',
   'https://www.googleapis.com/auth/youtube.readonly',
+  'https://www.googleapis.com/auth/notebook',
 ];
 const ZONA = 'America/Santo_Domingo';
 const seg = () => Math.floor(Date.now() / 1000);
@@ -112,6 +113,8 @@ async function gapi(env, url, opciones = {}) {
   if (!r.ok) {
     const m = (j.error && (j.error.message || j.error)) || r.status;
     if (r.status === 403 && /insufficient|scope/i.test(String(m))) throw new Error('A Bod le falta ese permiso en tu cuenta de Google. Escribe /google conectar y marca todas las casillas.');
+    if (r.status === 404 && /notebook\.googleapis/.test(url) && /account not found/i.test(String(m))) throw new Error('Tu cuenta todavía no usa NotebookLM: entra una vez a https://notebook.google.com con tu cuenta de Google y vuelve a intentarlo.');
+    if (r.status === 403 && /WORKSPACE_ACCOUNT/i.test(JSON.stringify(j))) throw new Error('NotebookLM solo deja conectar cuentas personales de Google (no de empresa) por ahora.');
     if (r.status === 403 && /has not been used|disabled/i.test(String(m))) throw new Error('Falta activar esa API en tu proyecto de Google Cloud: ' + recorta(m, 300));
     throw new Error('Google respondió: ' + recorta(m, 300));
   }
@@ -207,6 +210,40 @@ async function driveLeer(env, id) {
   return { nombre: f.name, enlace: f.webViewLink, texto: recorta(t, 20000) };
 }
 
+/* ---------- NotebookLM (Gemini Notebook API, oficial y gratis en la vista previa): crear cuadernos y agregarles fuentes ----------
+   La API todavía no responde preguntas ni hace audios: eso lo hace Matías en notebook.google.com, o Bod con su habilidad cuaderno-de-fuentes. */
+const NB = 'https://notebook.googleapis.com/v1/';
+const idCuaderno = id => { id = String(id || '').trim().replace(/^.*notebooks\//, '').replace(/\/.*$/, ''); if (!/^[A-Za-z0-9_-]{1,120}$/.test(id)) throw new Error('Ese número de cuaderno no es válido. Pide la lista con cuaderno:lista.'); return id; };
+const nbCuaderno = n => ({ id: String(n.name || '').replace('notebooks/', ''), titulo: n.displayName || '(sin título)', creado: n.createTime || '' });
+const nbFuente = f => ({ id: String(f.name || '').replace(/^.*sources\//, ''), titulo: f.displayName || f.originalUrl || '(sin título)', estado: { PROCESSING: 'procesando', ACTIVE: 'lista', FAILED: 'falló', DELETING: 'borrándose' }[f.state] || f.state || '', enlace: f.originalUrl || '', error: f.error ? f.error.message || '' : '' });
+async function cuadernoLista(env) {
+  const j = await gapi(env, NB + 'notebooks?pageSize=100');
+  return { cuadernos: (j.notebooks || []).map(nbCuaderno), abrir: 'https://notebook.google.com' };
+}
+async function cuadernoCrear(env, titulo) {
+  titulo = recorta(String(titulo || '').trim() || 'Cuaderno de Bod', 480);
+  return { cuaderno: nbCuaderno(await gapi(env, NB + 'notebooks', { method: 'POST', body: JSON.stringify({ displayName: titulo }) })), abrir: 'https://notebook.google.com' };
+}
+async function cuadernoAgregar(env, { id, fuente, titulo, texto }) {
+  id = idCuaderno(id); fuente = String(fuente || '').trim(); texto = String(texto || '');
+  let cuerpo;
+  if (/^https:\/\/\S+$/i.test(fuente)) {
+    if (/(^|\.)(drive|docs)\.google\.com\//i.test(fuente)) throw new Error('NotebookLM todavía no acepta enlaces de Google Drive por la API. Lee el documento con drive:leer y agrégalo como texto.');
+    cuerpo = { webContent: { url: fuente } }; if (titulo) cuerpo.displayName = recorta(titulo, 480);
+  } else {
+    if (!texto.trim()) throw new Error('Falta la fuente: un enlace https:// o el texto debajo de la primera línea.');
+    if (new TextEncoder().encode(texto).length > 1000000) throw new Error('Ese texto pasa de 1 MB, el máximo de NotebookLM para una fuente de texto.');
+    cuerpo = { displayName: recorta(fuente || titulo || 'Texto de Bod', 480), textContent: { content: texto }, mimeType: /^#|\n#{1,3} /.test(texto) ? 'text/markdown' : 'text/plain' };
+  }
+  const f = await gapi(env, NB + 'notebooks/' + id + '/sources', { method: 'POST', body: JSON.stringify(cuerpo) });
+  return { fuente: nbFuente(f), cuaderno: id, abrir: 'https://notebook.google.com' };
+}
+async function cuadernoFuentes(env, id) {
+  id = idCuaderno(id);
+  const [c, j] = await Promise.all([gapi(env, NB + 'notebooks/' + id), gapi(env, NB + 'notebooks/' + id + '/sources?pageSize=100')]);
+  return { cuaderno: nbCuaderno(c), fuentes: (j.sources || []).map(nbFuente), abrir: 'https://notebook.google.com' };
+}
+
 /* ---------- YouTube ---------- */
 async function youtubeBuscar(env, q) {
   const j = await gapi(env, 'https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'snippet', q: q || '', type: 'video', maxResults: '8', relevanceLanguage: 'es', safeSearch: 'moderate' }));
@@ -245,5 +282,9 @@ export async function googleAccion(env, servicio, accion, b) {
   if (k === 'drive/buscar') return driveBuscar(env, b.q);
   if (k === 'drive/leer') return driveLeer(env, String(b.id || '').trim());
   if (k === 'youtube/buscar') return youtubeBuscar(env, String(b.q || ''));
+  if (k === 'cuaderno/lista') return cuadernoLista(env);
+  if (k === 'cuaderno/crear') return cuadernoCrear(env, b.titulo);
+  if (k === 'cuaderno/agregar') return cuadernoAgregar(env, b);
+  if (k === 'cuaderno/fuentes') return cuadernoFuentes(env, b.id);
   throw new Error('No conozco esa acción de Google: ' + k);
 }
