@@ -1337,9 +1337,9 @@ async function verMemoriaLuz() {
 async function charlaLuz(arg) {
   if (/^(memoria|recuerdos|mente)$/i.test((arg || '').trim())) return verMemoriaLuz();
   if (/^(web|pagina|página|paginas|páginas|escuela|clase|app|juego|juegos)$/i.test((arg || '').trim())) {
-    const espera = decir('Me voy con Luz a la escuela: toca una lección de páginas web, apps o juegos 2D, con material real de internet…'); espera.classList.add('cursor');
-    try { const c = await apiJson('/luz', { web: true }); espera.remove(); decir(pintarCharla(c, 'LECCIÓN CON LUZ: ' + (c.tema || '')), 'diario');
-      const t = c.trabajo; return t && t.carpeta ? decir('📁 Para practicar hice solo ' + ({ web: 'una página web para ', app: 'una app: ', juego: 'un juego 2D: ' }[t.tipo] || 'una demostración ') + (t.idea || '') + ', en «' + t.carpeta + '». La laptop la crea en cuanto esté prendida.', 'ok') : t && t.error ? decir('No pude hacer la práctica: ' + t.error, 'err') : null; }
+    const espera = decir('Me voy a mi siguiente clase con Luz (curso de páginas web), con material real de internet…'); espera.classList.add('cursor');
+    try { const c = await apiJson('/luz', { web: true }); espera.remove(); decir(pintarCharla(c, 'CLASE ' + (c.clase || '') + ' CON LUZ: ' + (c.tema || '') + (c.nota ? ' · nota ' + c.nota + '/5' : '')), 'diario');
+      const t = c.trabajo; return t && t.carpeta ? decir('📁 Para practicar hice solo ' + ({ web: 'una página web para ', app: 'una app: ', juego: 'un juego 2D: ' }[t.tipo] || 'un mini proyecto') + (t.tipo === 'web' || t.tipo === 'app' || t.tipo === 'juego' ? t.idea || '' : '') + (t.revisada ? ' (y la revisé y mejoré como experto)' : '') + ', en «' + t.carpeta + '». La laptop la crea en cuanto esté prendida.', 'ok') : t && t.error ? decir('No pude hacer la práctica: ' + t.error, 'err') : null; }
     catch (e) { espera.remove(); return decir(mensajeError(e), 'err'); }
   }
   const p = (arg || '').trim().split(/\s+/), modo = ['hablar', 'conversar', 'charlar'].includes(p[0]) ? 'hablar' : ['estudiar', 'aprender'].includes(p[0]) ? 'estudiar' : '';

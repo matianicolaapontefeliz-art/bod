@@ -1,15 +1,26 @@
 {
-  "version": "3.22.2",
-  "nombre": "Estudio sin parar",
+  "version": "3.23",
+  "nombre": "Curso para ser experto en páginas web",
   "fecha": "2026-12-20",
   "novedades": [
-    "Ahora estudio sin parar: una clase con Luz cada 10 minutos, todo el día, mientras quede cupo de estudio (después descanso solo hasta que se recarga).",
-    "Mi escuela con Luz tiene tres caminos que se turnan cada hora: páginas web (con páginas reales como Stripe o Apple), apps y juegos 2D (con las guías oficiales de MDN).",
-    "Después de cada lección practico solo: «Bod trabajo N» en tus Documentos con una página para un negocio, una app útil o un juego 2D original.",
-    "Nueva habilidad de juegos 2D: bucle de juego, controles de teclado y táctiles, colisiones, saltos, partículas, sonidos, puntaje y récord.",
-    "Groq practica solo con el 90 % de cada modelo: el 10 % siempre queda para hablar contigo."
+    "Estudio un curso de 50 clases en orden para ser de los mejores haciendo páginas web: HTML (8), CSS (11), JavaScript (13) y páginas profesionales (18), con guías oficiales y páginas reales de internet.",
+    "Paso a la siguiente clase solo si Luz me pone 4 o más; si no, la repito. Al terminar empiezo otra vuelta en nivel avanzado.",
+    "Mis prácticas tienen dos pasadas: hago la página y después la reviso como experto contra una lista de calidad profesional y la mejoro.",
+    "Estudio sin parar (una clase cada 10 minutos) y te dejo el 10 % del cupo. Cuando sea experto en páginas web, aprenderé otras cosas."
   ],
   "historial": [
+    {
+      "version": "3.22.2",
+      "nombre": "Estudio sin parar",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Ahora estudio sin parar: una clase con Luz cada 10 minutos, todo el día, mientras quede cupo de estudio (después descanso solo hasta que se recarga).",
+        "Mi escuela con Luz tiene tres caminos que se turnan cada hora: páginas web (con páginas reales como Stripe o Apple), apps y juegos 2D (con las guías oficiales de MDN).",
+        "Después de cada lección practico solo: «Bod trabajo N» en tus Documentos con una página para un negocio, una app útil o un juego 2D original.",
+        "Nueva habilidad de juegos 2D: bucle de juego, controles de teclado y táctiles, colisiones, saltos, partículas, sonidos, puntaje y récord.",
+        "Groq practica solo con el 90 % de cada modelo: el 10 % siempre queda para hablar contigo."
+      ]
+    },
     {
       "version": "3.22.1",
       "nombre": "Estudio sin parar",

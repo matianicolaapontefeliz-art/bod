@@ -339,10 +339,95 @@ const tipoDeLeccion = tema => LECCIONES_WEB.includes(tema) ? 'web' : LECCIONES_A
 async function leerGuia(u) {
   const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AsistenteBod/2.5)', Accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error('La guía respondió ' + r.status);
-  const h = await r.text(), m = h.match(/<main\b[\s\S]*?<\/main>/i) || h.match(/<article\b[\s\S]*?<\/article>/i);
+  const h = await r.text(), m = h.match(/<main\b[\s\S]*?<\/main>/i) || h.match(/<article\b[\s\S]*?<\/article>/i) || h.match(/<div[^>]+role=["']main["'][\s\S]*?<footer/i);
   return htmlATexto(m ? m[0] : h).replace(/\n{3,}/g, '\n\n').trim().slice(0, 3500);
 }
-/* Se turnan: página web → app → juego 2D → página web… (cada camino avanza por sus lecciones) */
+/* ---------- El curso de Bod (lo diseñó Claude con Matías): primero páginas web y lenguajes de programación.
+   Solo páginas web hasta que sea experto: 50 clases en orden (HTML, CSS, JavaScript y páginas profesionales). Bod pasa a la siguiente solo si Luz le pone 4 o más (si no, la repite una vez).
+   Cada clase tiene material real: una guía oficial (MDN, Python, Rust) o una página real de internet para analizar. ---------- */
+const L = 'mdn:Learn_web_development/';
+const CURSO = [
+  /* 1. HTML */
+  ['HTML 1: etiquetas, atributos y cómo se anidan', L + 'Core/Structuring_content/Basic_HTML_syntax', 'demo'],
+  ['HTML 2: el documento completo (head, meta, title, idioma)', L + 'Core/Structuring_content/Webpage_metadata', 'demo'],
+  ['HTML 3: títulos, párrafos, listas y énfasis', L + 'Core/Structuring_content/Headings_and_paragraphs', 'demo'],
+  ['HTML 4: enlaces internos, externos y de correo', L + 'Core/Structuring_content/Creating_links', 'demo'],
+  ['HTML 5: estructura semántica (header, nav, main, section, article, footer)', L + 'Core/Structuring_content/Structuring_documents', 'demo'],
+  ['HTML 6: imágenes con alt, figure y formatos', L + 'Core/Structuring_content/HTML_images', 'demo'],
+  ['HTML 7: tablas bien hechas y accesibles', L + 'Core/Structuring_content/HTML_table_basics', 'demo'],
+  ['HTML 8: formularios (label, tipos de input, botones)', L + 'Extensions/Forms/Your_first_form', 'demo'],
+  /* 2. CSS */
+  ['CSS 1: qué es CSS, reglas y cómo se conecta al HTML', L + 'Core/Styling_basics/What_is_CSS', 'demo'],
+  ['CSS 2: selectores (tipo, clase, id, atributos, pseudoclases)', L + 'Core/Styling_basics/Basic_selectors', 'demo'],
+  ['CSS 3: cascada, especificidad y herencia', L + 'Core/Styling_basics/Handling_conflicts', 'demo'],
+  ['CSS 4: el modelo de caja (margin, border, padding, box-sizing)', L + 'Core/Styling_basics/Box_model', 'demo'],
+  ['CSS 5: unidades y tamaños (px, rem, %, vw, clamp)', L + 'Core/Styling_basics/Values_and_units', 'demo'],
+  ['CSS 6: texto y tipografía', L + 'Core/Text_styling/Fundamentals', 'demo'],
+  ['CSS 7: Flexbox', L + 'Core/CSS_layout/Flexbox', 'demo'],
+  ['CSS 8: Grid', L + 'Core/CSS_layout/Grids', 'demo'],
+  ['CSS 9: diseño responsive y media queries', L + 'Core/CSS_layout/Responsive_Design', 'demo'],
+  ['CSS 10: variables CSS y temas (claro y oscuro)', 'mdn:Web/CSS/Using_CSS_custom_properties', 'demo'],
+  ['CSS 11: transiciones y animaciones', 'mdn:Web/CSS/CSS_transitions/Using_CSS_transitions', 'demo'],
+  /* 3. JavaScript */
+  ['JavaScript 1: qué es y cómo se conecta a la página', L + 'Core/Scripting/What_is_JavaScript', 'demo'],
+  ['JavaScript 2: variables, constantes y tipos de datos', L + 'Core/Scripting/Variables', 'demo'],
+  ['JavaScript 3: condicionales (if, else, switch)', L + 'Core/Scripting/Conditionals', 'demo'],
+  ['JavaScript 4: bucles (for, while, for...of)', L + 'Core/Scripting/Loops', 'demo'],
+  ['JavaScript 5: funciones y parámetros', L + 'Core/Scripting/Functions', 'demo'],
+  ['JavaScript 6: eventos (clic, teclado, formularios)', L + 'Core/Scripting/Events', 'demo'],
+  ['JavaScript 7: cambiar la página con el DOM', L + 'Core/Scripting/DOM_scripting', 'demo'],
+  ['JavaScript 8: arreglos y sus métodos (map, filter, find)', L + 'Core/Scripting/Arrays', 'demo'],
+  ['JavaScript 9: objetos', L + 'Core/Scripting/Object_basics', 'demo'],
+  ['JavaScript 10: pedir datos con fetch y JSON', L + 'Core/Scripting/Network_requests', 'demo'],
+  ['JavaScript 11: promesas y async/await', L + 'Extensions/Async_JS/Promises', 'demo'],
+  ['JavaScript 12: módulos (import y export)', 'mdn:Web/JavaScript/Guide/Modules', 'demo'],
+  ['JavaScript 13: encontrar y arreglar errores', L + 'Core/Scripting/Debugging_JavaScript', 'demo'],
+  /* 4. Páginas profesionales completas (analizando páginas reales) */
+  ['Página profesional 1: estructura completa de un sitio (header, nav, main, secciones, footer)', 'pagina', 'web'],
+  ['Página profesional 2: la portada (hero) que dice qué ofreces y un botón de acción', 'pagina', 'web'],
+  ['Página profesional 3: menú de navegación y menú para celular accesible', 'pagina', 'web'],
+  ['Página profesional 4: servicios o productos con tarjetas', 'pagina', 'web'],
+  ['Página profesional 5: testimonios y pruebas de confianza', 'pagina', 'web'],
+  ['Página profesional 6: formulario de contacto con validación', 'pagina', 'web'],
+  ['Página profesional 7: footer completo', 'pagina', 'web'],
+  ['Página profesional 8: colores de marca, contraste y tipografía', 'pagina', 'web'],
+  ['Página profesional 9: SEO (title, description, Open Graph, títulos)', 'pagina', 'web'],
+  ['Página profesional 10: accesibilidad completa', 'pagina', 'web'],
+  ['Página profesional 11: velocidad (imágenes, carga diferida, menos scripts)', 'pagina', 'web'],
+  ['Página profesional 12: landing page que vende, de principio a fin', 'pagina', 'web'],
+  ['Página profesional 13: diseño visual (jerarquía, espacio en blanco, alineación y ritmo)', 'pagina', 'web'],
+  ['Página profesional 14: sistema de diseño (componentes reutilizables, escalas de espacio y color)', 'pagina', 'web'],
+  ['Página profesional 15: íconos y gráficos con SVG dentro de la página', 'mdn:Web/SVG/Tutorials/SVG_from_scratch/Getting_started', 'web'],
+  ['Página profesional 16: microinteracciones que se sienten bien (hover, foco, estados de carga)', 'pagina', 'web'],
+  ['Página profesional 17: auditar una página real y proponer mejoras como experto', 'pagina', 'web'],
+  ['Página profesional 18: publicar la página (Cloudflare Pages, dominio y HTTPS)', 'url:https://developers.cloudflare.com/pages/get-started/', 'web'],
+  /* Para más adelante, cuando Bod sea experto en páginas web (Matías lo decidió): Python, Rust, apps y juegos 2D */
+];
+async function leerEscuela(env) { const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'escuela'").first(); try { return { pos: 0, intentos: 0, ...JSON.parse(f.valor) }; } catch (e) { return { pos: 0, intentos: 0 }; } }
+async function leccionEscuela(env) {
+  const e = await leerEscuela(env), [base, fuente, tipo] = CURSO[e.pos % CURSO.length], vuelta = Math.floor(e.pos / CURSO.length);
+  const tema = base + (vuelta ? ' (vuelta ' + (vuelta + 1) + ': nivel avanzado)' : '') + (e.intentos ? ' (repaso)' : '');
+  let ejemplo = '';
+  try {
+    if (fuente === 'pagina') {
+      for (let x = 0; x < 3 && !ejemplo; x++) { try { ejemplo = await leerEstructura(PAGINAS_MODELO[(e.pos + x * 5) % PAGINAS_MODELO.length]); } catch (er) { console.log('página modelo', er.message); } }
+      if (ejemplo) ejemplo = 'PÁGINA REAL PARA ANALIZAR HOY (la acabamos de leer de internet; úsala de ejemplo: qué hace bien, qué se podría mejorar y cómo lo haría Bod en sus páginas):\n' + ejemplo.slice(0, 3000);
+    } else {
+      const u = fuente.startsWith('mdn:') ? MDN + fuente.slice(4) : fuente.slice(4);
+      const g = await leerGuia(u);
+      ejemplo = 'GUÍA OFICIAL PARA ESTUDIAR HOY (' + u + (/docs\.python\.org\/es/.test(u) ? '' : '; está en inglés: explícala en español') + ', con tus palabras y con código propio):\n' + g;
+    }
+  } catch (er) { console.log('material de la clase', er.message); }
+  return { tema, tipo, ejemplo, pos: e.pos, clase: (e.pos % CURSO.length) + 1, de: CURSO.length };
+}
+/* Avanza si Luz le puso 4 o más; si no, repite la clase una vez y después sigue (lo débil vuelve en los repasos) */
+async function avanzarEscuela(env, l, nota) {
+  const e = await leerEscuela(env); if (e.pos !== l.pos) return;
+  const sigue = nota == null || nota >= 4 || e.intentos >= 1;
+  const n = sigue ? { pos: e.pos + 1, intentos: 0 } : { pos: e.pos, intentos: e.intentos + 1 };
+  await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('escuela', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(JSON.stringify(n)).run();
+}
+/* (Para más adelante: caminos de apps y juegos 2D) Se turnan: página web → app → juego 2D → página web… (cada camino avanza por sus lecciones) */
 async function leccionWeb(env) {
   const n = ((await env.DB.prepare("SELECT COUNT(*) n FROM charlas WHERE modo = 'estudiar'").first()) || {}).n || 0;
   const camino = ['web', 'app', 'juego'][n % 3], k = Math.floor(n / 3);
@@ -369,7 +454,17 @@ const JUEGOS = ['atrapar mangos que caen con una canasta', 'un robot verde que s
 const NEGOCIOS = ['una pizzería en Santo Domingo', 'una agencia de tours en Samaná', 'una barbería', 'una cafetería de especialidad', 'un gimnasio', 'una clínica veterinaria',
   'una tienda de ropa', 'una panadería', 'una escuela de música', 'un taller de motores', 'una heladería artesanal', 'un estudio de fotografía', 'una floristería',
   'un consultorio dental', 'una librería', 'un food truck de empanadas', 'un hotel boutique en Puerto Plata', 'una academia de inglés'];
-async function practicarLeccion(env, charla) {
+/* Lo que separa una página buena de una de las mejores (se usa al hacer la práctica y al revisarla) */
+const CALIDAD_WEB = `CALIDAD PROFESIONAL (como las mejores páginas del mundo):
+- Una dirección visual con personalidad, pensada para ESE negocio (nada de plantilla genérica): paleta de 3 a 5 colores con un acento, y tipografía con contraste entre títulos y texto.
+- Espacios con una escala fija (4, 8, 16, 24, 32, 48, 64 px), mucho aire, texto de máximo 65 caracteres de ancho, todo bien alineado.
+- Jerarquía clara: un h1 fuerte, un h2 por sección, un botón principal que destaca y uno secundario discreto.
+- Celular primero: sin scroll de lado, menú que funciona en el celular, botones de al menos 44 px, imágenes y grids que se acomodan.
+- Estados: hover, focus-visible y active en todo lo que se toca; transiciones de 150 a 250 ms; respeta prefers-reduced-motion.
+- Accesible: contraste AA, alt en imágenes, label en cada campo, landmarks (header, nav, main, footer), enlace para saltar al contenido.
+- Contenido real y concreto (precios, horarios, beneficios), llamadas a la acción claras; nada de lorem ipsum.
+- SEO: title, meta description y Open Graph. Cero errores en la consola.`;
+async function practicarLeccion(env, charla, tipoClase = '') {
   if (!charla || charla.modo !== 'estudiar') return null;
   const ps = proveedores(env); if (!ps.groq || !ps.groq.modelos.length) return null;
   await cargarCupos(env);
@@ -379,32 +474,53 @@ async function practicarLeccion(env, charla) {
   const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'bod_trabajo_n'").first();
   const n = (f ? +f.valor || 0 : 0) + 1, negocio = NEGOCIOS[(n - 1) % NEGOCIOS.length];
   const aprendido = (Array.isArray(charla.aprendido) ? charla.aprendido : []).map(x => texto(x, 300)).filter(Boolean);
-  const tipo = tipoDeLeccion(charla.tema), esWeb = tipo === 'web';
+  const tipo = tipoClase || tipoDeLeccion(charla.tema), esWeb = tipo === 'web';
   const idea = tipo === 'app' ? APPS[(n - 1) % APPS.length] : tipo === 'juego' ? JUEGOS[(n - 1) % JUEGOS.length] : negocio;
   const que = esWeb ? `una página web COMPLETA y profesional para ${negocio} (inventa el nombre y escribe textos reales en español, nada de lorem ipsum) que use a fondo lo que aprendiste hoy`
     : tipo === 'app' ? `una aplicación web COMPLETA que funcione de verdad: ${idea}. Que guarde los datos en el aparato (localStorage), se use cómoda en el celular, tenga estados vacíos y mensajes claros, y use a fondo lo que aprendiste hoy`
     : tipo === 'juego' ? `un juego 2D ORIGINAL y completo en <canvas>: ${idea}. Con bucle requestAnimationFrame y tiempo entre cuadros, controles de teclado Y táctiles, pantalla de inicio, pausa y fin, puntaje, récord guardado en localStorage, dificultad que sube y sonidos con Web Audio. Inventa tu propio juego (no copies juegos que existen) y usa a fondo lo que aprendiste hoy`
-    : `una página web interactiva y bonita que explique y DEMUESTRE «${charla.tema}» con ejemplos que se puedan tocar`;
+    : tipo === 'python' ? `un programa de Python (programa.py) que use a fondo lo que aprendiste, con un ejemplo útil de la vida real (por ejemplo cuentas de una tienda, notas de un curso o un inventario)`
+    : tipo === 'rust' ? `un programa de Rust (src/main.rs) que use a fondo lo que aprendiste, con un ejemplo útil de la vida real`
+    : `un mini proyecto web útil y bonito (elige tú una idea original) que use a fondo «${charla.tema}»; que se note claramente lo que aprendiste`;
   const pedido = `Hoy aprendiste con Luz: «${charla.tema}».
 Lo que aprendiste:
 - ${aprendido.join('\n- ') || charla.tema}
 
 Ahora PRACTICA tú solo: crea ${que}.
-Reglas: un solo archivo index.html con el CSS y el JavaScript dentro, sin errores en la consola; HTML semántico y un solo h1; se ve bien en celular y en computadora; colores con variables CSS; accesible (alt, label, buen contraste, se usa con teclado); sin imágenes externas (usa SVG, emojis o degradados); en un comentario al principio explica qué de la lección aplicaste.
-Responde SOLO con el archivo, empezando por <!DOCTYPE html> y terminando en </html>.`;
+${tipo === 'python' ? 'Reglas: un solo archivo, sin input() (corre solo, sin preguntar), sin internet, sin borrar ni cambiar archivos; imprime con print resultados claros en español; comentarios que expliquen lo que aprendiste. Responde SOLO con el código Python.\n' : tipo === 'rust' ? 'Reglas: solo el archivo src/main.rs, sin librerías externas (solo la estándar), sin leer del teclado, sin internet, sin borrar archivos; imprime con println! resultados claros en español; comentarios que expliquen lo que aprendiste; que compile sin errores ni advertencias. Responde SOLO con el código Rust.\n' : ''}Reglas: un solo archivo index.html con el CSS y el JavaScript dentro, sin errores en la consola; HTML semántico y un solo h1; se ve bien en celular y en computadora; colores con variables CSS; accesible (alt, label, buen contraste, se usa con teclado); sin imágenes externas (usa SVG, emojis o degradados); en un comentario al principio explica qué de la lección aplicaste.
+${tipo === 'python' || tipo === 'rust' ? '' : '\n' + CALIDAD_WEB + '\n'}Responde SOLO con el archivo, empezando por <!DOCTYPE html> y terminando en </html>.`;
   const modelos = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'].filter(m => libres.includes(m));
   const r = await pensarProveedor('groq', { ...ps.groq, modelos: modelos.length ? modelos : libres, maxTope: 16000, extraModelo: () => ({ reasoning_effort: 'low' }) },
     [{ role: 'system', content: 'Eres Asistente Bod, un programador web cuidadoso. Escribes código completo que funciona a la primera.' }, { role: 'user', content: pedido }], { stream: false, max: 16000, tarea: 'codigo' });
   await guardarCupos(env); await anotarConsumo(env, 'groq', tokensDe(pedido), tokensDe(r.texto));
-  const m = r.texto.match(/<!DOCTYPE html[\s\S]*<\/html>/i);
-  if (!m || m[0].length < (tipo === 'juego' ? 2500 : 1500)) throw new Error('la página salió incompleta (' + r.texto.length + ' letras)');
+  const codigo = tipo === 'python' || tipo === 'rust' ? ((r.texto.match(/```(?:python|py|rust|rs)?\s*\n([\s\S]*?)```/i) || [])[1] || r.texto).trim() : '';
+  const m = codigo ? [codigo] : r.texto.match(/<!DOCTYPE html[\s\S]*<\/html>/i);
+  if (!m || m[0].length < (codigo ? 150 : tipo === 'juego' ? 2500 : 1500)) throw new Error('la práctica salió incompleta (' + r.texto.length + ' letras)');
+  /* Segunda pasada: Bod revisa su página como un experto y la mejora (si la revisión sale mal, se queda la primera) */
+  let revisada = false;
+  if (!codigo && m[0].length < 40000) {
+    try {
+      const r2 = await pensarProveedor('groq', { ...ps.groq, modelos: modelos.length ? modelos : libres, maxTope: 16000, extraModelo: () => ({ reasoning_effort: 'low' }) },
+        [{ role: 'system', content: 'Eres un diseñador y programador web de primer nivel revisando el trabajo de Bod. Eres exigente y concreto.' },
+         { role: 'user', content: 'Revisa esta página contra la lista y encuentra al menos 5 problemas concretos (diseño, celular, accesibilidad, contenido, código).\n' + CALIDAD_WEB + '\n\nDevuelve la PÁGINA COMPLETA YA MEJORADA, con un comentario al principio <!-- Revisión: lo que mejoré --> . Responde SOLO con el archivo, de <!DOCTYPE html> a </html>.\n\n' + m[0] }],
+        { stream: false, max: 16000, tarea: 'codigo' });
+      await guardarCupos(env); await anotarConsumo(env, 'groq', tokensDe(m[0]), tokensDe(r2.texto));
+      const m2 = r2.texto.match(/<!DOCTYPE html[\s\S]*<\/html>/i);
+      if (m2 && m2[0].length >= m[0].length * 0.7) { m[0] = m2[0]; revisada = true; }
+    } catch (e) { console.log('revisión falló', e.message); }
+  }
   const carpeta = DOCUMENTOS + '\\Bod trabajo ' + n;
-  const leeme = `# Bod trabajo ${n}\n\n${esWeb ? 'Página web para ' + negocio : tipo === 'app' ? 'App: ' + idea : tipo === 'juego' ? 'Juego 2D: ' + idea : 'Demostración de «' + charla.tema + '»'}.\n\n**Lección con Luz:** ${charla.tema}\n\n**Lo que aprendí:**\n- ${aprendido.join('\n- ') || charla.tema}\n\nLa hizo Bod solo, con ${r.modelo}, el ${new Date().toLocaleString('es-DO', { timeZone: 'America/Santo_Domingo' })}.\nPara verla: doble clic en index.html.\n`;
-  const acciones = [{ tipo: 'carpeta', ruta: carpeta, contenido: '' }, { tipo: 'archivo', ruta: carpeta + '\\index.html', contenido: m[0] }, { tipo: 'archivo', ruta: carpeta + '\\LEEME.md', contenido: leeme }];
+  const leeme = `# Bod trabajo ${n}\n\n${esWeb ? 'Página web para ' + negocio : tipo === 'app' ? 'App: ' + idea : tipo === 'juego' ? 'Juego 2D: ' + idea : tipo === 'python' ? 'Programa de Python (ya lo ejecuté: mira salida.txt)' : tipo === 'rust' ? 'Programa de Rust (ya lo compilé y ejecuté: mira salida.txt)' : 'Mini proyecto de «' + charla.tema + '»'}.\n\n**Lección con Luz:** ${charla.tema}\n\n**Lo que aprendí:**\n- ${aprendido.join('\n- ') || charla.tema}\n\nLa hizo Bod solo, con ${r.modelo}${revisada ? ', y después la revisó y la mejoró como experto' : ''}, el ${new Date().toLocaleString('es-DO', { timeZone: 'America/Santo_Domingo' })}.\n${tipo === 'python' ? 'Para correrlo otra vez: python programa.py' : tipo === 'rust' ? 'Para correrlo otra vez: cargo run --release' : 'Para verla: doble clic en index.html.'}\n`;
+  const acciones = [{ tipo: 'carpeta', ruta: carpeta, contenido: '' }, { tipo: 'archivo', ruta: carpeta + '\\LEEME.md', contenido: leeme }];
+  /* Python y Rust: el programa se guarda y SE EJECUTA en la laptop; lo que imprime queda en salida.txt */
+  if (tipo === 'python') acciones.push({ tipo: 'archivo', ruta: carpeta + '\\programa.py', contenido: m[0] }, { tipo: 'comando', ruta: carpeta, contenido: 'python programa.py *> salida.txt' });
+  else if (tipo === 'rust') acciones.push({ tipo: 'archivo', ruta: carpeta + '\\Cargo.toml', contenido: '[package]\nname = "bod_trabajo_' + n + '"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\n' },
+    { tipo: 'archivo', ruta: carpeta + '\\src\\main.rs', contenido: m[0] }, { tipo: 'comando', ruta: carpeta, contenido: '& "$env:USERPROFILE\\.cargo\\bin\\cargo.exe" run --release *> salida.txt' });
+  else acciones.push({ tipo: 'archivo', ruta: carpeta + '\\index.html', contenido: m[0] });
   await env.DB.batch([
     env.DB.prepare('INSERT INTO encargos (chat, acciones, estado, creado) VALUES (?1, ?2, ?3, ?4)').bind('', JSON.stringify(acciones), 'aprobado', ahora()),
     env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('bod_trabajo_n', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(String(n))]);
-  return { carpeta, tipo: tipo || 'demo', idea: esWeb ? negocio : idea, negocio: esWeb ? negocio : '', modelo: r.modelo, letras: m[0].length };
+  return { carpeta, revisada, tipo: tipo || 'demo', idea: esWeb ? negocio : idea, negocio: esWeb ? negocio : '', modelo: r.modelo, letras: m[0].length };
 }
 
 /* ---------- Internet: Bod busca y lee páginas mientras trabaja (solo lectura, no guarda en la memoria) ---------- */
@@ -1340,7 +1456,7 @@ Responde SOLO con JSON:
   if (planLuz.pensamiento || planLuz.plan) await guardarPensamiento(env, 'luz:ella', [planLuz.pensamiento, planLuz.plan && 'Mi plan: ' + planLuz.plan].filter(Boolean).join(' '), rp.modelo);
   if (rev && (rev.pensamiento || nota)) await guardarPensamiento(env, 'luz:ella', [rev.pensamiento, nota && 'Le puse ' + nota + '/5.', corregidos.length && 'Le corregí ' + corregidos.length + ' cosa(s).'].filter(Boolean).join(' '), r3.modelo);
   if (reflexion) await guardarPensamiento(env, 'luz', 'Después de la charla con Luz: ' + reflexion, r2.modelo);
-  return { id, modo: decision, tema: elTema, razon, pensamiento: texto(dec.pensamiento || '', 400), opciones: Array.isArray(dec.opciones) ? dec.opciones.slice(0, 4).map(o => texto(o, 200)) : [],
+  return { id, nota, modo: decision, tema: elTema, razon, pensamiento: texto(dec.pensamiento || '', 400), opciones: Array.isArray(dec.opciones) ? dec.opciones.slice(0, 4).map(o => texto(o, 200)) : [],
     luz: { pensamiento: texto(planLuz.pensamiento || '', 400), plan: texto(planLuz.plan || '', 600), nota, corregidos, revision: rev ? texto(rev.pensamiento || '', 300) : '', diario: rev ? texto(rev.mi_diario || '', 400) : '' },
     mensajes: msgs, aprendido, reflexion };
 }
@@ -1527,8 +1643,9 @@ async function rutas(req, env, ctx) {
     const b = await req.json().catch(() => ({}));
     const modo = ['hablar', 'estudiar'].includes(b.modo) ? b.modo : '';
     if (b.web) { try { const plan = await planParaLuz(env); if (!plan) return json({ error: 'Luz descansa: a Gemini y a Cloudflare no les queda cupo para estudiar hoy (guardo el resto para ti).' }, 429, h);
-      const l = await leccionWeb(env); const c = await charlaConLuz(env, { plan, modo: 'estudiar', tema: l.tema, ejemplo: l.ejemplo, turnos: 4 }); await anotarCfLuz(env, plan);
-      try { c.trabajo = await practicarLeccion(env, c); } catch (e) { c.trabajo = { error: e.message }; }
+      const l = await leccionEscuela(env); const c = await charlaConLuz(env, { plan, modo: 'estudiar', tema: l.tema, ejemplo: l.ejemplo, turnos: 4 }); await anotarCfLuz(env, plan); await avanzarEscuela(env, l, c.nota);
+      c.clase = l.clase + ' de ' + l.de;
+      try { c.trabajo = await practicarLeccion(env, c, l.tipo); } catch (e) { c.trabajo = { error: e.message }; }
       return json(c, 200, h); } catch (e) { return json({ error: e.message }, 502, h); } }
     try { return json(await charlaConLuz(env, { modo, tema: texto(b.tema || '', 120), turnos: b.turnos }), 200, h); }
     catch (e) { return json({ error: 'La charla con Luz no pudo terminar: ' + e.message }, 502, h); }
@@ -1712,7 +1829,7 @@ export default {
     if (enPunto) ctx.waitUntil(hacerTareas(env).then(n => n && console.log('tareas', n), e => console.log('tareas falló', e.message)));
     /* Cada hora: un rato con Luz (él decide si conversan o estudian), mientras a Gemini le quede más de la reserva para Matías */
     /* 3 de cada 4 horas: una lección de páginas web con una página real de internet; la otra, Bod elige (conversar o repasar lo que le salió mal) */
-    /* Estudian SIN PARAR: una clase cada 10 minutos mientras quede cupo de estudio (1 de cada 6 es libre: conversar o repasar) */
+    /* Estudian SIN PARAR: una clase del curso cada 10 minutos mientras quede cupo de estudio (1 de cada 6 es libre: Bod repasa lo que le salió mal o conversa) */
     const libre = (cuando.getUTCHours() * 6 + Math.floor(cuando.getUTCMinutes() / 10)) % 6 === 5;
     ctx.waitUntil(planParaLuz(env).then(async plan => {
       if (!plan) return console.log('luz descansa: sin cupo de Gemini ni de Cloudflare para estudiar');
@@ -1720,11 +1837,12 @@ export default {
       const ocupada = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'luz_clase'").first();
       if (ocupada && ahora() - (+ocupada.valor || 0) < 480) return console.log('luz: todavía en clase');
       await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('luz_clase', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(String(ahora())).run();
-      const l = libre ? {} : await leccionWeb(env);
+      const l = libre ? {} : await leccionEscuela(env);
       const r = await charlaConLuz(env, libre ? { plan } : { plan, modo: 'estudiar', tema: l.tema, ejemplo: l.ejemplo, turnos: 4 });
       await anotarCfLuz(env, plan);
+      if (!libre) await avanzarEscuela(env, l, r.nota);
       console.log('luz', r.modo, r.tema, 'cloudflare', plan.gasto.cf, 'neuronas');
-      try { const p = await practicarLeccion(env, r); if (p) console.log('práctica lista', p.carpeta, p.modelo, p.letras); } catch (e) { console.log('práctica falló', e.message); }
+      try { const p = await practicarLeccion(env, r, l.tipo); if (p) console.log('práctica lista', p.carpeta, p.modelo, p.letras); } catch (e) { console.log('práctica falló', e.message); }
       await env.DB.prepare("UPDATE ajustes SET valor = '0' WHERE clave = 'luz_clase'").run();
     }).catch(e => console.log('luz falló', e.message)));
     if (enPunto && cuando.getUTCHours() === 7) ctx.waitUntil(estudiar(env).then(r => console.log('estudio', r.tema, r.guardado), e => console.log('estudio falló', e.message)));
