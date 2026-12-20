@@ -1,14 +1,25 @@
 {
-  "version": "3.24",
+  "version": "3.24.1",
   "nombre": "Nueva mente: Z.ai (GLM)",
   "fecha": "2026-12-20",
   "novedades": [
-    "Mente nueva y gratis: Z.ai con GLM-4.7 Flash y GLM-4.5 Flash. Ayuda a estudiar y de respaldo cuando otras mentes se llenan. Solo usa los modelos gratis: los demás GLM piden saldo y no los toca.",
+    "Mente nueva y gratis: Z.ai con GLM-4.5 Flash y GLM-4.7 Flash (son lentos: 10 a 30 segundos, por eso solo apoyan). Ayuda a estudiar y de respaldo cuando otras mentes se llenan. Solo usa los modelos gratis: los demás GLM piden saldo y no los toca.",
     "Todo lo que practico ahora se guarda dentro de la carpeta «trabajos» de tus Documentos (Documentos\\trabajos\\Bod trabajo N).",
     "Ya no espero 10 minutos entre clases: en cuanto termino una clase con Luz empiezo la siguiente, todo el día, mientras quede cupo de estudio.",
     "Estudio un curso de 50 clases en orden para ser de los mejores haciendo páginas web: HTML (8), CSS (11), JavaScript (13) y páginas profesionales (18), con guías oficiales y páginas reales de internet."
   ],
   "historial": [
+    {
+      "version": "3.24",
+      "nombre": "Nueva mente: Z.ai (GLM)",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Mente nueva y gratis: Z.ai con GLM-4.7 Flash y GLM-4.5 Flash. Ayuda a estudiar y de respaldo cuando otras mentes se llenan. Solo usa los modelos gratis: los demás GLM piden saldo y no los toca.",
+        "Todo lo que practico ahora se guarda dentro de la carpeta «trabajos» de tus Documentos (Documentos\\trabajos\\Bod trabajo N).",
+        "Ya no espero 10 minutos entre clases: en cuanto termino una clase con Luz empiezo la siguiente, todo el día, mientras quede cupo de estudio.",
+        "Estudio un curso de 50 clases en orden para ser de los mejores haciendo páginas web: HTML (8), CSS (11), JavaScript (13) y páginas profesionales (18), con guías oficiales y páginas reales de internet."
+      ]
+    },
     {
       "version": "3.23.2",
       "nombre": "Carpeta «trabajos»",
