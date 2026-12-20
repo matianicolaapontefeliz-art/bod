@@ -73,6 +73,8 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
     #barra button { font-size: 14px; padding: 4px 0; }
     #barra button::before, #barra button::after { content: none; }
     #barra .solo-pc { display: none; }
+    .app iframe { height: 70vh; }
+    .app .cab .acc button { font-size: 14px; padding: 6px 0; }
     .bod pre { font-size: 12.5px; }
     .m { -webkit-user-select: text; user-select: text; }
     .acc button { font-size: 15px; padding: 8px 0; }
@@ -84,6 +86,16 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
   }
   @media (prefers-reduced-motion: reduce) { .cursor::after { animation: none; } }
   .foto { display: block; max-width: min(100%, 420px); border: 1px solid var(--linea); margin: 0 0 8px; }
+  /* Apps que crea Bod: se ven y se usan dentro del chat */
+  .app { border: 1px solid var(--linea); border-radius: 8px; margin: 0 0 14px; background: #fff; overflow: hidden; }
+  .app .cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #141414; color: var(--gris); font-size: 12.5px; padding: 6px 10px; border-bottom: 1px solid var(--linea); }
+  .app .cab b { color: var(--blanco); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app .cab .acc { margin: 0; flex: none; }
+  .app iframe { display: block; width: 100%; height: 520px; border: 0; background: #fff; resize: vertical; }
+  .app.grande { position: fixed; inset: 0; z-index: 50; margin: 0; border-radius: 0; display: flex; flex-direction: column; }
+  .app.grande iframe { flex: 1; height: auto; resize: none; }
+  details.codigo { margin: 6px 0; } details.codigo summary { cursor: pointer; color: var(--gris); padding: 4px 0; list-style: none; } details.codigo summary::-webkit-details-marker { display: none; }
+  details.codigo summary::before { content: '▸ '; } details.codigo[open] summary::before { content: '▾ '; }
   .pinfila { align-items: center; } .pinfila input { width: 9em; background: none; border: 1px solid var(--gris); color: var(--blanco); font: 15px var(--letra); padding: 4px 8px; border-radius: 4px; }
   .acc { margin: -6px 0 12px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
   .acc button { background: none; border: 0; padding: 0; color: var(--amarillo); font: 13px var(--letra); cursor: pointer; }
@@ -292,6 +304,39 @@ function botones(lista) {
   return d;
 }
 const abrir = ruta => alPrograma({ tipo: 'abrir', ruta: ruta || '' }).then(r => { if (!r.ok) decir('No pude abrir: ' + r.error, 'err'); });
+/* ---------- Apps visibles: la página que Bod crea se ve y se usa dentro del chat ---------- */
+/* Junta el .html con sus .css y .js de la misma respuesta, para que funcione sin servidor */
+function paginaCompleta(lista) {
+  const html = lista.find(a => /(^|\/)index\.html?$/i.test(a.ruta)) || lista.find(a => /\.html?$/i.test(a.ruta));
+  if (!html) { /* un dibujo .svg suelto también se muestra */
+    const svg = lista.find(a => /\.svg$/i.test(a.ruta) && /<svg[\s>]/i.test(a.contenido));
+    return svg ? { nombre: svg.ruta, doc: '<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;display:grid;place-items:center;background:#fff}svg{max-width:100%;max-height:100vh;height:auto}</style>' + svg.contenido } : null;
+  }
+  const base = html.ruta.includes('/') ? html.ruta.slice(0, html.ruta.lastIndexOf('/') + 1) : '';
+  const buscar = r => { r = r.replace(/^\.\//, '').split(/[?#]/)[0]; return lista.find(a => a.ruta.toLowerCase() === (base + r).toLowerCase() || a.ruta.toLowerCase() === r.toLowerCase()); };
+  let doc = html.contenido
+    .replace(/<link\b[^>]*href=["']([^"']+\.css)["'][^>]*>/gi, (t, r) => { const f = buscar(r); return f ? '<style>\n' + f.contenido.replace(/<\/style/gi, '<\\/style') + '\n</style>' : t; })
+    .replace(/<script\b([^>]*)\bsrc=["']([^"']+\.js)["']([^>]*)>\s*<\/script>/gi, (t, a, r, b) => { const f = buscar(r); return f ? '<script' + a + b + '>\n' + f.contenido.replace(/<\/script/gi, '<\\/script') + '\n<\/script>' : t; });
+  return { nombre: html.ruta, doc };
+}
+function vistaPrevia(lista, despuesDe) {
+  const p = paginaCompleta(lista); if (!p) return null;
+  const caja = document.createElement('div'); caja.className = 'app';
+  const cab = document.createElement('div'); cab.className = 'cab';
+  const t = document.createElement('b'); t.textContent = '▶ ' + p.nombre;
+  const fr = document.createElement('iframe');
+  /* Aislada: la app no puede tocar tu chat, tu clave ni la laptop */
+  fr.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock');
+  fr.setAttribute('title', 'App que creó Bod: ' + p.nombre);
+  fr.srcdoc = p.doc;
+  const grande = () => { caja.classList.toggle('grande'); bG.textContent = caja.classList.contains('grande') ? 'achicar' : 'pantalla completa'; };
+  const acc = botones([['pantalla completa', grande], ['reiniciar', () => { fr.srcdoc = p.doc; }], ['cerrar', () => { caja.remove(); }]]);
+  const bG = acc.firstChild;
+  cab.append(t, acc); caja.append(cab, fr);
+  (despuesDe.nextSibling && despuesDe.nextSibling.classList && despuesDe.nextSibling.classList.contains('acc') ? despuesDe.nextSibling : despuesDe).after(caja);
+  abajo(true); return caja;
+}
+addEventListener('keydown', e => { if (e.key === 'Escape') { const g = document.querySelector('.app.grande'); if (g) { g.classList.remove('grande'); const b = g.querySelector('.cab .acc button'); if (b) b.textContent = 'pantalla completa'; } } }, true);
 /* Guarda los archivos que Bod escribió en su respuesta. Devuelve los que quedaron. */
 /* En el teléfono no hay carpeta: los archivos se ven o se descargan */
 function archivosEnTelefono(lista) {
@@ -304,6 +349,7 @@ function archivosEnTelefono(lista) {
     bs.push(['descargar ' + nombre, () => { const x = document.createElement('a'); x.href = url; x.download = nombre; x.click(); }]);
   }
   l.after(botones(bs));
+  vistaPrevia(lista, l);
   return lista.map(a => ({ ruta: a.ruta, ok: true }));
 }
 async function guardarArchivos(texto, abrirSiNuevo = true) {
@@ -316,11 +362,11 @@ async function guardarArchivos(texto, abrirSiNuevo = true) {
     const t = 'Guardé en «Proyectos de Bod»: ' + bien.map(a => a.ruta + (a.nuevo ? ' (nuevo)' : ' (actualizado)')).join(', ');
     estado.msgs.push({ de: 'ok', texto: t, t: Date.now() }); guardar();
     const linea_ = decir(t, 'ok');
-    const html = bien.find(a => /(^|\/)index\.html?$/i.test(a.ruta)) || bien.find(a => /\.html?$/i.test(a.ruta));
+    const html = bien.find(a => /(^|\/)index\.html?$/i.test(a.ruta)) || bien.find(a => /\.(html?|svg)$/i.test(a.ruta));
     const carpetaProy = bien[0].ruta.includes('/') ? bien[0].ruta.split('/')[0] : '';
-    const acc = botones([...(html ? [['abrir ' + html.ruta.split('/').pop(), () => abrir(html.ruta)]] : []), ['ver carpeta', () => abrir(carpetaProy)]]);
+    const acc = botones([...(html ? [['abrir en el navegador', () => abrir(html.ruta)]] : []), ['ver carpeta', () => abrir(carpetaProy)]]);
     linea_.after(acc);
-    if (abrirSiNuevo && html && html.nuevo) abrir(html.ruta);
+    if (html) vistaPrevia(lista, linea_);
     for (const a of bien) { const hm = a.ruta.match(/^habilidades\/([a-z0-9-]+)\/SKILL\.md$/i); if (hm) instalarHabilidad(lista.find(x => x.ruta.toLowerCase() === a.ruta.toLowerCase()).contenido); }
   }
   for (const a of mal) decir('No guardé ' + a.ruta + ': ' + a.error, 'err');
@@ -348,7 +394,7 @@ function formatear(t) {
   t = sinPensamiento(t);
   const partes = String(t).split(/```/);
   return partes.map((p, i) => {
-    if (i % 2) { const m = p.match(/^([^\n`]*)\n?([\s\S]*)$/); const len = m[1].trim(), ic = { archivo: '📄 ', carpeta: '📁 ', leer: '👁 ', comando: '▶ ', github: '⎇ ', web: '🌐 ', imagen: '🖼 ', bot: '🤖 ', agente: '🧠 ' }, tm = len.match(/^(archivo|carpeta|leer|comando|github|web|imagen|bot|agente):\s*(.*)$/i); return `<pre><span class="len">${esc(tm ? ic[tm[1].toLowerCase()] + (/github|web|imagen|bot|agente/i.test(tm[1]) ? tm[1].toLowerCase() + ' ' : '') + tm[2] : len)}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; }
+    if (i % 2) { const m = p.match(/^([^\n`]*)\n?([\s\S]*)$/); const len = m[1].trim(), ic = { archivo: '📄 ', carpeta: '📁 ', leer: '👁 ', comando: '▶ ', github: '⎇ ', web: '🌐 ', imagen: '🖼 ', bot: '🤖 ', agente: '🧠 ' }, tm = len.match(/^(archivo|carpeta|leer|comando|github|web|imagen|bot|agente):\s*(.*)$/i); const pre = `<pre><span class="len">${esc(tm ? ic[tm[1].toLowerCase()] + (/github|web|imagen|bot|agente/i.test(tm[1]) ? tm[1].toLowerCase() + ' ' : '') + tm[2] : len)}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; const nl = m[2].split('\n').length; return tm && tm[1].toLowerCase() === 'archivo' && nl > 25 ? `<details class="codigo"><summary>📄 ${esc(tm[2])} · ver el código (${nl} líneas)${i === partes.length - 1 ? ' · escribiendo…' : ''}</summary>${pre}</details>` : pre; }
     return esc(p).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)/g, '$1<i>$2</i>').replace(/^#{1,4}\s+(.+)$/gm, '<h>$1</h>');
   }).join('');
 }
@@ -373,7 +419,10 @@ function pintarTodo() {
 │  y todo lo que me enseñes.                   │
 │  /ayuda para ver los comandos                │
 └──────────────────────────────────────────────┘</div>`;
-  for (const m of estado.msgs) m.interno ? linea('sis', 'resultados de mis acciones') : m.de === 'yo' ? linea('yo', esc(m.texto)) : linea(m.de === 'bod' ? 'bod' : m.de, m.de === 'bod' ? formatear(m.texto) : esc(m.texto), m.meta);
+  for (const m of estado.msgs) {
+    const d = m.interno ? linea('sis', 'resultados de mis acciones') : m.de === 'yo' ? linea('yo', esc(m.texto)) : linea(m.de === 'bod' ? 'bod' : m.de, m.de === 'bod' ? formatear(m.texto) : esc(m.texto), m.meta);
+    if (m.de === 'bod' && /```[ \t]*archivo:[^\n]*\.(html?|svg)\s*\n/i.test(m.texto || '')) { const ls = archivosDe(m.texto); if (paginaCompleta(ls)) { const b = botones([['▶ usar la app aquí', () => { b.remove(); vistaPrevia(ls, d); }]]); d.after(b); } }
+  }
   if (!estado.msgs.length) decir(saludo() + ' ¿Qué vamos a aprender o crear hoy?', 'bod');
 }
 function saludo() { const h = new Date().getHours(); return h < 5 ? '¡Buenas noches, Matías!' : h < 12 ? '¡Buenos días, Matías!' : h < 19 ? '¡Buenas tardes, Matías!' : '¡Buenas noches, Matías!'; }

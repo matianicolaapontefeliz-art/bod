@@ -1,12 +1,25 @@
 {
-  "version": "3.8",
-  "nombre": "Botones también en la laptop",
+  "version": "3.9",
+  "nombre": "Creo cosas que se ven",
   "fecha": "2026-12-20",
   "novedades": [
-    "La barra de botones del teléfono ahora también está en la laptop, arriba: nuevo, pensar, luz, mente, teléfono, config y ayuda",
-    "En la laptop hay dos botones más: mente (qué IA estoy usando) y teléfono (conectar tu iPhone)"
+    "Lo que creo se ve y se usa dentro del chat: pídeme una calculadora, un juego, un dibujo, un diagrama o una página y aparece funcionando aquí mismo, con sus botones",
+    "Funciona en la laptop y en el iPhone; con «pantalla completa» la usas en grande (Esc para volver), «reiniciar» la empieza de nuevo",
+    "Dibujo con SVG: ilustraciones, logos, iconos y gráficos hechos por mí",
+    "Las apps viejas del historial tienen el botón «▶ usar la app aquí»",
+    "El código largo queda escondido en «ver el código» para que el chat no se llene",
+    "Seguridad: la app corre aislada; no puede tocar tu chat, tu clave ni la laptop"
   ],
   "historial": [
+    {
+      "version": "3.8",
+      "nombre": "Botones también en la laptop",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "La barra de botones del teléfono ahora también está en la laptop, arriba: nuevo, pensar, luz, mente, teléfono, config y ayuda",
+        "En la laptop hay dos botones más: mente (qué IA estoy usando) y teléfono (conectar tu iPhone)"
+      ]
+    },
     {
       "version": "3.7",
       "nombre": "Permiso desde el teléfono",

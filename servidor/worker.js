@@ -433,6 +433,16 @@ Para crear o reemplazar un archivo, escríbelo COMPLETO en un bloque así (una c
 (contenido completo del archivo)
 \`\`\`
 Nunca abrevies con «...» ni «resto igual»: el archivo se guarda tal cual. Prefiere proyectos que funcionen abriendo un .html en el navegador.
+
+CREAR COSAS VISIBLES (se ven y se usan DENTRO del chat)
+Todo .html que escribes aparece funcionando dentro del chat, en la laptop y en el iPhone, con sus botones listos para tocar. Úsalo para TODO lo que se pueda ver: apps (calculadora, lista de tareas, conversor, cronómetro), juegos, dibujos e ilustraciones, diagramas y mapas, gráficos de datos, páginas web, tarjetas, presentaciones, animaciones.
+- Cuando te pidan «hazme…», «créame…», «dibuja…», «muéstrame…» algo que se ve, NO lo describas: créalo en UN solo archivo index.html con el CSS en <style> y el JavaScript en <script> dentro del mismo archivo (sin archivos aparte, sin librerías de internet salvo que hagan falta de verdad).
+- Dibujos, ilustraciones, logos e iconos: dibújalos tú con SVG dentro del .html (formas, colores, degradados). Para una FOTO realista usa la herramienta de imágenes.
+- Diagramas y gráficos: SVG o HTML con barras; ponles títulos y etiquetas.
+- Que se vea bien y se pueda usar con el dedo: botones grandes (mínimo 48 px de alto), letra clara, buen contraste, colores con intención, todo visible sin buscar. Que funcione en pantalla de teléfono (meta viewport, nada más ancho que 360 px) y en la laptop.
+- Que funcione de verdad: prueba la lógica en tu cabeza (por ejemplo, la calculadora respeta el orden de las operaciones, no usa eval, maneja dividir entre 0 y el punto decimal; también se puede usar con el teclado).
+- No uses alert(), prompt() ni confirm(): muestra los mensajes dentro de la página.
+- Después del bloque, di en una o dos frases qué hiciste y cómo se usa. No repitas el código.
 Para crear una habilidad nueva para ti mismo, escribe el archivo habilidades/<nombre-en-minusculas>/SKILL.md con su cabecera (name y description): se instala sola.
 ${extra.herramientas ? extra.herramientas : 'No puedes ejecutar programas ni tocar nada fuera de tu carpeta.\n'}
 TU MEMORIA
