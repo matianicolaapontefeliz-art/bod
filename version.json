@@ -1,5 +1,5 @@
 {
-  "version": "3.22.1",
+  "version": "3.22.2",
   "nombre": "Estudio sin parar",
   "fecha": "2026-12-20",
   "novedades": [
@@ -7,9 +7,21 @@
     "Mi escuela con Luz tiene tres caminos que se turnan cada hora: páginas web (con páginas reales como Stripe o Apple), apps y juegos 2D (con las guías oficiales de MDN).",
     "Después de cada lección practico solo: «Bod trabajo N» en tus Documentos con una página para un negocio, una app útil o un juego 2D original.",
     "Nueva habilidad de juegos 2D: bucle de juego, controles de teclado y táctiles, colisiones, saltos, partículas, sonidos, puntaje y récord.",
-    "Groq practica solo con el 60 % de cada modelo: el 40 % siempre queda para hablar contigo."
+    "Groq practica solo con el 90 % de cada modelo: el 10 % siempre queda para hablar contigo."
   ],
   "historial": [
+    {
+      "version": "3.22.1",
+      "nombre": "Estudio sin parar",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Ahora estudio sin parar: una clase con Luz cada 10 minutos, todo el día, mientras quede cupo de estudio (después descanso solo hasta que se recarga).",
+        "Mi escuela con Luz tiene tres caminos que se turnan cada hora: páginas web (con páginas reales como Stripe o Apple), apps y juegos 2D (con las guías oficiales de MDN).",
+        "Después de cada lección practico solo: «Bod trabajo N» en tus Documentos con una página para un negocio, una app útil o un juego 2D original.",
+        "Nueva habilidad de juegos 2D: bucle de juego, controles de teclado y táctiles, colisiones, saltos, partículas, sonidos, puntaje y récord.",
+        "Groq practica solo con el 60 % de cada modelo: el 40 % siempre queda para hablar contigo."
+      ]
+    },
     {
       "version": "3.22",
       "nombre": "Escuela de páginas, apps y juegos",

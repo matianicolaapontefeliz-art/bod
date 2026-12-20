@@ -373,8 +373,8 @@ async function practicarLeccion(env, charla) {
   if (!charla || charla.modo !== 'estudiar') return null;
   const ps = proveedores(env); if (!ps.groq || !ps.groq.modelos.length) return null;
   await cargarCupos(env);
-  /* cada modelo de Groq deja siempre el 40 % de su cupo del día para hablar con Matías */
-  const libres = ps.groq.modelos.filter(m => { const r = restoAhora('groq/' + m), c = cupos.get('groq/' + m); return r === null || r > (c && c.lim || 100) * 0.4; });
+  /* cada modelo de Groq deja siempre el 10 % de su cupo del día para hablar con Matías (él lo decidió) */
+  const libres = ps.groq.modelos.filter(m => { const r = restoAhora('groq/' + m), c = cupos.get('groq/' + m); return r === null || r > (c && c.lim || 100) * RESERVA_LUZ; });
   if (!libres.length) { console.log('práctica: Groq guarda su cupo para Matías'); return null; }
   const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'bod_trabajo_n'").first();
   const n = (f ? +f.valor || 0 : 0) + 1, negocio = NEGOCIOS[(n - 1) % NEGOCIOS.length];
@@ -1365,8 +1365,8 @@ async function reporteSeguridad(env) {
 }
 
 /* La batería: cuánto le queda hoy al equipo de mentes gratis */
-/* Luz enseña cada hora mientras Gemini tenga cupo: deja siempre un 40 % del día para Matías y lo demás */
-const RESERVA_LUZ = 0.4;
+/* Luz enseña mientras Gemini tenga cupo: deja siempre un 10 % del día para hablar con Matías (él lo decidió) */
+const RESERVA_LUZ = 0.1;
 async function cupoParaLuz(env) {
   await cargarCupos(env); const ps = proveedores(env);
   if (!ps.gemini || !ps.gemini.modelos.length || ps.gemini.modelos.every(m => restoAhora('gemini/' + m) === 0)) return 0;
