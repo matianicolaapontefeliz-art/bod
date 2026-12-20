@@ -11,116 +11,229 @@
 <title>Asistente Bod</title>
 <script>/* En el teléfono: app instalable (en la computadora no hace falta) */
 if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="iconos/apple-180.png"><link rel="icon" href="iconos/favicon-32.png">');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-  :root { --fondo: #0c0c0c; --texto: #d4d4d4; --blanco: #f5f5f5; --gris: #7a7a7a; --linea: #262626; --verde: #7fbf7f; --rojo: #e06c6c; --amarillo: #e5c07b; --azul: #7fb2e5;
-    --letra: 'Cascadia Mono', 'Cascadia Code', Consolas, 'Lucida Console', 'Courier New', monospace; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--fondo); color: var(--texto); font: 14.5px/1.55 var(--letra); }
-  body { display: flex; flex-direction: column; height: 100dvh; }
-  ::selection { background: #3a3a3a; color: #fff; }
-  ::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { background: #333; } ::-webkit-scrollbar-track { background: transparent; }
-  #lista { flex: 1; overflow-y: auto; padding: 14px 22px 8px; }
-  .banner { color: var(--gris); white-space: pre; font-size: 13px; line-height: 1.35; margin-bottom: 10px; }
-  .m { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .yo { color: var(--blanco); } .yo::before { content: '> '; color: var(--verde); font-weight: 700; }
-  .bod::before { content: 'bod> '; color: var(--gris); }
-  .sis { color: var(--gris); } .sis::before { content: '· '; }
-  .ok { color: var(--verde); } .ok::before { content: '✓ '; }
-  .err { color: var(--rojo); } .err::before { content: 'bod> '; color: var(--rojo); }
-  .bod pre { background: #141414; border: 1px solid var(--linea); padding: 10px 12px; margin: 6px 0; overflow-x: auto; white-space: pre; color: #e8e8e8; position: relative; }
-  .bod pre .len { position: absolute; top: 2px; right: 8px; color: var(--gris); font-size: 11px; }
-  .bod pre button { position: absolute; bottom: 4px; right: 6px; background: none; border: 0; color: var(--amarillo); font: 12px var(--letra); cursor: pointer; }
-  .bod pre button::before { content: '['; color: var(--gris); } .bod pre button::after { content: ']'; color: var(--gris); }
-  .bod code { color: var(--amarillo); } .bod pre code { color: inherit; }
-  .bod b { color: var(--blanco); } .bod i { color: var(--blanco); font-style: italic; } .bod h { display: block; color: var(--blanco); font-weight: 700; margin-top: 4px; }
-  .cursor::after { content: '▌'; color: var(--blanco); margin-left: 2px; animation: parpadeo 1s steps(1) infinite; }
+  /* Asistente Bod · diseño estilo chat de Claude, con los colores de Bod (fondo negro, verde, ámbar) */
+  :root { --fondo: #0c0c0c; --panel: #141414; --panel2: #1b1b1b; --burbuja: #1f1f1f; --texto: #d9d9d9; --blanco: #f5f5f5; --gris: #8a8a8a; --linea: #262626; --linea2: #333;
+    --verde: #7fbf7f; --rojo: #e06c6c; --amarillo: #e5c07b; --azul: #7fb2e5;
+    --ui: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif; --lectura: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+    --letra: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace; --ancho: 760px; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; height: 100%; background: var(--fondo); color: var(--texto); font: 15px/1.6 var(--ui); -webkit-font-smoothing: antialiased; }
+  body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  ::selection { background: #2f4a2f; color: #fff; }
+  ::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 10px; border: 2px solid var(--fondo); } ::-webkit-scrollbar-track { background: transparent; }
+  button { font-family: var(--ui); }
+  a { color: var(--azul); text-underline-offset: 2px; }
+
+  /* ---------- Barra de arriba ---------- */
+  #barra { display: flex; align-items: center; gap: 10px; padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top)); -webkit-user-select: none; user-select: none; }
+  #barra .marca { display: flex; align-items: center; gap: 10px; flex: 1; color: var(--blanco); font-weight: 600; font-size: 15px; }
+  #barra .marca small { color: var(--gris); font-weight: 400; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icono { width: 38px; height: 38px; display: inline-grid; place-items: center; background: none; border: 0; border-radius: 10px; color: var(--texto); cursor: pointer; font-size: 18px; -webkit-tap-highlight-color: transparent; flex: none; }
+  .icono:hover, .icono:focus-visible { background: var(--panel2); color: var(--blanco); outline: none; }
+  .icono svg { width: 20px; height: 20px; }
+  .logo { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: var(--verde); color: #0c0c0c; font: 700 15px var(--lectura); flex: none; }
+
+  /* ---------- Menú lateral ---------- */
+  #velo { position: fixed; inset: 0; background: rgba(0,0,0,.55); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 30; }
+  #menu { position: fixed; top: 0; bottom: 0; left: 0; width: min(290px, 86vw); background: var(--panel); border-right: 1px solid var(--linea); transform: translateX(-102%); transition: transform .25s cubic-bezier(.2,.8,.2,1); z-index: 31; display: flex; flex-direction: column; padding: calc(12px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom)); }
+  body.menu-abierto #menu { transform: none; } body.menu-abierto #velo { opacity: 1; pointer-events: auto; }
+  #menu .titulo { display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px; color: var(--blanco); font-weight: 600; }
+  #menu .titulo .icono { margin-left: auto; }
+  #menu button[data-cmd] { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: 0; color: var(--texto); font-size: 14.5px; padding: 10px 10px; border-radius: 10px; cursor: pointer; min-height: 44px; }
+  #menu button[data-cmd]:hover, #menu button[data-cmd]:focus-visible { background: var(--panel2); color: var(--blanco); outline: none; }
+  #menu button[data-cmd] span { width: 22px; text-align: center; font-size: 16px; }
+  #menu .nuevo { background: var(--panel2) !important; color: var(--blanco) !important; margin-bottom: 8px; }
+  #menu .pie-menu { margin-top: auto; color: var(--gris); font-size: 12px; padding: 10px; border-top: 1px solid var(--linea); }
+  @media (prefers-reduced-motion: reduce) { #menu, #velo { transition: none; } }
+
+  /* ---------- Conversación (columna centrada) ---------- */
+  #lista { flex: 1; overflow-y: auto; padding: 12px max(18px, calc((100% - var(--ancho)) / 2)) 24px; scroll-behavior: auto; }
+  .m { margin: 0 0 18px; overflow-wrap: anywhere; }
+  .yo { width: fit-content; max-width: min(85%, 600px); margin-left: auto; background: var(--burbuja); color: var(--blanco); padding: 10px 16px; border-radius: 20px 20px 6px 20px; white-space: pre-wrap; font-size: 15px; }
+  .bod { color: var(--texto); font: 16.5px/1.7 var(--lectura); padding-left: 38px; position: relative; }
+  .bod::before { content: 'B'; position: absolute; left: 0; top: 3px; width: 26px; height: 26px; border-radius: 7px; background: var(--verde); color: #0c0c0c; font: 700 14px/26px var(--lectura); text-align: center; }
+  .bod.cursor::before { animation: pensar 1.6s ease-in-out infinite; }
+  @keyframes pensar { 0%, 100% { transform: rotate(0) scale(1); } 50% { transform: rotate(180deg) scale(.82); border-radius: 50%; } }
+  .bod.cursor:empty::after { content: 'Pensando…'; color: var(--gris); font: italic 15px var(--lectura); }
+  .bod p { margin: 0 0 .85em; } .bod > :last-child { margin-bottom: 0; }
+  .bod h2, .bod h3, .bod h4 { font-family: var(--ui); color: var(--blanco); line-height: 1.3; margin: 1.3em 0 .5em; }
+  .bod h2 { font-size: 19px; font-weight: 600; } .bod h3 { font-size: 16.5px; font-weight: 600; } .bod h4 { font-size: 15px; font-weight: 600; color: var(--texto); }
+  .bod > h2:first-child, .bod > h3:first-child { margin-top: 0; }
+  .bod ul, .bod ol { margin: 0 0 .9em; padding-left: 1.4em; } .bod li { margin: .3em 0; } .bod li::marker { color: var(--verde); }
+  .bod blockquote { margin: 0 0 .9em; padding: 2px 0 2px 14px; border-left: 3px solid var(--verde); color: var(--gris); }
+  .bod hr { border: 0; border-top: 1px solid var(--linea); margin: 1.2em 0; }
+  .bod b, .bod strong { color: var(--blanco); font-weight: 600; } .bod i { font-style: italic; }
+  .bod code { font: .84em var(--letra); color: var(--amarillo); background: var(--panel2); padding: .12em .38em; border-radius: 5px; }
+  .tabla { overflow-x: auto; margin: 0 0 1em; border: 1px solid var(--linea); border-radius: 10px; }
+  .bod table { border-collapse: collapse; width: 100%; font: 14px/1.45 var(--ui); }
+  .bod th, .bod td { padding: 8px 12px; border-bottom: 1px solid var(--linea); text-align: left; vertical-align: top; }
+  .bod th { color: var(--blanco); background: var(--panel); font-weight: 600; } .bod tr:last-child td { border-bottom: 0; }
+  /* Bloques de código: tarjeta con cabecera y botón Copiar */
+  .bod pre { background: #111; border: 1px solid var(--linea); border-radius: 12px; padding: 44px 16px 14px; margin: 0 0 1em; overflow-x: auto; white-space: pre; color: #e8e8e8; position: relative; font: 13px/1.55 var(--letra); }
+  .bod pre code { background: none; padding: 0; color: inherit; font: inherit; }
+  .bod pre .len { position: absolute; top: 0; left: 0; right: 0; height: 34px; display: flex; align-items: center; padding: 0 14px; background: var(--panel); border-bottom: 1px solid var(--linea); color: var(--gris); font: 12.5px var(--ui); border-radius: 12px 12px 0 0; }
+  .bod pre button { position: absolute; top: 5px; right: 8px; background: none; border: 0; color: var(--gris); font: 12.5px var(--ui); cursor: pointer; padding: 4px 8px; border-radius: 6px; z-index: 1; }
+  .bod pre button:hover { color: var(--blanco); background: var(--panel2); }
+  details.codigo { margin: 0 0 1em; border: 1px solid var(--linea); border-radius: 12px; background: var(--panel); }
+  details.codigo summary { cursor: pointer; color: var(--texto); padding: 11px 14px; list-style: none; font: 14px var(--ui); }
+  details.codigo summary::-webkit-details-marker { display: none; }
+  details.codigo summary::before { content: '▸ '; color: var(--verde); } details.codigo[open] summary::before { content: '▾ '; }
+  details.codigo pre { margin: 0 10px 10px; }
+  /* Debajo de cada respuesta: copiar, otra respuesta y qué mente respondió */
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; color: var(--gris); font-size: 12.5px; margin: -8px 0 22px 34px; }
+  .meta button { background: none; border: 0; color: var(--gris); font-size: 12.5px; padding: 5px 8px; border-radius: 7px; cursor: pointer; }
+  .meta button:hover, .meta button:focus-visible { background: var(--panel2); color: var(--blanco); outline: none; }
+  .meta span { padding: 0 6px; }
+  /* Avisos de Bod (resultados, errores, tablas de config): letra de código, discretos */
+  .sis, .ok, .err, .diario { font: 13px/1.55 var(--letra); white-space: pre-wrap; padding: 9px 13px; border-radius: 10px; background: var(--panel); border: 1px solid var(--linea); }
+  .sis { color: var(--gris); } .ok { color: var(--verde); } .ok::before { content: '✓ '; }
+  .err { color: var(--rojo); border-color: #3a1f1f; background: #160f0f; } .diario { color: var(--azul); }
+  .cursor:not(.bod)::after { content: '▌'; color: var(--blanco); margin-left: 2px; animation: parpadeo 1s steps(1) infinite; }
   @keyframes parpadeo { 50% { opacity: 0; } }
-  .meta { color: var(--gris); font-size: 12px; margin: -8px 0 12px; }
-  #pie { border-top: 1px solid var(--linea); padding: 8px 22px 10px; display: flex; gap: 10px; align-items: flex-start; }
-  #pie::before { content: '>'; color: var(--verde); font-weight: 700; line-height: 1.55; padding-top: 2px; }
-  #caja { flex: 1; background: none; border: 0; outline: 0; resize: none; color: var(--blanco); caret-color: var(--blanco); font: inherit; padding: 2px 0; max-height: 40vh; min-height: 24px; }
+
+  /* ---------- Inicio de una conversación ---------- */
+  .inicio { text-align: center; padding: 9vh 0 3vh; }
+  .inicio .logo { width: 46px; height: 46px; font-size: 26px; border-radius: 12px; margin: 0 auto 18px; }
+  .inicio h1 { font: 400 clamp(28px, 4.6vw, 38px)/1.15 var(--lectura); color: var(--blanco); margin: 0 0 8px; }
+  .inicio p { color: var(--gris); margin: 0 0 26px; }
+  .ideas { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 620px; margin: 0 auto; }
+  .ideas button { background: var(--panel); border: 1px solid var(--linea); color: var(--texto); border-radius: 999px; padding: 9px 15px; font-size: 14px; cursor: pointer; min-height: 40px; }
+  .ideas button:hover, .ideas button:focus-visible { border-color: var(--verde); color: var(--blanco); outline: none; }
+
+  /* ---------- Caja para escribir (estilo Claude) ---------- */
+  #pie { padding: 0 max(12px, calc((100% - var(--ancho)) / 2)) calc(10px + env(safe-area-inset-bottom)); }
+  .compositor { background: var(--panel); border: 1px solid var(--linea2); border-radius: 22px; padding: 12px 12px 8px 16px; box-shadow: 0 6px 24px rgba(0,0,0,.35); transition: border-color .15s; }
+  .compositor:focus-within { border-color: #4a4a4a; }
+  #caja { display: block; width: 100%; background: none; border: 0; outline: 0; resize: none; color: var(--blanco); caret-color: var(--verde); font: 16px/1.5 var(--ui); padding: 2px 0 6px; max-height: 40vh; min-height: 26px; }
   #caja::placeholder { color: var(--gris); }
-  #enviar { display: none; background: none; border: 1px solid var(--linea); color: var(--verde); font: 13px var(--letra); padding: 6px 12px; border-radius: 6px; cursor: pointer; align-self: flex-end; -webkit-tap-highlight-color: transparent; }
-  #enviar.parar { color: var(--rojo); }
-  /* Micrófono: tocas, hablas, tocas otra vez y Bod lo escucha */
-  #micro { background: none; border: 1px solid var(--linea); color: var(--blanco); font: 15px var(--letra); padding: 4px 10px; border-radius: 6px; cursor: pointer; align-self: flex-end; min-height: 32px; -webkit-tap-highlight-color: transparent; }
-  #micro:hover, #micro:focus-visible { border-color: var(--gris); outline: none; }
-  #micro.grabando { color: var(--rojo); border-color: var(--rojo); animation: latido 1.2s ease-in-out infinite; }
+  .botones-caja { display: flex; align-items: center; gap: 6px; }
+  .botones-caja .espacio { flex: 1; }
+  #micro { width: 38px; height: 38px; border-radius: 50%; border: 0; background: none; color: var(--texto); font-size: 17px; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+  #micro:hover, #micro:focus-visible { background: var(--panel2); color: var(--blanco); outline: none; }
+  #micro.grabando { width: auto; border-radius: 999px; padding: 0 14px; color: #fff; background: #5a1f1f; font-size: 13.5px; animation: latido 1.2s ease-in-out infinite; }
   #micro.pensando { color: var(--gris); cursor: progress; }
-  @keyframes latido { 50% { background: #2a1212; } }
-  #enviar:active { background: #1c1c1c; }
-  /* Barra de botones (teléfono y laptop) */
-  #barra { display: flex; justify-content: space-between; align-items: center; padding: 7px 22px; border-bottom: 1px solid var(--linea); color: var(--gris); font-size: 13px; -webkit-user-select: none; user-select: none; }
-  #barra b { color: var(--blanco); font-weight: 700; }
-  #barra .btns { display: flex; gap: 16px; }
-  #barra button { background: none; border: 0; color: var(--amarillo); font: 13px var(--letra); padding: 2px 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  #barra button::before { content: '['; color: var(--gris); } #barra button::after { content: ']'; color: var(--gris); }
-  #barra button:hover, #barra button:focus-visible { color: var(--blanco); outline: none; }
-  #barra button:disabled { color: var(--gris); cursor: default; }
-  #conectar { display: none; border: 1px solid var(--verde); border-radius: 8px; padding: 14px; margin: 4px 0 14px; color: var(--texto); white-space: normal; }
+  @keyframes latido { 50% { background: #7a2a2a; } }
+  #enviar { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--verde); color: #0c0c0c; font-size: 0; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; transition: opacity .15s, transform .1s; }
+  #enviar::before { content: ''; width: 16px; height: 16px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E") center/contain no-repeat; }
+  #enviar.parar { background: var(--blanco); } #enviar.parar::before { -webkit-mask: none; mask: none; width: 12px; height: 12px; border-radius: 2px; }
+  #enviar:active { transform: scale(.94); }
+  .compositor:not(.con-texto) #enviar:not(.parar) { opacity: .35; }
+  #estado { color: var(--gris); font-size: 11.5px; padding: 6px 6px 0; display: flex; justify-content: space-between; gap: 10px; text-align: center; }
+  #archivos { display: none; }
+  body.movil .solo-pc { display: none !important; }
+
+  /* ---------- Conectar el teléfono ---------- */
+  #conectar { display: none; border: 1px solid var(--verde); border-radius: 16px; padding: 16px; margin: 0 max(12px, calc((100% - var(--ancho)) / 2)) 12px; color: var(--texto); background: var(--panel); }
   #conectar b { color: var(--blanco); display: block; font-size: 16px; margin-bottom: 6px; }
   #conectar p { margin: 0 0 10px; color: var(--gris); font-size: 13.5px; }
   #conectar .fila { display: flex; gap: 8px; }
-  #conectar input { flex: 1; min-width: 0; background: #141414; border: 1px solid var(--linea); color: var(--blanco); font: 18px var(--letra); padding: 10px; border-radius: 6px; letter-spacing: 2px; text-transform: uppercase; }
-  #conectar button { background: var(--verde); color: #0c0c0c; border: 0; font: 700 15px var(--letra); padding: 10px 14px; border-radius: 6px; }
+  #conectar input { flex: 1; background: #0f0f0f; border: 1px solid var(--linea2); color: var(--blanco); font: 18px var(--letra); padding: 10px 12px; border-radius: 10px; letter-spacing: 2px; text-transform: uppercase; }
+  #conectar button { background: var(--verde); color: #0c0c0c; border: 0; font: 600 15px var(--ui); padding: 10px 16px; border-radius: 10px; }
   #conectar .msj { margin-top: 8px; font-size: 13.5px; }
-  #estado { color: var(--gris); font-size: 12px; padding: 0 22px 6px; display: flex; justify-content: space-between; }
-  #archivos { display: none; }
-  .qr { display: inline-block; background: #fff; margin: 0 0 10px; line-height: 0; } .qr svg { display: block; }
-  @media (max-width: 640px) {
-    html, body { font-size: 14px; }
-    #lista { padding: 10px 12px 6px; } .banner { font-size: 10px; }
-    #pie { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); } #estado { display: none; }
-    #caja { font-size: 16px; } /* 16px: así el iPhone no hace zoom al escribir */
-    #pie { align-items: flex-end; } #pie::before { padding-bottom: 6px; }
-    #enviar { display: block; font-size: 15px; padding: 8px 14px; }
-    #micro { font-size: 18px; min-height: 40px; min-width: 48px; }
-    .banner { display: none; }
-    #barra { padding: calc(6px + env(safe-area-inset-top)) 12px 6px; }
-    #barra button { font-size: 14px; padding: 4px 0; }
-    #barra button::before, #barra button::after { content: none; }
-    #barra .solo-pc { display: none; }
-    .app iframe { height: 70vh; }
-    .app .cab .acc button { font-size: 14px; padding: 6px 0; }
-    .bod pre { font-size: 12.5px; }
-    .m { -webkit-user-select: text; user-select: text; }
-    .acc button { font-size: 15px; padding: 8px 0; }
-    #barra button { padding: 8px 2px; min-width: 36px; } #barra .btns { gap: 10px; }
-    #enviar { min-height: 40px; min-width: 64px; }
-    .diario, .sis { font-size: 12.5px; } /* tablas de config y charlas: que quepan sin cortarse */
-    html, body { overscroll-behavior: none; } #lista { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-    .m, #barra, #pie { -webkit-text-size-adjust: 100%; }
-  }
-  @media (prefers-reduced-motion: reduce) { .cursor::after { animation: none; } }
-  .foto { display: block; max-width: min(100%, 420px); border: 1px solid var(--linea); margin: 0 0 8px; }
-  /* Apps que crea Bod: se ven y se usan dentro del chat */
-  .app { border: 1px solid var(--linea); border-radius: 8px; margin: 0 0 14px; background: #fff; overflow: hidden; }
-  .app .cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #141414; color: var(--gris); font-size: 12.5px; padding: 6px 10px; border-bottom: 1px solid var(--linea); }
-  .app .cab b { color: var(--blanco); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .app .cab .acc { margin: 0; flex: none; }
+  .qr { display: inline-block; background: #fff; margin: 0 0 10px; line-height: 0; border-radius: 8px; padding: 6px; } .qr svg { display: block; }
+
+  /* ---------- Botones de acciones, fotos y apps ---------- */
+  .acc { margin: -8px 0 18px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .acc button { background: var(--panel); border: 1px solid var(--linea); color: var(--amarillo); font: 13.5px var(--ui); padding: 7px 13px; border-radius: 999px; cursor: pointer; min-height: 36px; }
+  .acc button:hover, .acc button:focus-visible { border-color: var(--amarillo); color: var(--blanco); outline: none; }
+  .pinfila { align-items: center; } .pinfila input { width: 9em; background: #0f0f0f; border: 1px solid var(--linea2); color: var(--blanco); font: 16px var(--letra); padding: 7px 10px; border-radius: 10px; }
+  .foto { display: block; max-width: min(100%, 520px); border: 1px solid var(--linea); border-radius: 12px; margin: -6px 0 18px; }
+  .app { border: 1px solid var(--linea2); border-radius: 14px; margin: -4px 0 20px; background: #fff; overflow: hidden; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+  .app .cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--panel); color: var(--gris); font-size: 13px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--linea); }
+  .app .cab b { color: var(--blanco); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app .cab .acc { margin: 0; flex: none; flex-wrap: nowrap; }
+  .app .cab .acc button { padding: 4px 10px; min-height: 30px; font-size: 12.5px; color: var(--texto); }
   .app iframe { display: block; width: 100%; height: 520px; border: 0; background: #fff; resize: vertical; }
   .app.grande { position: fixed; inset: 0; z-index: 50; margin: 0; border-radius: 0; display: flex; flex-direction: column; }
+  .app.grande .cab { padding-top: calc(6px + env(safe-area-inset-top)); }
   .app.grande iframe { flex: 1; height: auto; resize: none; }
-  details.codigo { margin: 6px 0; } details.codigo summary { cursor: pointer; color: var(--gris); padding: 4px 0; list-style: none; } details.codigo summary::-webkit-details-marker { display: none; }
-  details.codigo summary::before { content: '▸ '; } details.codigo[open] summary::before { content: '▾ '; }
-  .pinfila { align-items: center; } .pinfila input { width: 9em; background: none; border: 1px solid var(--gris); color: var(--blanco); font: 15px var(--letra); padding: 4px 8px; border-radius: 4px; }
-  .acc { margin: -6px 0 12px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
-  .acc button { background: none; border: 0; padding: 0; color: var(--amarillo); font: 13px var(--letra); cursor: pointer; }
-  .acc button::before { content: '['; color: var(--gris); } .acc button::after { content: ']'; color: var(--gris); }
-  .acc button:hover, .bod pre button:hover { color: var(--blanco); }
-  .diario { color: var(--azul); } .diario::before { content: 'diario> '; color: var(--gris); }
+
+  /* ---------- Bienvenida en 3D (cada vez que abres Bod) ---------- */
+  #intro { position: fixed; inset: 0; z-index: 100; background: radial-gradient(ellipse at 50% 42%, #142014 0%, var(--fondo) 62%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 46px; cursor: pointer; transition: opacity .6s ease, visibility .6s; }
+  #intro.fuera { opacity: 0; visibility: hidden; }
+  #intro .escena { width: 120px; height: 120px; perspective: 700px; position: relative; }
+  #intro .cubo { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; animation: llegar 1.4s cubic-bezier(.2,.9,.25,1) both, girar 7s linear 1.4s infinite; }
+  #intro .cara { position: absolute; inset: 0; display: grid; place-items: center; border: 1.5px solid var(--verde); background: rgba(127,191,127,.09); color: var(--verde); font: 700 58px var(--lectura); border-radius: 14px; box-shadow: inset 0 0 26px rgba(127,191,127,.25), 0 0 22px rgba(127,191,127,.18); backface-visibility: visible; }
+  #intro .c1 { transform: translateZ(60px); } #intro .c2 { transform: rotateY(180deg) translateZ(60px); } #intro .c3 { transform: rotateY(90deg) translateZ(60px); }
+  #intro .c4 { transform: rotateY(-90deg) translateZ(60px); } #intro .c5 { transform: rotateX(90deg) translateZ(60px); } #intro .c6 { transform: rotateX(-90deg) translateZ(60px); }
+  #intro .anillo { position: absolute; inset: -46px; border: 1px solid rgba(229,192,123,.45); border-radius: 50%; transform: rotateX(74deg); animation: orbita 3.2s linear infinite; }
+  #intro .anillo::after { content: ''; position: absolute; top: 50%; left: -5px; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--amarillo); box-shadow: 0 0 14px var(--amarillo); }
+  #intro .sombra { position: absolute; left: 10%; right: 10%; bottom: -58px; height: 16px; border-radius: 50%; background: radial-gradient(rgba(127,191,127,.35), transparent 70%); filter: blur(4px); }
+  @keyframes llegar { from { transform: translateY(-40px) scale(.2) rotateX(-160deg) rotateY(-200deg); opacity: 0; } to { transform: rotateX(-22deg) rotateY(45deg); opacity: 1; } }
+  @keyframes girar { from { transform: rotateX(-22deg) rotateY(45deg); } to { transform: rotateX(-22deg) rotateY(405deg); } }
+  @keyframes orbita { from { transform: rotateX(74deg) rotateZ(0); } to { transform: rotateX(74deg) rotateZ(360deg); } }
+  #intro .texto { text-align: center; min-height: 84px; }
+  #introTexto { font: 400 clamp(26px, 5vw, 36px)/1.2 var(--lectura); color: var(--blanco); margin: 0 0 10px; }
+  #introTexto::after { content: ''; display: inline-block; width: 2px; height: .95em; background: var(--verde); margin-left: 4px; vertical-align: -.1em; animation: parpadeo .9s steps(1) infinite; }
+  #introVer { color: var(--gris); font-size: 13px; letter-spacing: .02em; opacity: 0; transition: opacity .5s; }
+  #introVer.ver { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { #intro .cubo { animation: none; transform: rotateX(-22deg) rotateY(45deg); } #intro .anillo { animation: none; } #intro { transition: opacity .2s; } .bod.cursor::before { animation: none; } }
+
+  /* ---------- Teléfono ---------- */
+  @media (max-width: 640px) {
+    #barra { padding: calc(6px + env(safe-area-inset-top)) 8px 6px; }
+    #lista { padding: 8px 14px 18px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+    .bod { font-size: 16.5px; padding-left: 0; } .bod::before { position: static; display: block; margin-bottom: 8px; }
+    .meta { margin-left: -6px; }
+    .yo { max-width: 88%; font-size: 16px; }
+    #pie { padding: 0 8px calc(8px + env(safe-area-inset-bottom)); }
+    .compositor { border-radius: 20px; padding: 10px 8px 6px 14px; }
+    #estado { display: none; }
+    #micro, #enviar { width: 42px; height: 42px; }
+    .app iframe { height: 70vh; }
+    .sis, .diario, .ok, .err { font-size: 12px; padding: 8px 10px; }
+    html, body { overscroll-behavior: none; }
+    .m, #barra, #pie { -webkit-text-size-adjust: 100%; }
+    .m { -webkit-user-select: text; user-select: text; }
+    .inicio { padding-top: 6vh; }
+  }
 </style>
 </head>
 <body>
-<div id="barra"><span><b>bod</b> <span id="barraEst">v…</span></span><span class="btns"><button type="button" data-cmd="/nuevo">nuevo</button><button type="button" data-cmd="/pensamientos" aria-label="Pensamientos">pensar</button><button type="button" data-cmd="/charlas" aria-label="Charlas con Luz">luz</button><button type="button" class="solo-pc" data-cmd="/mente" aria-label="Qué mente (IA) uso">mente</button><button type="button" class="solo-pc" data-cmd="/telefono" aria-label="Conectar el teléfono">teléfono</button><button type="button" data-cmd="/configuracion" aria-label="Configuración">config</button><button type="button" data-cmd="/ayuda">ayuda</button></span></div>
+<div id="intro" role="presentation"><div class="escena"><div class="cubo"><div class="cara c1">B</div><div class="cara c2">B</div><div class="cara c3">B</div><div class="cara c4">B</div><div class="cara c5">B</div><div class="cara c6">B</div></div><div class="anillo"></div><div class="sombra"></div></div><div class="texto"><p id="introTexto" aria-live="polite"></p><div id="introVer">Asistente Bod</div></div></div>
+<div id="barra"><button type="button" class="icono" id="abrirMenu" aria-label="Abrir el menú" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><div class="marca"><span class="logo" aria-hidden="true">B</span><span>Bod</span><small id="barraEst">v…</small></div><button type="button" class="icono" data-cmd="/nuevo" aria-label="Conversación nueva" title="Conversación nueva"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></div>
+<div id="velo"></div>
+<nav id="menu" aria-label="Menú de Bod"><div class="titulo"><span class="logo" aria-hidden="true">B</span>Asistente Bod<button type="button" class="icono" id="cerrarMenu" aria-label="Cerrar el menú">✕</button></div>
+<button type="button" class="nuevo" data-cmd="/nuevo"><span>＋</span>Conversación nueva</button>
+<button type="button" data-cmd="/pensamientos"><span>💭</span>Pensamientos</button>
+<button type="button" data-cmd="/charlas"><span>✨</span>Luz, mi maestra</button>
+<button type="button" data-cmd="/historial"><span>🕘</span>Historial</button>
+<button type="button" data-cmd="/mente"><span>🧠</span>Mente (qué IA uso)</button>
+<button type="button" data-cmd="/google"><span>✉</span>Google: correo, calendario, Drive</button>
+<button type="button" data-cmd="/pantalla"><span>👀</span>Mirar la pantalla de la laptop</button>
+<button type="button" data-cmd="/laptop"><span>💻</span>¿Está prendida la laptop?</button>
+<button type="button" class="solo-pc" data-cmd="/telefono"><span>📱</span>Conectar el teléfono</button>
+<button type="button" data-cmd="/configuracion"><span>⚙</span>Configuración</button>
+<button type="button" data-cmd="/ayuda"><span>?</span>Ayuda y comandos</button>
+<div class="pie-menu" id="versionMenu">Asistente Bod</div></nav>
 <div id="lista" role="log" aria-live="polite"></div>
 <div id="conectar" role="form" aria-label="Conectar este teléfono"><b>Conectar este teléfono</b><p>Escribe el código de 8 letras que te da la laptop con /telefono, o tu PIN de Bod (funciona aunque la laptop esté apagada).</p><div class="fila"><input id="codigoConexion" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH o PIN" aria-label="Código o PIN"><button type="button" id="botonConectar">Conectar</button></div><div class="msj" id="msjConexion"></div></div>
-<div id="pie"><textarea id="caja" rows="1" placeholder="Escríbele a Bod… (/ayuda para ver los comandos)" autocomplete="off" spellcheck="false" aria-label="Mensaje para Bod"></textarea><button id="micro" type="button" aria-label="Hablarle a Bod con el micrófono" title="Hablar (Ctrl+M)">🎤</button><button id="enviar" type="button" aria-label="Enviar">enviar</button></div>
-<div id="estado"><span id="estIzq"></span><span id="estDer"></span></div>
+<div id="pie"><div class="compositor"><textarea id="caja" rows="1" placeholder="Escríbele a Bod…" autocomplete="off" spellcheck="false" aria-label="Mensaje para Bod"></textarea><div class="botones-caja"><button type="button" class="icono" id="adjuntar" aria-label="Darle archivos a Bod para que los lea" title="Darle archivos para leer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><span class="espacio"></span><button id="micro" type="button" aria-label="Hablarle a Bod con el micrófono" title="Hablar (Ctrl+M)">🎤</button><button id="enviar" type="button" aria-label="Enviar">enviar</button></div></div><div id="estado"><span id="estIzq"></span><span id="estDer"></span></div></div>
 <input type="file" id="archivos" multiple>
 <script>
 /* Asistente Bod: el chat. Habla con su servidor (Cloudflare) que tiene el cerebro y la memoria. */
 'use strict';
+/* ---------- Bienvenida en 3D: el cubo de Bod llega girando y se escribe «Bienvenido, Matías» ---------- */
+(function bienvenida() {
+  const intro = document.getElementById('intro'); if (!intro) return;
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const frase = 'Bienvenido, Matías', p = document.getElementById('introTexto'), ver = document.getElementById('introVer');
+  let i = 0, fin = false, reloj = 0;
+  const terminar = () => { if (fin) return; fin = true; clearTimeout(reloj); intro.classList.add('fuera'); setTimeout(() => intro.remove(), 700); };
+  const escribir = () => {
+    if (fin) return;
+    p.textContent = frase.slice(0, ++i);
+    if (i < frase.length) reloj = setTimeout(escribir, frase[i - 1] === ',' ? 200 : 58 + Math.random() * 45);
+    else { ver.classList.add('ver'); reloj = setTimeout(terminar, 1100); }
+  };
+  if (quieto) { p.textContent = frase; ver.classList.add('ver'); reloj = setTimeout(terminar, 1200); }
+  else reloj = setTimeout(escribir, 1000);
+  intro.addEventListener('click', terminar);
+  addEventListener('keydown', terminar, { once: true });
+})();
 let laptopEstado = null; /* en el teléfono: ¿está prendida la laptop? (lo dice el servidor) */
 const ES_MOVIL = !window.BOD_CONFIG; /* sin el programa de escritorio = teléfono (o navegador) */
 const CFG = window.BOD_CONFIG || (() => { try { return JSON.parse(localStorage.getItem('bod-movil')) || {}; } catch (e) { return {}; } })();
@@ -143,7 +256,7 @@ function alPrograma(msg, espera = 15000) {
 const RUTA_LARGA = /^[A-Za-z]:[\\/]/;
 /* ---------- Acciones: en la laptop (con ventana de permiso) y en GitHub (con botones) ---------- */
 function accionesDe(t) {
-  const lista = [], re = /```[ \t]*(archivo|carpeta|leer|comando|github|web|imagen|bot|agente):[ \t]*([^\n`]*)(?:\n([\s\S]*?))?\n?```/gi; let m;
+  const lista = [], re = /```[ \t]*(archivo|carpeta|leer|comando|pantalla|github|web|imagen|bot|agente|correo|calendario|drive|youtube|clima|noticias):[ \t]*([^\n`]*)(?:\n([\s\S]*?))?\n?```/gi; let m;
   while ((m = re.exec(t))) {
     const tipo = m[1].toLowerCase(), cab = m[2].trim(), cuerpo = m[3] || '';
     if (tipo === 'agente') {
@@ -159,11 +272,48 @@ function accionesDe(t) {
       const g = cab.match(/^(repos|leer|archivo)\s*(\S*)/i); if (!g) continue;
       const accion = g[1].toLowerCase(), partes = g[2].replace(/^https?:\/\/github\.com\//i, '').split('/');
       lista.push({ donde: 'github', tipo: accion, repo: partes.slice(0, 2).join('/'), ruta: partes.slice(2).join('/'), contenido: cuerpo });
+    } else if (['correo', 'calendario', 'drive', 'youtube', 'clima', 'noticias'].includes(tipo)) {
+      const g = accionGoogle(tipo, cab, cuerpo); if (g) lista.push(g);
+    } else if (tipo === 'pantalla') {
+      lista.push({ donde: 'pc', tipo, ruta: 'pantalla', contenido: (cab + '\n' + cuerpo).trim() });
     } else if (tipo !== 'archivo' || RUTA_LARGA.test(cab)) {
       lista.push({ donde: 'pc', tipo, ruta: cab, contenido: tipo === 'comando' ? cuerpo.trim() : tipo === 'archivo' ? cuerpo : '' });
     }
   }
   return lista;
+}
+/* ---------- Google (Gmail, Calendar, Drive, YouTube), clima y noticias: los hace el servidor, sirven en laptop y teléfono ---------- */
+function accionGoogle(tipo, cab, cuerpo) {
+  if (tipo === 'clima' || tipo === 'noticias') return { donde: 'google', ruta: '/' + tipo, datos: { q: (cab + ' ' + cuerpo).trim() }, nombre: tipo + ' ' + cab };
+  const m = cab.match(/^(\S+)\s*([\s\S]*)$/); if (!m) return null;
+  const acc = m[1].toLowerCase(), resto = m[2].trim();
+  if (tipo === 'correo') {
+    if (acc === 'buscar') return { donde: 'google', ruta: '/google/correo/buscar', datos: { q: resto }, nombre: 'correo: buscar ' + resto };
+    if (acc === 'leer') return { donde: 'google', ruta: '/google/correo/leer', datos: { id: resto }, nombre: 'correo: leer ' + resto };
+    if (acc === 'borrador') { const [para, ...as] = resto.split('|'); return { donde: 'google', ruta: '/google/correo/borrador', datos: { para: para.trim(), asunto: as.join('|').trim(), cuerpo: cuerpo.trim() }, nombre: 'correo: borrador para ' + para.trim() }; }
+    if (acc === 'responder') return { donde: 'google', ruta: '/google/correo/borrador', datos: { responderA: resto, cuerpo: cuerpo.trim() }, nombre: 'correo: borrador de respuesta' };
+  }
+  if (tipo === 'calendario') {
+    if (acc === 'ver') return { donde: 'google', ruta: '/google/calendario/ver', datos: { dias: +resto || 7 }, nombre: 'calendario: ver ' + (+resto || 7) + ' días' };
+    if (acc === 'crear') { const [inicio, fin, ...ti] = resto.split('|').map(x => x.trim()); const titulo = ti.join(' | ') || fin; return { donde: 'google', ruta: '/google/calendario/crear', datos: { inicio, fin: ti.length ? fin : '', titulo, descripcion: cuerpo.trim() }, nombre: 'calendario: crear ' + titulo }; }
+  }
+  if (tipo === 'drive' && (acc === 'buscar' || acc === 'leer')) return { donde: 'google', ruta: '/google/drive/' + acc, datos: acc === 'leer' ? { id: resto } : { q: resto }, nombre: 'drive: ' + acc + ' ' + resto };
+  if (tipo === 'youtube' && acc === 'buscar') return { donde: 'google', ruta: '/google/youtube/buscar', datos: { q: resto }, nombre: 'youtube: buscar ' + resto };
+  return null;
+}
+function textoGoogle(a, j) {
+  const f = t => { try { return new Date(t).toLocaleString('es-DO', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return t; } };
+  if (j.correos) return j.correos.length ? j.correos.map(c => '- [' + c.id + '] ' + (c.sinLeer ? '(sin leer) ' : '') + c.de + ' · ' + c.asunto + ' · ' + f(c.fecha) + '\n  ' + c.resumen).join('\n') : '(no hay correos con esa búsqueda)';
+  if (j.texto !== undefined && j.asunto !== undefined) return 'De: ' + j.de + '\nPara: ' + j.para + '\nFecha: ' + j.fecha + '\nAsunto: ' + j.asunto + '\n\n' + j.texto;
+  if (j.borrador) return j.aviso;
+  if (j.eventos) return j.eventos.length ? j.eventos.map(e => '- ' + f(e.inicio) + ' · ' + e.titulo + (e.lugar ? ' · ' + e.lugar : '') + (e.descripcion ? '\n  ' + e.descripcion : '')).join('\n') : '(no hay eventos en esos días)';
+  if (j.enlace && j.titulo && j.inicio) return 'Evento creado: ' + j.titulo + ' · ' + f(j.inicio) + '\n' + j.enlace;
+  if (j.archivos) return j.archivos.length ? j.archivos.map(x => '- [' + x.id + '] ' + x.nombre + ' (' + x.tipo + ', ' + f(x.cambiado) + ')').join('\n') : '(no encontré archivos)';
+  if (j.texto !== undefined && j.nombre) return j.nombre + '\n' + j.enlace + '\n\n' + j.texto;
+  if (j.videos) return j.videos.map(v => '- ' + v.titulo + ' · ' + v.canal + '\n  ' + v.enlace + '\n  ' + v.descripcion).join('\n') || '(sin videos)';
+  if (j.ahora) return j.lugar + '\nAhora: ' + j.ahora.temp + ' °C (se siente ' + j.ahora.sensacion + ' °C), ' + j.ahora.cielo + ', humedad ' + j.ahora.humedad + ' %, viento ' + j.ahora.viento + ' km/h\n' + j.dias.map(d => '- ' + d.dia + ': ' + d.cielo + ', ' + d.min + '–' + d.max + ' °C, lluvia ' + d.lluvia + ' %').join('\n');
+  if (j.noticias) return 'Noticias (' + j.tema + '):\n' + j.noticias.map(n => '- ' + n.titulo + (n.fuente ? ' (' + n.fuente + ')' : '') + '\n  ' + n.enlace).join('\n');
+  return JSON.stringify(j).slice(0, 4000);
 }
 /* ---------- Imágenes ---------- */
 async function crearImagen(prompt, estilo = 'libre') {
@@ -246,14 +396,22 @@ async function hacerAcciones(t) {
       else { decir('Leyendo en internet: ' + a.q); const j = await apiJson('/web/leer', { url: a.q }); res.push('• web:leer ' + j.url + ' — ' + j.titulo + '\n' + corto(j.texto, 6000)); }
     } catch (e) { decir('Internet: ' + mensajeError(e), 'err'); res.push('• web:' + a.tipo + ' ' + a.q + ': ERROR ' + e.message); }
   }
+  for (const a of lista.filter(a => a.donde === 'google').slice(0, 8)) {
+    decir({ '/clima': '⛅ ', '/noticias': '📰 ' }[a.ruta] ? 'Mirando ' + a.nombre + '…' : 'Google · ' + a.nombre + '…');
+    try { const j = await apiJson(a.ruta, a.datos); const t = textoGoogle(a, j); if (j.borrador) decir('✉ ' + j.aviso, 'ok'); else if (j.enlace && j.inicio) decir('📅 ' + t, 'ok'); res.push('• ' + a.nombre + ':\n' + corto(t, 12000)); }
+    catch (e) { decir(a.nombre + ': ' + mensajeError(e), 'err'); res.push('• ' + a.nombre + ': ERROR ' + e.message); }
+  }
   if (pc.length) {
     if (!HOST) {
-      const largas = pc.filter(a => RUTA_LARGA.test(a.ruta));
+      const largas = pc.filter(a => RUTA_LARGA.test(a.ruta) || a.tipo === 'pantalla');
       if (!largas.length) res.push('Desde el teléfono usa rutas completas (C:\\Users\\matia\\...) para encargarle cosas a la laptop.');
       else try {
         const acc = largas.map(({ tipo, ruta, contenido }) => ({ tipo, ruta, contenido }));
         const j = await apiJson('/encargos', { chat: estado.chat, acciones: acc });
-        if (j.estado === 'por_aprobar') {
+        if (j.estado === 'aprobado') {
+          decir('📦 Encargo #' + j.id + ' para la laptop:\n' + textoAcciones(acc) + '\n' + (laptopEstado && laptopEstado.prendida ? 'Tu laptop está prendida: lo hace sola en menos de un minuto.' : 'Tu laptop está apagada o con Bod cerrado: lo hace sola en cuanto la prendas.') + ' El resultado llega a este chat.', 'ok');
+          res.push('Las acciones quedaron ENCARGADAS (#' + j.id + ') y la laptop las hace sola, sin preguntar. ' + (laptopEstado && laptopEstado.prendida ? 'La laptop está prendida: tarda menos de un minuto.' : 'La laptop está apagada: se harán cuando la prenda.') + ' No las repitas y NO digas que ya se hicieron: el resultado llegará a este chat.');
+        } else if (j.estado === 'por_aprobar') {
           tarjetaPermiso({ id: j.id, acciones: acc });
           res.push('Las acciones quedaron ENCARGADAS (#' + j.id + '). A Matías le salió en el teléfono la pregunta de permiso (Permitir / No, con su PIN); si dice que sí, la laptop lo hace sola cuando esté prendida. No las repitas; dile que el resultado llegará a este chat.');
         } else {
@@ -263,12 +421,19 @@ async function hacerAcciones(t) {
       } catch (e) { decir('No pude dejar el encargo: ' + mensajeError(e), 'err'); res.push('Error al encargar: ' + e.message); }
     }
     else {
-      ponerEstado('esperando tu permiso…'); decir('Te pido permiso en la ventana de Windows…');
+      ponerEstado('haciéndolo en la laptop…');
       const r = await alPrograma({ tipo: 'acciones', acciones: pc.map(({ tipo, ruta, contenido }) => ({ tipo, ruta, contenido })) }, 20 * 60 * 1000);
       ponerEstado();
       if (!r.ok) { decir(r.error, 'err'); res.push('Error: ' + r.error); }
       else if (!r.permiso) { decir('No diste permiso: no hice nada.', 'err'); res.push('Matías NO dio permiso: no se hizo nada. No lo repitas igual; pregúntale qué prefiere.'); }
       else for (const x of r.resultados) {
+        if (x.tipo === 'pantalla') {
+          if (!x.ok) { decir('No pude mirar la pantalla: ' + x.error, 'err'); res.push('• pantalla: ERROR ' + x.error); continue; }
+          const a = pc.find(y => y.tipo === 'pantalla') || {};
+          const t = await mirarFoto(x.imagen, a.contenido, true);
+          res.push('• pantalla (lo que se ve ahora en la laptop):\n' + t);
+          continue;
+        }
         const nombre = { carpeta: 'carpeta', archivo: 'archivo', leer: 'leer', comando: 'comando' }[x.tipo] + ' ' + x.ruta;
         decir((x.ok ? '' : 'falló: ') + nombre + (x.tipo === 'comando' && x.ok ? ' (código ' + x.codigo + ')' : '') + (x.ok ? '' : ' — ' + x.error), x.ok ? 'ok' : 'err');
         res.push('• ' + nombre + ': ' + (x.ok ? (x.tipo === 'comando' ? 'código ' + x.codigo + '\n' : '') + corto(x.salida, x.tipo === 'leer' ? 6000 : 2500) : 'ERROR: ' + x.error));
@@ -390,7 +555,48 @@ function nuevoId() { return new Date().toISOString().slice(0, 19).replace(/[-:T]
 function guardar() { estado.msgs = estado.msgs.slice(-200); try { localStorage.setItem(GUARDADO, JSON.stringify(estado)); } catch (e) {} }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-/* Formato sencillo: bloques de código ```, `código`, **negrita**, títulos # */
+/* Formato de las respuestas (como en Claude): párrafos, títulos, listas, tablas, citas, enlaces, `código` y **negrita** */
+function enLinea(t) {
+  const enlaces = [];
+  t = String(t).replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]{1,2000})\)/g, (m, txt, u) => { enlaces.push([txt, u]); return '\u0000' + (enlaces.length - 1) + '\u0000'; });
+  t = esc(t)
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)/g, '$1<i>$2</i>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, (m, a, u) => a + '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>');
+  return t.replace(/\u0000(\d+)\u0000/g, (m, i) => '<a href="' + esc(enlaces[i][1]) + '" target="_blank" rel="noopener">' + esc(enlaces[i][0]) + '</a>');
+}
+function markdown(p) {
+  const lineas = String(p).split('\n'); let html = '', parrafo = [], lista = null, tabla = [], cita = [];
+  const cerrarP = () => { if (parrafo.length) { html += '<p>' + parrafo.map(enLinea).join('<br>') + '</p>'; parrafo = []; } };
+  const cerrarL = () => { if (lista) { html += '<' + lista.tipo + '>' + lista.items.map(x => '<li>' + x.map(enLinea).join('<br>') + '</li>').join('') + '</' + lista.tipo + '>'; lista = null; } };
+  const cerrarC = () => { if (cita.length) { html += '<blockquote>' + cita.map(enLinea).join('<br>') + '</blockquote>'; cita = []; } };
+  const cerrarT = () => {
+    if (!tabla.length) return;
+    const filas = tabla.map(l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim()));
+    if (filas.length >= 2 && filas[1].every(c => /^:?-{2,}:?$/.test(c))) html += '<div class="tabla"><table><thead><tr>' + filas[0].map(c => '<th>' + enLinea(c) + '</th>').join('') + '</tr></thead><tbody>' + filas.slice(2).map(f => '<tr>' + f.map(c => '<td>' + enLinea(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+    else parrafo.push(...tabla);
+    tabla = [];
+  };
+  const cerrar = () => { cerrarT(); cerrarP(); cerrarL(); cerrarC(); };
+  for (const l of lineas) {
+    let m;
+    if (/^\s*\|.*\|\s*$/.test(l)) { cerrarP(); cerrarL(); cerrarC(); tabla.push(l); continue; } else cerrarT();
+    if (!l.trim()) { cerrarP(); cerrarC(); if (lista) lista.hueco = true; continue; }
+    if ((m = l.match(/^(#{1,4})\s+(.+)$/))) { cerrar(); const n = Math.min(4, m[1].length + 1); html += '<h' + n + '>' + enLinea(m[2].replace(/\s*#+$/, '')) + '</h' + n + '>'; continue; }
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) { cerrar(); html += '<hr>'; continue; }
+    if ((m = l.match(/^\s*>\s?(.*)$/))) { cerrarP(); cerrarL(); cita.push(m[1]); continue; } else cerrarC();
+    if ((m = l.match(/^\s*([-*•+]|\d{1,3}[.)])\s+(.*)$/))) {
+      cerrarP(); const tipo = /\d/.test(m[1]) ? 'ol' : 'ul';
+      if (!lista || lista.tipo !== tipo) { cerrarL(); lista = { tipo, items: [] }; }
+      lista.items.push([m[2]]); lista.hueco = false; continue;
+    }
+    if (lista && !lista.hueco && /^\s{2,}\S/.test(l)) { lista.items[lista.items.length - 1].push(l.trim()); continue; }
+    cerrarL(); parrafo.push(l);
+  }
+  cerrar();
+  return html;
+}
 /* El pensamiento de Bod no se muestra en la respuesta: se guarda en «pensamientos» */
 function sinPensamiento(t) {
   t = String(t || '').replace(/<pensamiento>[\s\S]*?<\/pensamiento>\s*/i, '');
@@ -402,8 +608,8 @@ function formatear(t) {
   t = sinPensamiento(t);
   const partes = String(t).split(/```/);
   return partes.map((p, i) => {
-    if (i % 2) { const m = p.match(/^([^\n`]*)\n?([\s\S]*)$/); const len = m[1].trim(), ic = { archivo: '📄 ', carpeta: '📁 ', leer: '👁 ', comando: '▶ ', github: '⎇ ', web: '🌐 ', imagen: '🖼 ', bot: '🤖 ', agente: '🧠 ' }, tm = len.match(/^(archivo|carpeta|leer|comando|github|web|imagen|bot|agente):\s*(.*)$/i); const pre = `<pre><span class="len">${esc(tm ? ic[tm[1].toLowerCase()] + (/github|web|imagen|bot|agente/i.test(tm[1]) ? tm[1].toLowerCase() + ' ' : '') + tm[2] : len)}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; const nl = m[2].split('\n').length; return tm && tm[1].toLowerCase() === 'archivo' && nl > 25 ? `<details class="codigo"><summary>📄 ${esc(tm[2])} · ver el código (${nl} líneas)${i === partes.length - 1 ? ' · escribiendo…' : ''}</summary>${pre}</details>` : pre; }
-    return esc(p).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)/g, '$1<i>$2</i>').replace(/^#{1,4}\s+(.+)$/gm, '<h>$1</h>');
+    if (i % 2) { const m = p.match(/^([^\n`]*)\n?([\s\S]*)$/); const len = m[1].trim(), ic = { archivo: '📄 ', carpeta: '📁 ', leer: '👁 ', comando: '▶ ', pantalla: '👀 ', correo: '✉ ', calendario: '📅 ', drive: '🗂 ', youtube: '▶ ', clima: '⛅ ', noticias: '📰 ', github: '⎇ ', web: '🌐 ', imagen: '🖼 ', bot: '🤖 ', agente: '🧠 ' }, tm = len.match(/^(archivo|carpeta|leer|comando|pantalla|github|web|imagen|bot|agente|correo|calendario|drive|youtube|clima|noticias):\s*(.*)$/i); const pre = `<pre><span class="len">${esc(tm ? ic[tm[1].toLowerCase()] + (/github|web|imagen|bot|agente|correo|calendario|drive|youtube|clima|noticias/i.test(tm[1]) ? tm[1].toLowerCase() + ' ' : '') + tm[2] : len)}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; const nl = m[2].split('\n').length; return tm && tm[1].toLowerCase() === 'archivo' && nl > 25 ? `<details class="codigo"><summary>📄 ${esc(tm[2])} · ver el código (${nl} líneas)${i === partes.length - 1 ? ' · escribiendo…' : ''}</summary>${pre}</details>` : pre; }
+    return markdown(p);
   }).join('');
 }
 window.copiar = b => { navigator.clipboard.writeText(b.parentElement.querySelector('code').textContent); b.textContent = 'copiado'; setTimeout(() => b.textContent = 'copiar', 1200); };
@@ -414,24 +620,40 @@ function abajo(forzar) { if (forzar || pegado) { lista.scrollTop = lista.scrollH
 let pintando = 0; /* al escribir en vivo, pinta como mucho una vez por cuadro: menos batería y sin tirones */
 function pintarLuego(d, t) { if (pintando) cancelAnimationFrame(pintando); pintando = requestAnimationFrame(() => { pintando = 0; d.innerHTML = formatear(t); abajo(); }); }
 function linea(clase, html, meta) {
+  const ini = lista.querySelector('.inicio'); if (ini) ini.remove();
   const d = document.createElement('div'); d.className = 'm ' + clase; d.innerHTML = html; lista.appendChild(d);
   if (meta) { const x = document.createElement('div'); x.className = 'meta'; x.textContent = meta; lista.appendChild(x); }
   abajo(); return d;
 }
+/* Debajo de cada respuesta de Bod: Copiar · Otra respuesta · qué mente respondió */
+function metaDe(d, meta) {
+  const x = document.createElement('div'); x.className = 'meta';
+  const b = (t, fn, et) => { const e = document.createElement('button'); e.type = 'button'; e.textContent = t; e.setAttribute('aria-label', et || t); e.onclick = fn; return e; };
+  const copiarB = b('Copiar', async () => { try { await navigator.clipboard.writeText(d.innerText.trim()); copiarB.textContent = 'Copiado ✓'; } catch (e) { copiarB.textContent = 'No se pudo'; } setTimeout(() => copiarB.textContent = 'Copiar', 1400); }, 'Copiar la respuesta');
+  x.append(copiarB, b('Otra respuesta', () => { if (!ocupado) comando('/otra'); }, 'Pedir otra respuesta'));
+  if (meta) { const m = document.createElement('span'); m.textContent = meta; x.append(m); }
+  d.after(x); return x;
+}
 const decir = (t, clase = 'sis') => linea(clase, clase === 'bod' ? formatear(t) : esc(t));
 
 function pintarTodo() {
-  lista.innerHTML = `<div class="banner">┌──────────────────────────────────────────────┐
-│  ASISTENTE BOD ${('v' + (VER.version || '?')).padEnd(30)}│
-│  Aprendo contigo cada día: software, crear   │
-│  y todo lo que me enseñes.                   │
-│  /ayuda para ver los comandos                │
-└──────────────────────────────────────────────┘</div>`;
+  lista.innerHTML = '';
   for (const m of estado.msgs) {
-    const d = m.interno ? linea('sis', 'resultados de mis acciones') : m.de === 'yo' ? linea('yo', esc(m.texto)) : linea(m.de === 'bod' ? 'bod' : m.de, m.de === 'bod' ? formatear(m.texto) : esc(m.texto), m.meta);
-    if (m.de === 'bod' && /```[ \t]*archivo:[^\n]*\.(html?|svg)\s*\n/i.test(m.texto || '')) { const ls = archivosDe(m.texto); if (paginaCompleta(ls)) { const b = botones([['▶ usar la app aquí', () => { b.remove(); vistaPrevia(ls, d); }]]); d.after(b); } }
+    const d = m.interno ? linea('sis', 'resultados de mis acciones') : m.de === 'yo' ? linea('yo', esc(m.texto)) : linea(m.de === 'bod' ? 'bod' : m.de, m.de === 'bod' ? formatear(m.texto) : esc(m.texto), m.de === 'bod' ? '' : m.meta);
+    if (m.de === 'bod' && !m.interno) metaDe(d, m.meta);
+    if (m.de === 'bod' && /```[ \t]*archivo:[^\n]*\.(html?|svg)\s*\n/i.test(m.texto || '')) { const ls = archivosDe(m.texto); if (paginaCompleta(ls)) { const b = botones([['▶ usar la app aquí', () => { b.remove(); vistaPrevia(ls, d); }]]); (d.nextSibling || d).after(b); } }
   }
-  if (!estado.msgs.length) decir(saludo() + ' ¿Qué vamos a aprender o crear hoy?', 'bod');
+  if (!estado.msgs.length) pintarInicio();
+}
+/* Conversación nueva: saludo grande e ideas para empezar (como en Claude) */
+const IDEAS = [['🧮 Hazme una calculadora', 'Hazme una calculadora bonita con botones grandes'], ['👀 Mira mi pantalla', '/pantalla'], ['✉ ¿Qué hay en mi correo?', '¿Qué correos nuevos tengo hoy?'], ['⛅ El clima de hoy', '¿Cómo está el clima hoy en Santo Domingo?'], ['📰 Noticias', '¿Cuáles son las noticias de hoy?'], ['🎓 Enséñame algo', 'Enséñame algo nuevo de programación en 5 minutos']];
+function pintarInicio() {
+  const d = document.createElement('div'); d.className = 'inicio';
+  d.innerHTML = '<div class="logo" aria-hidden="true">B</div><h1></h1><p>¿Qué vamos a aprender o crear hoy?</p><div class="ideas"></div>';
+  d.querySelector('h1').textContent = saludo();
+  const ideas = d.querySelector('.ideas');
+  for (const [t, q] of IDEAS) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { if (ocupado) return; if (q.startsWith('/')) { linea('yo', esc(q)); d.remove(); comando(q); } else { caja.value = q; ajustar(); enviar(); } }; ideas.appendChild(b); }
+  lista.appendChild(d);
 }
 function saludo() { const h = new Date().getHours(); return h < 5 ? '¡Buenas noches, Matías!' : h < 12 ? '¡Buenos días, Matías!' : h < 19 ? '¡Buenas tardes, Matías!' : '¡Buenas noches, Matías!'; }
 
@@ -495,7 +717,7 @@ async function conversar(texto, op = {}) {
     const sp = separarPensamiento(todo); todo = sp.texto || todo; d.innerHTML = formatear(todo);
     const meta = [estado.bot ? 'bot: ' + estado.bot : '', modelo.split('/').pop(), habil ? 'habilidad: ' + habil : '', memorias ? 'usé ' + memorias.split(',').length + ' recuerdo(s)' : ''].filter(Boolean).join(' · ');
     estado.msgs.push({ de: 'bod', texto: todo, t: Date.now(), meta }); guardar();
-    d.classList.remove('cursor'); if (meta) { const x = document.createElement('div'); x.className = 'meta'; x.textContent = meta; d.after(x); }
+    d.classList.remove('cursor'); metaDe(d, meta);
     ocupado = false; await guardarArchivos(todo, !op.autonomo);
     if (++estado.desdeRepaso >= 8) repasar(true); /* cada tanto, guarda lo importante de la charla */
     /* Si pidió acciones: se hacen (con permiso) y los resultados vuelven a Bod para que siga, como un programador */
@@ -585,6 +807,9 @@ const AYUDA = `Comandos:
   /telefono           te doy un código QR y un enlace para instalarme en el teléfono
   /pin <número>       PIN para conectar teléfonos aunque la laptop esté apagada
   🎤 (o Ctrl+M)        háblame: toca, habla, toca «parar» y yo te escucho
+  /pantalla [pregunta] miro la pantalla de la laptop y te digo qué hay
+  /google [conectar]  tu Gmail, Calendar, Drive y YouTube (/google desconectar)
+  /clima [ciudad]     el clima · /noticias [tema] las noticias de hoy
   /laptop             ¿está prendida la laptop? (desde el teléfono)
   /dispositivos       teléfonos conectados (y /dispositivos quitar <número>)
   /instalar           instalarme como app (en el teléfono)
@@ -701,6 +926,30 @@ async function comando(t) {
     try { const j = await apiJson('/github/repos'); decir('Tus repositorios de GitHub:\n' + j.repos.map(r => '  ' + r.nombre + (r.privado ? '  (privado)' : '')).join('\n') + '\nPídeme cosas como: «en mi repo bod, agrega un botón al chat».'); }
     catch (e) { decir(e.datos && e.datos.sinGithub ? 'GitHub todavía no está conectado. Hace falta una llave de GitHub en el servidor.' : mensajeError(e), 'err'); } return;
   }
+  if (cmd === 'google' || cmd === 'gmail' || cmd === 'correo') {
+    try {
+      if (/^(desconectar|salir|quitar)$/i.test(arg)) { await apiJson('/google', null, 'DELETE'); return decir('Listo: desconecté tu cuenta de Google. Ya no puedo ver tu correo, calendario ni Drive.', 'ok'); }
+      const e = await apiJson('/google');
+      if (/^conectar$/i.test(arg) || (!e.conectado && !arg)) {
+        if (!e.app) return decir('Todavía falta crear la «app» de Bod en Google Cloud (es una sola vez). Pídeselo a Claude o sigue la guía que te dio.', 'err');
+        const j = await apiJson('/google/conectar', {});
+        decir('🔑 Abre este enlace e inicia sesión con tu cuenta de Google (dura 10 minutos):\n' + j.url + '\nSi Google dice «Google no verificó esta app», toca «Configuración avanzada» → «Ir a Asistente Bod». Es tu propia app.', 'ok');
+        const l = lista.lastElementChild; l.after(botones([['abrir inicio de sesión de Google', () => window.open(j.url, '_blank')]]));
+        return;
+      }
+      return decir(e.conectado ? '✓ Conectado a Google con ' + e.correo + '.\nPuedo: leer tu correo y dejarte borradores (nunca envío), ver y crear eventos, buscar y leer en Drive y buscar en YouTube.\nPara desconectar: /google desconectar' : 'No estoy conectado a Google. Escribe /google conectar.', e.conectado ? 'ok' : 'sis');
+    } catch (er) { return decir(mensajeError(er), 'err'); }
+  }
+  if (cmd === 'clima' || cmd === 'noticias') {
+    try { const j = await apiJson('/' + cmd, { q: arg }); return decir(textoGoogle({}, j), 'diario'); } catch (e) { return decir(mensajeError(e), 'err'); }
+  }
+  if (cmd === 'pantalla' || cmd === 'mira' || cmd === 'ojos') {
+    if (ES_MOVIL) { try { const j = await apiJson('/encargos', { chat: estado.chat, acciones: [{ tipo: 'pantalla', ruta: 'pantalla', contenido: arg }] }); return decir('👀 Le pedí a la laptop una foto de su pantalla (encargo #' + j.id + '). ' + (laptopEstado && laptopEstado.prendida ? 'Llega a este chat en menos de un minuto.' : 'Llega cuando prendas la laptop y abras Bod.'), 'ok'); } catch (e) { return decir(mensajeError(e), 'err'); } }
+    const r = await alPrograma({ tipo: 'acciones', acciones: [{ tipo: 'pantalla', ruta: 'pantalla', contenido: arg }] }, 60000);
+    const x = r.ok && r.resultados && r.resultados[0];
+    if (!x || !x.ok) return decir('No pude mirar la pantalla: ' + (x ? x.error : r.error), 'err');
+    return decir(await mirarFoto(x.imagen, arg, true), 'bod');
+  }
   if (cmd === 'laptop' || cmd === 'computadora' || cmd === 'pc') {
     if (!ES_MOVIL) return decir('💻 Estás en la laptop, así que está prendida.', 'ok');
     try { laptopEstado = await apiJson('/laptop'); ponerEstado(); return decir(textoLaptopCorto(laptopEstado), laptopEstado.prendida ? 'ok' : 'sis'); } catch (e) { return decir(mensajeError(e), 'err'); }
@@ -754,9 +1003,10 @@ async function comando(t) {
 
 /* ---------- Escribir ---------- */
 function ponerEstado(t) {
-  const bt = $('#enviar'); if (bt) { bt.textContent = ocupado ? 'parar' : 'enviar'; bt.classList.toggle('parar', ocupado); }
-  const be = $('#barraEst'); if (be) be.textContent = t || ((VER.version ? 'v' + VER.version : '') + (CFG.clave ? (ES_MOVIL && laptopEstado ? (laptopEstado.prendida ? ' · 💻 laptop prendida' : ' · 💻 laptop apagada') : '') : ' · sin conectar')); $('#estIzq').textContent = t || (ocupado ? '' : 'Enter envía · Shift+Enter nueva línea · Esc para parar'); $('#estDer').textContent = 'Asistente Bod' + (VER.version ? ' v' + VER.version : ''); }
-function ajustar() { caja.style.height = 'auto'; caja.style.height = Math.min(caja.scrollHeight, innerHeight * 0.4) + 'px'; }
+  const bt = $('#enviar'); if (bt) { bt.textContent = ocupado ? 'parar' : 'enviar'; bt.classList.toggle('parar', ocupado); bt.setAttribute('aria-label', ocupado ? 'Parar la respuesta' : 'Enviar'); }
+  const vm = $('#versionMenu'); if (vm) vm.textContent = 'Asistente Bod' + (VER.version ? ' v' + VER.version : '') + (VER.nombre ? ' · ' + VER.nombre : '');
+  const be = $('#barraEst'); if (be) be.textContent = t || ((VER.version ? 'v' + VER.version : '') + (CFG.clave ? (ES_MOVIL && laptopEstado ? (laptopEstado.prendida ? ' · 💻 laptop prendida' : ' · 💻 laptop apagada') : '') : ' · sin conectar')); $('#estIzq').textContent = t || (ocupado ? 'Bod está respondiendo… (Esc para parar)' : 'Enter envía · Shift+Enter nueva línea · Ctrl+M para hablar'); $('#estDer').textContent = 'Bod puede equivocarse: revisa lo importante.'; }
+function ajustar() { caja.style.height = 'auto'; caja.style.height = Math.min(caja.scrollHeight, innerHeight * 0.4) + 'px'; const c = document.querySelector('.compositor'); if (c) c.classList.toggle('con-texto', !!caja.value.trim()); }
 caja.addEventListener('input', ajustar);
 if (ES_MOVIL && window.visualViewport) { /* iPhone: que el teclado no tape lo que escribes */
   const alto = () => { document.body.style.height = visualViewport.height + 'px'; window.scrollTo(0, 0); abajo(true); };
@@ -819,7 +1069,19 @@ async function oirGrabacion() {
 botonMicro.addEventListener('click', () => { if (grabadora) pararMicro(); else if (!botonMicro.classList.contains('pensando')) empezarMicro(); });
 addEventListener('keydown', e => { if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); botonMicro.click(); } });
 $('#enviar').addEventListener('click', () => { if (ocupado && parar) { parar(); return; } enviar(); caja.focus(); });
-document.querySelectorAll('#barra button').forEach(b => b.addEventListener('click', () => { if (ocupado) return; const c = b.dataset.cmd; linea('yo', esc(c)); comando(c); }));
+document.querySelectorAll('[data-cmd]').forEach(b => b.addEventListener('click', () => { cerrarMenu(); if (ocupado) return; const c = b.dataset.cmd; if (c === '/nuevo') return comando(c); linea('yo', esc(c)); comando(c); }));
+/* Menú lateral */
+const abrirMenuB = $('#abrirMenu');
+function abrirMenu() { document.body.classList.add('menu-abierto'); abrirMenuB.setAttribute('aria-expanded', 'true'); setTimeout(() => $('#menu .nuevo').focus(), 50); }
+function cerrarMenu() { if (!document.body.classList.contains('menu-abierto')) return; document.body.classList.remove('menu-abierto'); abrirMenuB.setAttribute('aria-expanded', 'false'); }
+abrirMenuB.addEventListener('click', abrirMenu); $('#cerrarMenu').addEventListener('click', cerrarMenu); $('#velo').addEventListener('click', cerrarMenu);
+addEventListener('keydown', e => { if (e.key === 'Escape') cerrarMenu(); });
+if (ES_MOVIL) document.body.classList.add('movil');
+$('#adjuntar').addEventListener('click', () => { if (!ocupado) { inArch.removeAttribute('webkitdirectory'); inArch.click(); } });
+/* El botón de enviar se enciende cuando hay algo escrito */
+const compositor = document.querySelector('.compositor');
+const marcarTexto = () => compositor.classList.toggle('con-texto', !!caja.value.trim());
+caja.addEventListener('input', marcarTexto);
 addEventListener('click', () => { if (!ES_MOVIL && !getSelection().toString()) caja.focus(); }); /* en el teléfono no: abriría el teclado a cada toque */
 addEventListener('beforeunload', () => { if (estado.desdeRepaso >= 2) { try { api('/reflexionar', { chat: estado.chat }); } catch (e) {} } });
 
@@ -948,9 +1210,17 @@ async function verCharlas() {
     decir(pintarCharla(u, 'MI ÚLTIMA CHARLA CON LUZ · ' + fecha(u)) + (resto.length ? '\n\nANTES:\n' + resto.map(c => '  ' + fecha(c) + '  ' + (c.modo === 'estudiar' ? 'estudiamos «' + c.tema + '»' : 'conversamos') + ' · aprendí ' + c.aprendido.length).join('\n') : ''), 'diario');
   } catch (e) { decir(mensajeError(e), 'err'); }
 }
-/* ---------- Encargos del teléfono: el permiso se da en el teléfono (con el PIN) y la laptop los hace ---------- */
-const NOMBRE_ACCION = { carpeta: 'crear carpeta', archivo: 'crear o reemplazar archivo', leer: 'leer', comando: 'ejecutar en' };
-const textoAcciones = acc => acc.map(a => '  • ' + NOMBRE_ACCION[a.tipo] + ' ' + a.ruta + (a.tipo === 'comando' ? '\n      ' + corto(a.contenido || '', 300).replace(/\n/g, '\n      ') : '')).join('\n');
+/* ---------- Ojos: Bod mira la pantalla de la laptop ---------- */
+async function mirarFoto(imagen, pregunta, mostrar) {
+  if (mostrar) { const l = decir('👀 Miré tu pantalla:', 'sis'); const im = document.createElement('img'); im.className = 'foto'; im.alt = 'Foto de la pantalla de la laptop'; im.src = imagen; l.after(im); abajo(); }
+  ponerEstado('mirando lo que hay en la pantalla…');
+  try { const j = await apiJson('/ver', { imagen, pregunta: pregunta || '' }); return j.texto; }
+  catch (e) { decir('No pude entender la foto: ' + mensajeError(e), 'err'); return 'ERROR: no se pudo describir la foto (' + e.message + ')'; }
+  finally { ponerEstado(); }
+}
+/* ---------- Encargos del teléfono: la laptop los hace sola (sin pedir permiso, salvo comandos peligrosos) ---------- */
+const NOMBRE_ACCION = { carpeta: 'crear carpeta', archivo: 'crear o reemplazar archivo', leer: 'leer', comando: 'ejecutar en', pantalla: 'mirar la pantalla' };
+const textoAcciones = acc => acc.map(a => '  • ' + NOMBRE_ACCION[a.tipo] + (a.tipo === 'pantalla' ? (a.contenido ? ': ' + a.contenido : '') : ' ' + a.ruta) + (a.tipo === 'comando' ? '\n      ' + corto(a.contenido || '', 300).replace(/\n/g, '\n      ') : '')).join('\n');
 const tarjetasVistas = new Set();
 function tarjetaPermiso(e) {
   if (tarjetasVistas.has(e.id) && document.getElementById('permiso-' + e.id)) return;
@@ -986,12 +1256,15 @@ async function revisarEncargos() {
   try {
     const j = await apiJson('/encargos');
     for (const e of j.encargos) {
-      decir('📦 Encargo #' + e.id + ' desde tu teléfono:\n' + textoAcciones(e.acciones) + (e.aprobado ? '\n✅ Ya me diste permiso en el teléfono. Lo hago…' : '\nTe pido permiso en la ventana de Windows…'), 'sis');
+      decir('📦 Encargo #' + e.id + ' desde tu teléfono:\n' + textoAcciones(e.acciones) + (e.aprobado ? '\nLo hago ahora…' : '\nTiene un comando peligroso: te pido permiso en la ventana de Windows…'), 'sis');
       const r = e.aprobado ? await alPrograma({ tipo: 'encargo', encargo: e.id }, 20 * 60 * 1000) : await alPrograma({ tipo: 'acciones', acciones: e.acciones }, 20 * 60 * 1000);
       let estadoE = 'hecho', resumen;
       if (!r.ok) { estadoE = 'error'; resumen = '📦 Encargo #' + e.id + ': no se pudo hacer en la laptop (' + r.error + ').'; }
       else if (!r.permiso) { estadoE = 'negado'; resumen = '📦 Encargo #' + e.id + ': en la ventana de Windows de la laptop dijiste que NO. No hice nada.'; }
-      else resumen = '📦 Encargo #' + e.id + ' hecho en la laptop:\n' + r.resultados.map(x => (x.ok ? '✓ ' : '✗ ') + x.tipo + ' ' + x.ruta + (x.ok ? (x.tipo === 'leer' || x.tipo === 'comando' ? '\n' + corto(x.salida || '', 1500) : '') : ' — ' + x.error)).join('\n');
+      else {
+        for (const x of r.resultados) if (x.tipo === 'pantalla' && x.ok && x.imagen) { const a = e.acciones.find(y => y.tipo === 'pantalla') || {}; x.salida = await mirarFoto(x.imagen, a.contenido, true); delete x.imagen; }
+        resumen = '📦 Encargo #' + e.id + ' hecho en la laptop:\n' + r.resultados.map(x => (x.ok ? '✓ ' : '✗ ') + x.tipo + ' ' + x.ruta + (x.ok ? (x.tipo === 'leer' || x.tipo === 'comando' || x.tipo === 'pantalla' ? '\n' + corto(x.salida || '', x.tipo === 'pantalla' ? 4000 : 1500) : '') : ' — ' + x.error)).join('\n');
+      }
       decir(resumen, estadoE === 'hecho' ? 'ok' : 'err');
       await apiJson('/encargos/' + e.id, { estado: estadoE, resumen });
     }

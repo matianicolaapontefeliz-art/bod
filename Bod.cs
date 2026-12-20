@@ -125,11 +125,11 @@ namespace Bod
                     else if (tipo == "abrir") { AbrirEnCarpeta(m.ContainsKey("ruta") ? m["ruta"] as string : ""); resp["ok"] = true; }
                     else if (tipo == "acciones")
                     {
-                        // Acciones en la laptop: primero el permiso (ventana de Windows), después se hacen sin congelar la ventana
+                        // Acciones en la laptop: se hacen sin preguntar (sin congelar la ventana); un comando peligroso igual pide permiso
                         var lista = Acciones(m.ContainsKey("acciones") ? m["acciones"] as IEnumerable : null);
                         object idMsg = resp["id"];
                         if (lista.Count == 0) { resp["ok"] = false; resp["error"] = "No entendí las acciones."; }
-                        else if (!PedirPermiso(lista)) { resp["ok"] = true; resp["permiso"] = false; }
+                        else if (lista.Exists(EsPeligroso) && !PedirPermiso(lista)) { resp["ok"] = true; resp["permiso"] = false; } // Matías pidió que Bod haga las cosas sin preguntar; solo lo que borra, descarga o cambia el sistema pide permiso
                         else
                         {
                             Task.Factory.StartNew(() => Hacer(lista)).ContinueWith(t =>
@@ -242,7 +242,7 @@ namespace Bod
                 x.Ruta = (a.ContainsKey("ruta") ? a["ruta"] as string : "") ?? "";
                 x.Contenido = a.ContainsKey("contenido") ? a["contenido"] as string : "";
                 x.Ruta = x.Ruta.Trim().Replace('/', '\\');
-                if ((x.Tipo == "carpeta" || x.Tipo == "archivo" || x.Tipo == "leer" || x.Tipo == "comando") && lista.Count < 30) lista.Add(x);
+                if ((x.Tipo == "carpeta" || x.Tipo == "archivo" || x.Tipo == "leer" || x.Tipo == "comando" || x.Tipo == "pantalla") && lista.Count < 30) lista.Add(x);
             }
             return lista;
         }
@@ -281,6 +281,7 @@ namespace Bod
                 if (a.Tipo == "carpeta") sb.Append(n + ". Crear la carpeta:\n    " + a.Ruta + "\n");
                 else if (a.Tipo == "archivo") sb.Append(n + ". " + (File.Exists(a.Ruta) ? "REEMPLAZAR" : "Crear") + " el archivo:\n    " + a.Ruta + "  (" + (a.Contenido ?? "").Length + " letras)\n");
                 else if (a.Tipo == "leer") sb.Append(n + ". Leer:\n    " + a.Ruta + "\n");
+                else if (a.Tipo == "pantalla") sb.Append(n + ". Mirar tu pantalla (una foto)\n");
                 else if (a.Tipo == "comando")
                 {
                     sb.Append(n + ". Ejecutar en " + a.Ruta + ":\n    " + Corto(a.Contenido, 400).Replace("\n", "\n    ") + "\n");
@@ -291,6 +292,43 @@ namespace Bod
             if (peligro) sb.Append("\n⚠ OJO: hay un comando que BORRA, descarga de internet o cambia el sistema. Revísalo bien.\n");
             sb.Append("\n¿Le das permiso?");
             return MessageBox.Show(this, sb.ToString(), "Asistente Bod pide permiso", MessageBoxButtons.YesNo, peligro ? MessageBoxIcon.Warning : MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        }
+
+        // ---------- Ojos: una foto de la pantalla (sin la ventana de Bod), en tamaño real aunque Windows tenga zoom ----------
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+        string FotoPantalla()
+        {
+            IntPtr antes = IntPtr.Zero;
+            try { antes = SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch { }
+            bool escondida = false;
+            try
+            {
+                if (IsHandleCreated) { Invoke((Action)(() => { Opacity = 0; })); escondida = true; Thread.Sleep(350); }
+                int ancho = GetSystemMetrics(0), alto = GetSystemMetrics(1);
+                if (ancho <= 0 || alto <= 0) { ancho = Screen.PrimaryScreen.Bounds.Width; alto = Screen.PrimaryScreen.Bounds.Height; }
+                using (var foto = new Bitmap(ancho, alto))
+                {
+                    using (var g = Graphics.FromImage(foto)) g.CopyFromScreen(0, 0, 0, 0, new Size(ancho, alto));
+                    if (escondida) { Invoke((Action)(() => { Opacity = 1; })); escondida = false; }
+                    // Más chica para mandarla rápido con este internet (máximo 1600 de ancho)
+                    double k = Math.Min(1.0, 1600.0 / ancho);
+                    using (var chica = new Bitmap(foto, new Size((int)(ancho * k), (int)(alto * k))))
+                    using (var ms = new MemoryStream())
+                    {
+                        var jpg = System.Array.Find(System.Drawing.Imaging.ImageCodecInfo.GetImageEncoders(), c => c.MimeType == "image/jpeg");
+                        var ps = new System.Drawing.Imaging.EncoderParameters(1);
+                        ps.Param[0] = new System.Drawing.Imaging.EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 70L);
+                        chica.Save(ms, jpg, ps);
+                        return "data:image/jpeg;base64," + Convert.ToBase64String(ms.ToArray());
+                    }
+                }
+            }
+            finally
+            {
+                if (escondida) try { Invoke((Action)(() => { Opacity = 1; })); } catch { }
+                try { if (antes != IntPtr.Zero) SetThreadDpiAwarenessContext(antes); } catch { }
+            }
         }
 
         static string RutaCompleta(string r)
@@ -307,6 +345,7 @@ namespace Bod
                 var r = new Dictionary<string, object>(); r["tipo"] = a.Tipo; r["ruta"] = a.Ruta;
                 try
                 {
+                    if (a.Tipo == "pantalla") { r["imagen"] = FotoPantalla(); r["salida"] = "foto de la pantalla lista"; r["ok"] = true; res.Add(r); continue; }
                     string full = RutaCompleta(a.Ruta);
                     if (a.Tipo == "carpeta") { Directory.CreateDirectory(full); r["salida"] = "carpeta lista"; }
                     else if (a.Tipo == "archivo")
