@@ -1525,11 +1525,15 @@ async function planParaLuz(env) {
   const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'luz_cf'").first();
   let usado = 0; try { const v = JSON.parse(f.valor); if (v.dia === diaUTC()) usado = v.n; } catch (e) {}
   const geminiOk = c > LIMITE_DIA.gemini * RESERVA_LUZ, cfOk = cloudflareSinCupo !== diaUTC() && usado < CF_DIA * CF_LUZ;
-  if (!geminiOk && !cfOk) return null;
+  /* Cerebras (rapidísima) y Z.ai toman el relevo cuando Gemini y Cloudflare ya dieron su parte: así el estudio no se detiene. Cerebras deja el 10 % de su cupo para Matías */
+  const ps = proveedores(env); await cargarCupos(env);
+  const r120 = ps.cerebras ? restoAhora('cerebras/gpt-oss-120b') : 0, rIn = ps.cerebras ? restoAhora('cerebras/inkling-2-small') : 0;
+  const cerebrasOk = !!ps.cerebras && ((r120 === null || r120 > 240) || (rIn === null || rIn > 90));
+  if (!geminiOk && !cfOk && !cerebrasOk && !ps.zai) return null;
   /* Luz habla con Cloudflare y Bod con Gemini; si una no tiene cupo, la otra hace las dos voces. OpenRouter solo de respaldo de Gemini */
   /* Cerebras y Z.ai apoyan el estudio como respaldo cuando las otras no pueden (Groq queda para Matías) */
   const solo = [...(geminiOk ? ['gemini'] : []), ...(cfOk ? ['cloudflare'] : []), ...(geminiOk && !cfOk ? ['openrouter'] : []), 'cerebras', 'zai'];
-  return { luz: cfOk ? 'cloudflare' : 'gemini', bod: geminiOk ? 'gemini' : 'cloudflare', solo, gasto: { cf: 0 }, usado, gemini: c };
+  return { luz: cfOk ? 'cloudflare' : geminiOk ? 'gemini' : cerebrasOk ? 'cerebras' : 'zai', bod: geminiOk ? 'gemini' : cfOk ? 'cloudflare' : cerebrasOk ? 'cerebras' : 'zai', solo: [...solo.filter(m => m !== 'cerebras' && m !== 'zai'), ...(cerebrasOk ? ['cerebras'] : []), 'zai'], gasto: { cf: 0 }, usado, gemini: c };
 }
 async function anotarCfLuz(env, plan) {
   if (!plan || !plan.gasto.cf) return;
