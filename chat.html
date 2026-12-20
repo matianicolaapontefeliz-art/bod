@@ -43,7 +43,14 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
   #enviar { display: none; background: none; border: 1px solid var(--linea); color: var(--verde); font: 13px var(--letra); padding: 6px 12px; border-radius: 6px; cursor: pointer; align-self: flex-end; -webkit-tap-highlight-color: transparent; }
   #enviar.parar { color: var(--rojo); }
   #enviar:active { background: #1c1c1c; }
-  #barra { display: none; }
+  /* Barra de botones (teléfono y laptop) */
+  #barra { display: flex; justify-content: space-between; align-items: center; padding: 7px 22px; border-bottom: 1px solid var(--linea); color: var(--gris); font-size: 13px; -webkit-user-select: none; user-select: none; }
+  #barra b { color: var(--blanco); font-weight: 700; }
+  #barra .btns { display: flex; gap: 16px; }
+  #barra button { background: none; border: 0; color: var(--amarillo); font: 13px var(--letra); padding: 2px 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #barra button::before { content: '['; color: var(--gris); } #barra button::after { content: ']'; color: var(--gris); }
+  #barra button:hover, #barra button:focus-visible { color: var(--blanco); outline: none; }
+  #barra button:disabled { color: var(--gris); cursor: default; }
   #conectar { display: none; border: 1px solid var(--verde); border-radius: 8px; padding: 14px; margin: 4px 0 14px; color: var(--texto); white-space: normal; }
   #conectar b { color: var(--blanco); display: block; font-size: 16px; margin-bottom: 6px; }
   #conectar p { margin: 0 0 10px; color: var(--gris); font-size: 13.5px; }
@@ -62,10 +69,10 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
     #pie { align-items: flex-end; } #pie::before { padding-bottom: 6px; }
     #enviar { display: block; font-size: 15px; padding: 8px 14px; }
     .banner { display: none; }
-    #barra { display: flex; justify-content: space-between; align-items: center; padding: calc(6px + env(safe-area-inset-top)) 12px 6px; border-bottom: 1px solid var(--linea); color: var(--gris); font-size: 13px; }
-    #barra b { color: var(--blanco); font-weight: 700; }
-    #barra .btns { display: flex; gap: 14px; }
-    #barra button { background: none; border: 0; color: var(--amarillo); font: 14px var(--letra); padding: 4px 0; -webkit-tap-highlight-color: transparent; }
+    #barra { padding: calc(6px + env(safe-area-inset-top)) 12px 6px; }
+    #barra button { font-size: 14px; padding: 4px 0; }
+    #barra button::before, #barra button::after { content: none; }
+    #barra .solo-pc { display: none; }
     .bod pre { font-size: 12.5px; }
     .m { -webkit-user-select: text; user-select: text; }
     .acc button { font-size: 15px; padding: 8px 0; }
@@ -86,7 +93,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 </style>
 </head>
 <body>
-<div id="barra"><span><b>bod</b> <span id="barraEst">v…</span></span><span class="btns"><button type="button" data-cmd="/nuevo">nuevo</button><button type="button" data-cmd="/pensamientos" aria-label="Pensamientos">pensar</button><button type="button" data-cmd="/charlas" aria-label="Charlas con Luz">luz</button><button type="button" data-cmd="/configuracion" aria-label="Configuración">config</button><button type="button" data-cmd="/ayuda">ayuda</button></span></div>
+<div id="barra"><span><b>bod</b> <span id="barraEst">v…</span></span><span class="btns"><button type="button" data-cmd="/nuevo">nuevo</button><button type="button" data-cmd="/pensamientos" aria-label="Pensamientos">pensar</button><button type="button" data-cmd="/charlas" aria-label="Charlas con Luz">luz</button><button type="button" class="solo-pc" data-cmd="/mente" aria-label="Qué mente (IA) uso">mente</button><button type="button" class="solo-pc" data-cmd="/telefono" aria-label="Conectar el teléfono">teléfono</button><button type="button" data-cmd="/configuracion" aria-label="Configuración">config</button><button type="button" data-cmd="/ayuda">ayuda</button></span></div>
 <div id="lista" role="log" aria-live="polite"></div>
 <div id="conectar" role="form" aria-label="Conectar este teléfono"><b>Conectar este teléfono</b><p>Escribe el código de 8 letras que te da la laptop con /telefono, o tu PIN de Bod (funciona aunque la laptop esté apagada).</p><div class="fila"><input id="codigoConexion" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH o PIN" aria-label="Código o PIN"><button type="button" id="botonConectar">Conectar</button></div><div class="msj" id="msjConexion"></div></div>
 <div id="pie"><textarea id="caja" rows="1" placeholder="Escríbele a Bod… (/ayuda para ver los comandos)" autocomplete="off" spellcheck="false" aria-label="Mensaje para Bod"></textarea><button id="enviar" type="button" aria-label="Enviar">enviar</button></div>

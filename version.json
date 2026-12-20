@@ -1,15 +1,24 @@
 {
-  "version": "3.7",
-  "nombre": "Permiso desde el teléfono",
+  "version": "3.8",
+  "nombre": "Botones también en la laptop",
   "fecha": "2026-12-20",
   "novedades": [
-    "Encargos con permiso en el teléfono: pídeme desde el iPhone algo en la laptop (por ejemplo crear una carpeta) y te pregunto ahí mismo: Permitir o No, con tu PIN",
-    "Si dices que sí, la laptop lo hace sola en cuanto esté prendida con Bod abierto, y el resultado llega a tu chat",
-    "Seguridad: la laptop le confirma al servidor que de verdad diste permiso, y cada encargo se hace una sola vez; un comando que borra, descarga o cambia el sistema igual pide permiso en la ventana de Windows",
-    "Si cierras la app del teléfono, los permisos pendientes te aparecen otra vez al abrirla",
-    "Groq conectado: respuestas muy rápidas y gratis (gpt-oss-120b, Qwen 3.8)"
+    "La barra de botones del teléfono ahora también está en la laptop, arriba: nuevo, pensar, luz, mente, teléfono, config y ayuda",
+    "En la laptop hay dos botones más: mente (qué IA estoy usando) y teléfono (conectar tu iPhone)"
   ],
   "historial": [
+    {
+      "version": "3.7",
+      "nombre": "Permiso desde el teléfono",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Encargos con permiso en el teléfono: pídeme desde el iPhone algo en la laptop (por ejemplo crear una carpeta) y te pregunto ahí mismo: Permitir o No, con tu PIN",
+        "Si dices que sí, la laptop lo hace sola en cuanto esté prendida con Bod abierto, y el resultado llega a tu chat",
+        "Seguridad: la laptop le confirma al servidor que de verdad diste permiso, y cada encargo se hace una sola vez; un comando que borra, descarga o cambia el sistema igual pide permiso en la ventana de Windows",
+        "Si cierras la app del teléfono, los permisos pendientes te aparecen otra vez al abrirla",
+        "Groq conectado: respuestas muy rápidas y gratis (gpt-oss-120b, Qwen 3.8)"
+      ]
+    },
     {
       "version": "3.6",
       "nombre": "Luz con memoria propia",
