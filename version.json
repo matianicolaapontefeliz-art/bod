@@ -1,14 +1,39 @@
 {
-  "version": "3.13",
-  "nombre": "Más rápido y más listo",
+  "version": "3.15.1",
+  "nombre": "Batería, equipo y dibujos que no se pierden",
   "fecha": "2026-12-20",
   "novedades": [
-    "Pienso más rápido: ahora pregunto primero a Groq (responde en ~1 segundo; antes Gemini tardaba 2 a 5)",
-    "Si una mente falla o tarda más de 25 segundos, la aparto un rato y paso enseguida a la siguiente, sin hacerte esperar",
-    "Pienso mejor: entiendo, planeo, lo hago completo y lo reviso antes de entregarlo; para programar uso razonamiento más profundo",
-    "Pedidos de varios pasos de una sola vez, como en la terminal: «crea una carpeta y dentro una página web» → creo la carpeta, todos los archivos y te muestro la página funcionando"
+    "Batería como la del iPhone arriba a la derecha: muestra cuánta energía gratis me queda hoy y va bajando mientras hablamos (tócala para ver el detalle mente por mente)",
+    "Mis mentes trabajan en equipo: Groq (la más rápida) habla contigo y usa el modelo al que más le queda; Gemini y OpenRouter hacen el trabajo de fondo (estudiar, traducir dibujos, reflexionar); una mente agotada se salta sola",
+    "Dibujo con dos fuentes gratis: Cloudflare y, si se acaba su cupo, Pollinations (deja una marquita en la esquina)",
+    "Imágenes cuadradas, horizontales (YouTube) o verticales (TikTok); se guardan en tu galería (/imagenes) y ya no se pierden al recargar, en la laptop ni en el iPhone",
+    "Aprendí 26 habilidades nuevas: 16 guías de diseño profesional (Impeccable), 6 de método para programar (Superpowers), 3 de arte (Anthropic) y dirección de video",
+    "Para videos: dibujo el fotograma clave de cada toma antes de que lo animes"
   ],
   "historial": [
+    {
+      "version": "3.14",
+      "nombre": "Escudo",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Sé ciberseguridad avanzada (del lado que defiende): qué hacer si te hackean, reconocer estafas y phishing, proteger Windows, el teléfono, el router y tus cuentas, y revisar código seguro (OWASP)",
+        "Mi servidor se defiende solo: quien falle 10 claves seguidas queda bloqueado 15 minutos, rechazo peticiones gigantes y uso cabeceras de seguridad",
+        "Escudo contra órdenes escondidas: si una web, un correo o un archivo intenta mandarme, lo ignoro y te aviso",
+        "Tus secretos protegidos: tocar mis claves, las del navegador o apagar el antivirus o el firewall siempre te pide permiso",
+        "Nuevo /seguridad (o menú ☰ → Seguridad): intentos de entrar, de dónde vinieron, teléfonos conectados y mis defensas"
+      ]
+    },
+    {
+      "version": "3.13",
+      "nombre": "Más rápido y más listo",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Pienso más rápido: ahora pregunto primero a Groq (responde en ~1 segundo; antes Gemini tardaba 2 a 5)",
+        "Si una mente falla o tarda más de 25 segundos, la aparto un rato y paso enseguida a la siguiente, sin hacerte esperar",
+        "Pienso mejor: entiendo, planeo, lo hago completo y lo reviso antes de entregarlo; para programar uso razonamiento más profundo",
+        "Pedidos de varios pasos de una sola vez, como en la terminal: «crea una carpeta y dentro una página web» → creo la carpeta, todos los archivos y te muestro la página funcionando"
+      ]
+    },
     {
       "version": "3.12.1",
       "nombre": "Diseño nuevo, ojos, manos libres y Google",

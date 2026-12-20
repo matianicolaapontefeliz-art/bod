@@ -141,6 +141,31 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
   .acc button:hover, .acc button:focus-visible { border-color: var(--amarillo); color: var(--blanco); outline: none; }
   .pinfila { align-items: center; } .pinfila input { width: 9em; background: #0f0f0f; border: 1px solid var(--linea2); color: var(--blanco); font: 16px var(--letra); padding: 7px 10px; border-radius: 10px; }
   .foto { display: block; max-width: min(100%, 520px); border: 1px solid var(--linea); border-radius: 12px; margin: -6px 0 18px; }
+  /* Batería estilo iPhone: baja mientras se gastan las respuestas gratis de hoy */
+  .bateria { display: flex; align-items: center; gap: 1.5px; background: none; border: 0; padding: 8px 6px; border-radius: 8px; cursor: pointer; }
+  .bateria:hover, .bateria:focus-visible { background: var(--panel2); outline: none; }
+  .bat-cuerpo { position: relative; width: 27px; height: 13px; border-radius: 4.2px; background: rgba(255,255,255,.32); overflow: hidden; }
+  .bat-nivel { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: #fff; overflow: hidden; transition: width .9s cubic-bezier(.2,.8,.2,1), background-color .3s; }
+  .bat-num { position: absolute; top: 0; left: 0; width: 27px; height: 13px; display: grid; place-items: center; font: 700 9.5px/1 var(--ui); letter-spacing: -.03em; color: #fff; font-variant-numeric: tabular-nums; }
+  .bat-nivel .bat-num { color: #000; }
+  .bat-tapa { width: 2px; height: 4.5px; border-radius: 0 1.5px 1.5px 0; background: rgba(255,255,255,.4); }
+  .bateria.baja .bat-nivel { background: #ff453a; } .bateria.baja .bat-nivel .bat-num { color: #fff; }
+  .bateria.cargando .bat-nivel { background: #30d158; }
+  @media (prefers-reduced-motion: reduce) { .bat-nivel { transition: none; } }
+  .bd-caja { font-family: var(--ui); }
+  .bd-titulo { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; }
+  .bd-titulo strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .bd p { margin: 4px 0 12px; opacity: .85; } .bd p.bd-nota { margin: 12px 0 0; font-size: 12.5px; line-height: 1.5; opacity: .7; }
+  .bd-fila { margin: 0 0 10px; }
+  .bd-cab { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; } .bd-cab span { font-variant-numeric: tabular-nums; opacity: .8; white-space: nowrap; }
+  .bd-barra { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; margin: 4px 0 2px; }
+  .bd-barra i { display: block; height: 100%; background: var(--verde); border-radius: 3px; transition: width .9s cubic-bezier(.2,.8,.2,1); }
+  .bd-barra.baja i { background: #ff453a; }
+  .bd-fila small { font-size: 11.5px; opacity: .6; }
+  .galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: -6px 0 18px; }
+  .galeria figure { margin: 0; background: var(--panel); border: 1px solid var(--linea); border-radius: 12px; overflow: hidden; }
+  .galeria img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; cursor: zoom-in; background: var(--panel2); }
+  .galeria figcaption { font: 12px/1.35 var(--ui); padding: 6px 8px; opacity: .75; overflow-wrap: anywhere; }
   .app { border: 1px solid var(--linea2); border-radius: 14px; margin: -4px 0 20px; background: #fff; overflow: hidden; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
   .app .cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--panel); color: var(--gris); font-size: 13px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--linea); }
   .app .cab b { color: var(--blanco); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -194,7 +219,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 </head>
 <body>
 <div id="intro" role="presentation"><div class="escena"><div class="cubo"><div class="cara c1">B</div><div class="cara c2">B</div><div class="cara c3">B</div><div class="cara c4">B</div><div class="cara c5">B</div><div class="cara c6">B</div></div><div class="anillo"></div><div class="sombra"></div></div><div class="texto"><p id="introTexto" aria-live="polite"></p><div id="introVer">Asistente Bod</div></div></div>
-<div id="barra"><button type="button" class="icono" id="abrirMenu" aria-label="Abrir el menú" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><div class="marca"><span class="logo" aria-hidden="true">B</span><span>Bod</span><small id="barraEst">v…</small></div><button type="button" class="icono" data-cmd="/nuevo" aria-label="Conversación nueva" title="Conversación nueva"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></div>
+<div id="barra"><button type="button" class="icono" id="abrirMenu" aria-label="Abrir el menú" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><div class="marca"><span class="logo" aria-hidden="true">B</span><span>Bod</span><small id="barraEst">v…</small></div><button type="button" id="bateria" class="bateria" data-cmd="/bateria" aria-label="Energía de hoy" title="Energía de hoy"><span class="bat-cuerpo"><span class="bat-num">··</span><span class="bat-nivel"><span class="bat-num">··</span></span></span><span class="bat-tapa"></span></button><button type="button" class="icono" data-cmd="/nuevo" aria-label="Conversación nueva" title="Conversación nueva"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></div>
 <div id="velo"></div>
 <nav id="menu" aria-label="Menú de Bod"><div class="titulo"><span class="logo" aria-hidden="true">B</span>Asistente Bod<button type="button" class="icono" id="cerrarMenu" aria-label="Cerrar el menú">✕</button></div>
 <button type="button" class="nuevo" data-cmd="/nuevo"><span>＋</span>Conversación nueva</button>
@@ -205,6 +230,9 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 <button type="button" data-cmd="/google"><span>✉</span>Google: correo, calendario, Drive</button>
 <button type="button" data-cmd="/pantalla"><span>👀</span>Mirar la pantalla de la laptop</button>
 <button type="button" data-cmd="/laptop"><span>💻</span>¿Está prendida la laptop?</button>
+<button type="button" data-cmd="/imagenes"><span>🖼</span>Galería de imágenes</button>
+<button type="button" data-cmd="/bateria"><span>🔋</span>Batería de hoy (energía)</button>
+<button type="button" data-cmd="/seguridad" class="solo-pc"><span>🛡</span>Seguridad (escudo)</button>
 <button type="button" class="solo-pc" data-cmd="/telefono"><span>📱</span>Conectar el teléfono</button>
 <button type="button" data-cmd="/configuracion"><span>⚙</span>Configuración</button>
 <button type="button" data-cmd="/ayuda"><span>?</span>Ayuda y comandos</button>
@@ -264,8 +292,9 @@ function accionesDe(t) {
     } else if (tipo === 'bot') {
       const bm = cab.match(/^(\S+)\s*(.*)$/); if (bm && cuerpo.trim()) lista.push({ donde: 'bot', nombre: bm[1], titulo: bm[2] || bm[1], instrucciones: cuerpo.trim() });
     } else if (tipo === 'imagen') {
-      const im = cab.match(/^(logo|foto|comercial|libre)\b\s*(.*)$/i);
-      lista.push({ donde: 'imagen', estilo: im ? im[1].toLowerCase() : 'libre', prompt: ((im ? im[2] : cab) + ' ' + cuerpo).trim() });
+      const im = cab.match(/^(logo|foto|comercial|libre)\b\s*(.*)$/i); let resto = im ? im[2] : cab, formato = 'cuadrada';
+      const fm = resto.match(/^(cuadrada|cuadrado|horizontal|vertical)\b\s*/i); if (fm) { formato = fm[1].toLowerCase().replace('cuadrado', 'cuadrada'); resto = resto.slice(fm[0].length); }
+      lista.push({ donde: 'imagen', estilo: im ? im[1].toLowerCase() : 'libre', formato, prompt: (resto + ' ' + cuerpo).trim() });
     } else if (tipo === 'web') {
       const w = cab.match(/^(buscar|leer)\s+(.+)$/i); if (w) lista.push({ donde: 'web', tipo: w[1].toLowerCase(), q: w[2].trim() });
     } else if (tipo === 'github') {
@@ -316,18 +345,47 @@ function textoGoogle(a, j) {
   return JSON.stringify(j).slice(0, 4000);
 }
 /* ---------- Imágenes ---------- */
-async function crearImagen(prompt, estilo = 'libre') {
-  const l = decir('Dibujando ' + (estilo === 'logo' ? 'un logo' : estilo === 'foto' ? 'una foto' : estilo === 'comercial' ? 'una imagen de anuncio' : 'una imagen') + ': ' + prompt.slice(0, 140) + '…');
+async function crearImagen(prompt, estilo = 'libre', formato = 'cuadrada') {
+  const l = decir('Dibujando ' + (estilo === 'logo' ? 'un logo' : estilo === 'foto' ? 'una foto' : estilo === 'comercial' ? 'una imagen de anuncio' : 'una imagen') + (formato !== 'cuadrada' ? ' ' + formato : '') + ': ' + prompt.slice(0, 140) + '…');
   try {
-    const j = await apiJson('/imagen', { prompt, estilo });
+    const j = await apiJson('/imagen', { prompt, estilo, formato, chat: estado.chat });
     const img = new Image(); img.src = j.imagen; img.alt = prompt; img.className = 'foto'; l.after(img);
-    const nombre = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + '-' + (estilo) + '-' + (sinAcentos(j.prompt || prompt).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'imagen') + '.jpg';
+    const nombre = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + '-' + (estilo) + '-' + (sinAcentos(j.prompt || prompt).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'imagen') + (/png/.test(j.imagen.slice(0, 30)) ? '.png' : '.jpg');
     let ruta = '';
     if (HOST) { const r = await alPrograma({ tipo: 'guardar', archivos: [{ ruta: 'imagenes/' + nombre, base64: j.imagen.split(',')[1] }] }); if (r.ok && r.archivos[0].ok) ruta = 'imagenes/' + nombre; }
-    img.after(botones([...(ruta ? [['abrir', () => abrir(ruta)], ['ver carpeta', () => abrir('imagenes')]] : []), ['descargar', () => { const x = document.createElement('a'); x.href = j.imagen; x.download = nombre; x.click(); }], ['otra versión', () => crearImagen(prompt, estilo)]]));
-    estado.msgs.push({ de: 'ok', texto: 'Imagen creada' + (ruta ? ' y guardada en Proyectos de Bod/' + ruta : '') + ': ' + prompt.slice(0, 200), t: Date.now() }); guardar(); abajo();
-    return { ok: true, ruta };
+    img.after(botones([...(ruta ? [['abrir', () => abrir(ruta)], ['ver carpeta', () => abrir('imagenes')]] : []), ['descargar', () => { const x = document.createElement('a'); x.href = j.imagen; x.download = nombre; x.click(); }], ['otra versión', () => crearImagen(prompt, estilo, formato)]]));
+    const nota = 'Imagen creada con ' + j.fuente + (j.id ? ' (#' + j.id + ' en tu galería: /imagenes)' : '') + (ruta ? ' y guardada en Proyectos de Bod/' + ruta : '') + ': ' + prompt.slice(0, 200);
+    l.textContent = '🖼 ' + nota;
+    estado.msgs.push({ de: 'ok', texto: nota, imagen: j.id || null, t: Date.now() }); guardar(); abajo();
+    return { ok: true, ruta, fuente: j.fuente };
   } catch (e) { decir(mensajeError(e), 'err'); return { ok: false, error: e.message }; }
+}
+/* ---------- Batería: cuánto le queda hoy al equipo de mentes gratis ---------- */
+let bateriaUltima = null, bateriaReloj = 0;
+function pintarBateria(j) {
+  const b = document.getElementById('bateria'); if (!b || !j) return;
+  const p = Math.max(0, Math.min(100, Math.round(j.porcentaje)));
+  b.querySelector('.bat-nivel').style.width = p + '%';
+  b.querySelectorAll('.bat-num').forEach(x => { x.textContent = p; });
+  b.classList.toggle('baja', p <= 20);
+  if (bateriaUltima !== null && p > bateriaUltima) { b.classList.add('cargando'); setTimeout(() => b.classList.remove('cargando'), 4000); }
+  bateriaUltima = p;
+  const txt = 'Energía de hoy: ' + p + ' % · unas ' + j.respuestas + ' respuestas más';
+  b.title = txt; b.setAttribute('aria-label', txt + '. Toca para ver el detalle.');
+}
+async function revisarBateria() { try { const j = await apiJson('/bateria'); pintarBateria(j); return j; } catch (e) { return null; } }
+function bateriaPronto() { clearTimeout(bateriaReloj); bateriaReloj = setTimeout(revisarBateria, 1500); }
+/* Imágenes guardadas en el servidor: se piden con la clave y se muestran (al recargar, en la galería y en el teléfono) */
+const imagenesVistas = new Map();
+async function urlImagen(id) {
+  if (imagenesVistas.has(id)) return imagenesVistas.get(id);
+  const r = await api('/imagenes/' + id); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Error ' + r.status);
+  const u = URL.createObjectURL(await r.blob()); imagenesVistas.set(id, u); return u;
+}
+async function mostrarImagenGuardada(despues, id, titulo) {
+  const img = new Image(); img.className = 'foto'; img.alt = titulo || 'imagen #' + id; despues.after(img);
+  try { img.src = await urlImagen(id); } catch (e) { img.replaceWith(Object.assign(document.createElement('div'), { className: 'm sis', textContent: '(imagen #' + id + ': ' + e.message + ')' })); }
+  return img;
 }
 const sinAcentos = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 async function aprenderDelTrabajo(habil) {
@@ -387,8 +445,8 @@ async function hacerAcciones(t) {
     catch (e) { decir('No pude crear el bot: ' + mensajeError(e), 'err'); res.push('• bot ' + a.nombre + ': ERROR ' + e.message); }
   }
   for (const a of lista.filter(a => a.donde === 'imagen').slice(0, 4)) {
-    const r = await crearImagen(a.prompt, a.estilo);
-    res.push('• imagen:' + a.estilo + ' ' + a.prompt.slice(0, 120) + ': ' + (r.ok ? 'creada' + (r.ruta ? ' y guardada en Proyectos de Bod/' + r.ruta : '') : 'ERROR ' + r.error));
+    const r = await crearImagen(a.prompt, a.estilo, a.formato);
+    res.push('• imagen:' + a.estilo + ' ' + a.formato + ' ' + a.prompt.slice(0, 120) + ': ' + (r.ok ? 'creada con ' + r.fuente + (r.ruta ? ' y guardada en Proyectos de Bod/' + r.ruta : '') : 'ERROR ' + r.error));
   }
   for (const a of lista.filter(a => a.donde === 'web').slice(0, 6)) {
     try {
@@ -641,6 +699,7 @@ function pintarTodo() {
   for (const m of estado.msgs) {
     const d = m.interno ? linea('sis', 'resultados de mis acciones') : m.de === 'yo' ? linea('yo', esc(m.texto)) : linea(m.de === 'bod' ? 'bod' : m.de, m.de === 'bod' ? formatear(m.texto) : esc(m.texto), m.de === 'bod' ? '' : m.meta);
     if (m.de === 'bod' && !m.interno) metaDe(d, m.meta);
+    if (m.imagen) mostrarImagenGuardada(d, m.imagen, m.texto);
     if (m.de === 'bod' && /```[ \t]*archivo:[^\n]*\.(html?|svg)\s*\n/i.test(m.texto || '')) { const ls = archivosDe(m.texto); if (paginaCompleta(ls)) { const b = botones([['▶ usar la app aquí', () => { b.remove(); vistaPrevia(ls, d); }]]); (d.nextSibling || d).after(b); } }
   }
   if (!estado.msgs.length) pintarInicio();
@@ -733,7 +792,7 @@ async function conversar(texto, op = {}) {
     d.remove();
     if (e.name === 'AbortError') { cancelado = true; if (todo) { estado.msgs.push({ de: 'bod', texto: todo + ' […]', t: Date.now() }); guardar(); linea('bod', formatear(todo + ' […]')); } decir('Paré.'); }
     else { const t = mensajeError(e); estado.msgs.push({ de: 'err', texto: t, t: Date.now() }); guardar(); linea('err', esc(t)); }
-  } finally { ocupado = false; parar = null; ponerEstado(); abajo(); }
+  } finally { ocupado = false; parar = null; ponerEstado(); abajo(); bateriaPronto(); }
   return null;
 }
 
@@ -811,6 +870,9 @@ const AYUDA = `Comandos:
   /google [conectar]  tu Gmail, Calendar, Drive y YouTube (/google desconectar)
   /clima [ciudad]     el clima · /noticias [tema] las noticias de hoy
   /laptop             ¿está prendida la laptop? (desde el teléfono)
+  /seguridad          reporte del escudo: intentos de entrar, teléfonos conectados
+  /bateria            la energía de hoy: cuántas respuestas gratis quedan, mente por mente
+  /imagenes [n]       tu galería: las últimas imágenes que dibujé (en la laptop y en el teléfono)
   /dispositivos       teléfonos conectados (y /dispositivos quitar <número>)
   /instalar           instalarme como app (en el teléfono)
   /salir              cierro Bod
@@ -949,6 +1011,41 @@ async function comando(t) {
     const x = r.ok && r.resultados && r.resultados[0];
     if (!x || !x.ok) return decir('No pude mirar la pantalla: ' + (x ? x.error : r.error), 'err');
     return decir(await mirarFoto(x.imagen, arg, true), 'bod');
+  }
+  if (cmd === 'bateria' || cmd === 'energia' || cmd === 'tokens') {
+    const j = await revisarBateria(); if (!j) return decir('No pude ver la batería ahora. Revisa el internet.', 'err');
+    const fila = (nombre, papel, pct, num, baja) => `<div class="bd-fila"><div class="bd-cab"><b>${esc(nombre)}</b><span>${esc(num)}</span></div><div class="bd-barra${baja ? ' baja' : ''}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div><small>${esc(papel)}</small></div>`;
+    const html = `<div class="bd"><div class="bd-titulo"><span>🔋 Energía de hoy</span><strong>${j.porcentaje} %</strong></div><p>Unas <b>${j.respuestas}</b> respuestas más hoy.</p>` +
+      j.mentes.map(m => fila(m.nombre, m.papel, 100 * m.resto / m.limite, (m.exacto ? '' : '≈') + m.resto + ' / ' + m.limite, m.resto / m.limite <= .2)).join('') +
+      fila('Cloudflare', j.cloudflare.papel, j.cloudflare.agotado ? 0 : 100, j.cloudflare.agotado ? 'agotado hasta las ' + j.cloudflare.vuelve : 'disponible', j.cloudflare.agotado) +
+      `<p class="bd-nota">Trabajamos en equipo: Groq, el más rápido, habla contigo y usa el modelo al que más le queda. Gemini y OpenRouter hacen el trabajo de fondo (estudiar, traducir dibujos, reflexionar). Una mente agotada se salta sola.<br>Se recarga: Groq poco a poco durante el día; Gemini y OpenRouter a medianoche; Cloudflare a las 8:00 p. m. (≈ = estimado).</p></div>`;
+    return linea('sis bd-caja', html);
+  }
+  if (cmd === 'imagenes' || cmd === 'galeria') {
+    try {
+      const j = await apiJson('/imagenes?limite=' + (Math.min(60, +arg) || 12));
+      if (!j.imagenes.length) return decir('🖼 Tu galería está vacía. Pídeme algo como «dibuja un logo para mi tienda» o «hazme una imagen vertical de…».', 'sis');
+      const l = decir('🖼 Tu galería: las últimas ' + j.imagenes.length + ' imágenes (de la más nueva a la más vieja). Toca una para verla grande.', 'ok');
+      const g = document.createElement('div'); g.className = 'galeria'; l.after(g);
+      for (const x of j.imagenes) {
+        const f = document.createElement('figure'), img = new Image(), c = document.createElement('figcaption');
+        img.alt = x.prompt; img.loading = 'lazy'; c.textContent = '#' + x.id + ' · ' + x.estilo + (x.formato && x.formato !== 'cuadrada' ? ' ' + x.formato : '') + ' · ' + x.prompt.slice(0, 70);
+        f.append(img, c); g.append(f);
+        urlImagen(x.id).then(u => { img.src = u; img.onclick = () => window.open(u, '_blank'); }).catch(() => { c.textContent += ' (no se pudo cargar)'; });
+      }
+      abajo(); return;
+    } catch (e) { return decir(mensajeError(e), 'err'); }
+  }
+  if (cmd === 'seguridad' || cmd === 'escudo') {
+    if (ES_MOVIL) return decir('🛡 El reporte de seguridad solo se ve en la laptop (es la que tiene la llave maestra).', 'sis');
+    try {
+      const j = await apiJson('/seguridad'), f = x => new Date(x * 1000).toLocaleString('es-DO', { dateStyle: 'short', timeStyle: 'short' });
+      return decir('🛡 Escudo de Bod\n' + (j.fallos24h ? '⚠ ' + j.fallos24h + ' intento(s) con clave equivocada en las últimas 24 horas (' + j.fallos7d + ' en 7 días).' : '✓ Nadie intentó entrar con una clave equivocada en las últimas 24 horas' + (j.fallos7d ? ' (' + j.fallos7d + ' intento(s) en 7 días).' : ' ni en la última semana.')) +
+        (j.bloqueadas.length ? '\n⛔ Bloqueadas ahora (15 min): ' + j.bloqueadas.join(', ') : '') +
+        (j.ips.length ? '\nDe dónde vinieron (7 días):\n' + j.ips.map(x => '  • ' + x.ip + ': ' + x.n + ' intento(s), el último ' + f(x.ultimo)).join('\n') : '') +
+        '\nTeléfonos conectados (' + j.dispositivos.length + '):\n' + j.dispositivos.map(d => '  • #' + d.id + ' ' + d.nombre + ', visto ' + f(d.ultimo)).join('\n') + '\n  Si ves uno que no es tuyo, quítalo con /dispositivos.' +
+        '\nMis defensas:\n' + j.defensas.map(x => '  ✓ ' + x).join('\n'), j.fallos24h ? 'err' : 'ok');
+    } catch (e) { return decir(mensajeError(e), 'err'); }
   }
   if (cmd === 'laptop' || cmd === 'computadora' || cmd === 'pc') {
     if (!ES_MOVIL) return decir('💻 Estás en la laptop, así que está prendida.', 'ok');
@@ -1119,7 +1216,8 @@ async function sincronizar() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sincronizar(); });
 addEventListener('focus', () => sincronizar());
-setInterval(() => { if (!document.hidden) sincronizar(); }, 15000); /* con la pantalla apagada no gasta batería ni datos */
+setInterval(() => { if (!document.hidden) sincronizar(); }, 15000);
+setTimeout(revisarBateria, 1500); setInterval(() => { if (!document.hidden) revisarBateria(); }, 120000); /* con la pantalla apagada no gasta batería ni datos */
 
 function mostrarDiario(d) {
   const fecha = new Date(d.creado * 1000).toLocaleDateString('es-DO', { weekday: 'long', day: 'numeric', month: 'long' });

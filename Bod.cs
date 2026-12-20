@@ -1,4 +1,4 @@
-// Asistente Bod para escritorio: una ventana con su chat estilo terminal.
+﻿// Asistente Bod para escritorio: una ventana con su chat estilo terminal.
 // Usa el motor de Edge que ya trae Windows (WebView2): el programa pesa poco y no hace falta instalar nada.
 // El chat (chat.html) va junto al programa; el cerebro y la memoria de Bod están en su servidor de Cloudflare.
 // La dirección del servidor y la clave se leen de %LOCALAPPDATA%\Bod\config.json (nunca van en el código).
@@ -251,7 +251,11 @@ namespace Bod
 
         static bool EsPeligroso(Accion a)
         {
-            return a.Tipo == "comando" && System.Text.RegularExpressions.Regex.IsMatch(a.Contenido ?? "", @"(?i)\b(remove-item|rm|rmdir|del|erase|rd|format|diskpart|reg\s+delete|shutdown|restart-computer|stop-computer|set-executionpolicy|invoke-webrequest|iwr|curl|wget|start-bitstransfer|invoke-expression|iex|start-process)\b");
+            // Escudo: zonas con secretos (claves de Bod, del navegador, SSH, .env, carteras) y apagar las defensas de Windows siempre piden permiso
+            const string SECRETO = @"(?i)(appdata[\\/]+local[\\/]+bod\b|config\.json|[\\/]\.ssh\b|\.env\b|credential|login data|cookies|wallet|\.kdbx|id_rsa|\.pem\b|\.pfx\b)";
+            string todo = (a.Ruta ?? "") + "\n" + (a.Tipo == "comando" ? a.Contenido ?? "" : "");
+            if (System.Text.RegularExpressions.Regex.IsMatch(todo, SECRETO)) return true;
+            return a.Tipo == "comando" && System.Text.RegularExpressions.Regex.IsMatch(a.Contenido ?? "", @"(?i)\b(remove-item|rm|rmdir|del|erase|rd|format|diskpart|reg\s+(delete|add)|shutdown|restart-computer|stop-computer|set-executionpolicy|invoke-webrequest|iwr|invoke-restmethod|irm|curl|wget|start-bitstransfer|invoke-expression|iex|start-process|set-mppreference|add-mppreference|netsh|bcdedit|vssadmin|cipher|takeown|icacls|new-localuser|add-localgroupmember|schtasks|register-scheduledtask|certutil|bitsadmin|mshta|rundll32|regsvr32)\b");
         }
 
         // Encargo aprobado en el teléfono: se le pregunta al servidor (no al chat) si de verdad está aprobado, y se usan SUS acciones. Solo una vez.
