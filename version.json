@@ -1,0 +1,41 @@
+{
+  "version": "2.2",
+  "nombre": "Número de versión y español",
+  "fecha": "2026-12-20",
+  "novedades": [
+    "Cada actualización tiene su número: se ve arriba en el chat, abajo a la derecha y con /version",
+    "Cuando me actualizo, te digo qué hay de nuevo",
+    "Aprendí español: una guía de gramática, ortografía y redacción, y 27 reglas en mi memoria"
+  ],
+  "historial": [
+    {
+      "version": "2.1",
+      "nombre": "Skills, carpeta propia, modo autónomo y estudio diario",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Skills de programación: frontend-design, web-artifacts-builder, mcp-builder y skill-creator",
+        "Creo archivos solo en Documentos\\Proyectos de Bod",
+        "/crea: trabajo solo por pasos y decido el plan",
+        "Estudio cada día a las 3:00 a. m. y escribo mi diario"
+      ]
+    },
+    {
+      "version": "2.0",
+      "nombre": "Asistente Bod",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Separado de Empanadas Real: mi propósito es aprender a desarrollar software y crear",
+        "Servidor y memoria propios en Cloudflare",
+        "Aprendo de lo que me enseñas, de cada conversación y de lo que leo"
+      ]
+    },
+    {
+      "version": "1.0",
+      "nombre": "Bod de escritorio",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Programa de escritorio con chat estilo terminal y logo blanco y negro"
+      ]
+    }
+  ]
+}

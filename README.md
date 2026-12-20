@@ -64,6 +64,7 @@ Las cuatro primeras son las skills oficiales y gratuitas de Anthropic ([anthropi
 | `/repasa` | guarda ya lo importante de la conversación |
 | `/nuevo` | chat nuevo (antes guarda lo importante) |
 | `/estado` | cuánto sabe y cuánto han hablado hoy |
+| `/version` | número de versión y qué cambió en cada actualización |
 | `/exportar` | baja las conversaciones para entrenar |
 | `/limpiar` · `/salir` | limpia la pantalla · cierra Bod |
 
@@ -97,6 +98,11 @@ Teclas: `Enter` envía, `Shift+Enter` nueva línea, `Esc` para de responder, `�
    (Nunca subas este archivo a GitHub.)
 3. **Programa**: en PowerShell, `powershell -ExecutionPolicy Bypass -File construir.ps1`.
    Usa el compilador de C# y el motor de Edge que ya trae Windows 10/11; solo descarga una vez las piezas de WebView2 (unos 10 MB).
+
+## Versiones
+
+Cada actualización tiene su número en `version.json` (ahí también está la lista de cambios) y una etiqueta en git (`v2.2`, `v2.1`…).
+En Bod: `/version`. Al subir una actualización: cambia el número en `version.json`, agrega lo nuevo, corre `construir.ps1` y `npx wrangler deploy`.
 
 ## Límites
 

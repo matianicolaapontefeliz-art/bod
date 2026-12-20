@@ -27,13 +27,16 @@ try {
   }
 } finally { $zip.Dispose() }
 
-Write-Host '2/4  Armando Bod.exe...'
+$ver = (Get-Content (Join-Path $origen 'version.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version
+Write-Host "2/4  Armando Bod.exe (versión $ver)..."
 $salida = Join-Path $obra 'salida'
+$num = (($ver -split '\.') + @('0', '0', '0'))[0..3] -join '.'
+Set-Content (Join-Path $obra 'Version.cs') "[assembly: System.Reflection.AssemblyVersion(`"$num`")]`n[assembly: System.Reflection.AssemblyFileVersion(`"$num`")]`n[assembly: System.Reflection.AssemblyInformationalVersion(`"$ver`")]" -Encoding UTF8
 & $csc /nologo /target:winexe /platform:x64 /optimize+ /out:"$salida\Bod.exe" /win32icon:"$origen\iconos\icono.ico" `
   /r:"$salida\Microsoft.Web.WebView2.Core.dll" /r:"$salida\Microsoft.Web.WebView2.WinForms.dll" `
-  /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll "$origen\Bod.cs"
+  /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll "$origen\Bod.cs" "$obra\Version.cs"
 if ($LASTEXITCODE) { throw 'No se pudo armar Bod.exe' }
-Copy-Item "$origen\chat.html" $salida -Force
+Copy-Item "$origen\chat.html", "$origen\version.json" $salida -Force
 
 Write-Host '3/4  Instalando en' $destino
 Get-Process Bod -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$destino*" } | Stop-Process -Force
@@ -53,7 +56,7 @@ foreach ($carpeta in [Environment]::GetFolderPath('Desktop'), (Join-Path $env:AP
   $acceso.Description = 'Asistente Bod: aprende contigo cada día'
   $acceso.Save()
 }
-Write-Host 'Listo. Asistente Bod quedó en el escritorio y en el menú Inicio.'
+Write-Host "Listo. Asistente Bod $ver quedó en el escritorio y en el menú Inicio."
 if (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'Bod\config.json'))) {
   Write-Warning 'Falta %LOCALAPPDATA%\Bod\config.json con la dirección del servidor y la clave: {"servidor": "https://...workers.dev", "clave": "..."}'
 }

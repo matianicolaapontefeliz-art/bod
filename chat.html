@@ -56,6 +56,7 @@ const lista = $('#lista'), caja = $('#caja');
 const GUARDADO = 'bod-chat-v1';
 let estado = (() => { try { return JSON.parse(localStorage.getItem(GUARDADO)) || null; } catch (e) { return null; } })() || { chat: nuevoId(), msgs: [], desdeRepaso: 0 };
 let ocupado = false, parar = null, cancelado = false;
+let VER = { version: '', novedades: [], historial: [] };
 
 /* ---------- Bod.exe: guardar y abrir archivos en «Proyectos de Bod» ---------- */
 const HOST = window.chrome && window.chrome.webview;
@@ -126,7 +127,7 @@ const decir = (t, clase = 'sis') => linea(clase, clase === 'bod' ? formatear(t) 
 
 function pintarTodo() {
   lista.innerHTML = `<div class="banner">┌──────────────────────────────────────────────┐
-│  ASISTENTE BOD                               │
+│  ASISTENTE BOD ${('v' + (VER.version || '?')).padEnd(30)}│
 │  Aprendo contigo cada día: software, crear   │
 │  y todo lo que me enseñes.                   │
 │  /ayuda para ver los comandos                │
@@ -236,6 +237,7 @@ const AYUDA = `Comandos:
   /repasa             guardo ya lo importante de esta conversación
   /nuevo              chat nuevo (antes guardo lo importante de este)
   /estado             cuánto sé y cuánto hemos hablado hoy
+  /version            mi número de versión y qué cambió en cada actualización
   /exportar           bajo todas las conversaciones (sirven para entrenarme)
   /limpiar            limpio la pantalla
   /salir              cierro Bod
@@ -307,9 +309,13 @@ async function comando(t) {
   if (cmd === 'repasa' || cmd === 'repasar') { decir('Repasando la conversación…'); return repasar(false); }
   if (cmd === 'nuevo' || cmd === 'nueva') { const tenia = estado.msgs.some(m => m.de === 'yo'); if (tenia) await repasar(true); estado = { chat: nuevoId(), msgs: [], desdeRepaso: 0 }; guardar(); return pintarTodo(); }
   if (cmd === 'limpiar' || cmd === 'clear' || cmd === 'cls') { estado.msgs = []; guardar(); return pintarTodo(); }
+  if (cmd === 'version' || cmd === 'versión' || cmd === 'novedades') {
+    const todas = [VER, ...(VER.historial || [])].filter(v => v.version);
+    return decir('Soy Asistente Bod versión ' + VER.version + '.\n' + todas.map(v => '\n' + v.version + ' — ' + v.nombre + ' (' + v.fecha + ')\n' + v.novedades.map(n => '  • ' + n).join('\n')).join('\n'));
+  }
   if (cmd === 'estado') {
     try { const j = await apiJson('/estado'); const tipos = Object.fromEntries((j.porTipo || []).map(x => [x.tipo, x.n]));
-      decir(`Sé ${j.memorias} cosas: ${tipos['enseñado'] || 0} que me enseñaste, ${tipos['conversación'] || 0} que aprendí conversando y ${tipos['documento'] || 0} pedazos de documentos.\nTengo ${j.habilidades} habilidades y ${j.dias} día(s) en mi diario.\nHemos hablado ${j.mensajes} mensajes en ${j.chats} conversaciones. Hoy: ${j.hoy.mensajes} de ${j.tope}${j.hoy.sin_ia ? ' (hoy se acabó la IA gratis)' : ''}.\nCerebro: ${j.modelos[0].split('/').pop()} (gratis de Cloudflare).`);
+      decir(`Versión ${VER.version} (servidor ${j.version || '?'}).\nSé ${j.memorias} cosas: ${tipos['enseñado'] || 0} que me enseñaste, ${tipos['conversación'] || 0} que aprendí conversando y ${tipos['documento'] || 0} pedazos de documentos.\nTengo ${j.habilidades} habilidades y ${j.dias} día(s) en mi diario.\nHemos hablado ${j.mensajes} mensajes en ${j.chats} conversaciones. Hoy: ${j.hoy.mensajes} de ${j.tope}${j.hoy.sin_ia ? ' (hoy se acabó la IA gratis)' : ''}.\nCerebro: ${j.modelos[0].split('/').pop()} (gratis de Cloudflare).`);
     } catch (e) { decir(mensajeError(e), 'err'); } return;
   }
   if (cmd === 'exportar') {
@@ -320,7 +326,7 @@ async function comando(t) {
 }
 
 /* ---------- Escribir ---------- */
-function ponerEstado(t) { $('#estIzq').textContent = t || (ocupado ? '' : 'Enter envía · Shift+Enter nueva línea · Esc para parar'); $('#estDer').textContent = 'Asistente Bod'; }
+function ponerEstado(t) { $('#estIzq').textContent = t || (ocupado ? '' : 'Enter envía · Shift+Enter nueva línea · Esc para parar'); $('#estDer').textContent = 'Asistente Bod' + (VER.version ? ' v' + VER.version : ''); }
 function ajustar() { caja.style.height = 'auto'; caja.style.height = Math.min(caja.scrollHeight, innerHeight * 0.4) + 'px'; }
 caja.addEventListener('input', ajustar);
 caja.addEventListener('keydown', e => {
@@ -346,7 +352,16 @@ function mostrarDiario(d) {
 async function novedadesDiario() {
   try { const j = await apiJson('/diario?limite=1'); const d = j.diario[0]; if (d && d.id !== estado.vistoDiario) { decir('Mientras no estabas, estudié por mi cuenta:'); mostrarDiario(d); estado.vistoDiario = d.id; guardar(); } } catch (e) {}
 }
-pintarTodo(); ponerEstado(); caja.focus(); novedadesDiario();
+/* Número de versión: viene en version.json, junto al programa */
+async function cargarVersion() {
+  try { VER = await (await fetch('version.json', { cache: 'no-store' })).json(); } catch (e) {}
+  pintarTodo(); ponerEstado();
+  if (VER.version && estado.version !== VER.version) {
+    decir((estado.version ? 'Me actualicé a la versión ' : 'Estoy en la versión ') + VER.version + ' (' + VER.nombre + '). Lo nuevo:\n' + VER.novedades.map(n => '  • ' + n).join('\n'), 'ok');
+    estado.version = VER.version; guardar();
+  }
+}
+pintarTodo(); ponerEstado(); caja.focus(); cargarVersion().then(novedadesDiario);
 if (!CFG.servidor) decir('Falta la configuración del servidor. Vuelve a correr construir.ps1.', 'err');
 </script>
 </body>

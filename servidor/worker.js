@@ -13,6 +13,7 @@ import H_FRONTEND from '../habilidades/frontend-design/SKILL.md';
 import H_WEB from '../habilidades/web-artifacts-builder/SKILL.md';
 import H_MCP from '../habilidades/mcp-builder/SKILL.md';
 import H_SKILL from '../habilidades/skill-creator/SKILL.md';
+import VERSION from '../version.json';
 
 const MODELOS_INICIALES = '@cf/qwen/qwen3.8-27b,@cf/openai/gpt-oss-120b,@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/zai-org/glm-4.7-flash';
 const MODELO_REFLEXION = '@cf/zai-org/glm-4.7-flash';
@@ -388,7 +389,7 @@ Responde SOLO con JSON así:
 async function rutas(req, env, ctx) {
   const url = new URL(req.url), h = cors(req.headers.get('Origin'));
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
-  if (url.pathname === '/' && req.method === 'GET') return json({ nombre: 'Asistente Bod', ok: true }, 200, h);
+  if (url.pathname === '/' && req.method === 'GET') return json({ nombre: 'Asistente Bod', version: VERSION.version, ok: true }, 200, h);
   const clave = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!env.CLAVE_BOD || !clave || !igual(clave, env.CLAVE_BOD)) return json({ error: 'Clave incorrecta.' }, 401, h);
   await prepararBase(env.DB);
@@ -440,7 +441,7 @@ async function rutas(req, env, ctx) {
       env.DB.prepare('SELECT mensajes, sin_ia FROM uso WHERE dia = ?1').bind(diaHoy()),
       env.DB.prepare('SELECT COUNT(*) n FROM diario'),
     ]);
-    return json({ memorias: mem.results[0].n, porTipo: tipos.results, mensajes: msgs.results[0].n, chats: msgs.results[0].chats, hoy: uso.results[0] || { mensajes: 0, sin_ia: 0 }, dias: dias.results[0].n, habilidades: (await todasHabilidades(env.DB)).length, tope: TOPE_DIA, modelos: String(env.MODELOS || MODELOS_INICIALES).split(',') }, 200, h);
+    return json({ version: VERSION.version, memorias: mem.results[0].n, porTipo: tipos.results, mensajes: msgs.results[0].n, chats: msgs.results[0].chats, hoy: uso.results[0] || { mensajes: 0, sin_ia: 0 }, dias: dias.results[0].n, habilidades: (await todasHabilidades(env.DB)).length, tope: TOPE_DIA, modelos: String(env.MODELOS || MODELOS_INICIALES).split(',') }, 200, h);
   }
   if (url.pathname === '/exportar' && req.method === 'GET') {
     /* Las conversaciones en formato para entrenar un modelo (JSONL: una conversación por línea) */

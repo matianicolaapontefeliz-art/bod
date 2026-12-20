@@ -19,7 +19,7 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: System.Reflection.AssemblyTitle("Asistente Bod")]
 [assembly: System.Reflection.AssemblyProduct("Asistente Bod")]
 [assembly: System.Reflection.AssemblyDescription("Asistente Bod: aprende contigo cada día")]
-[assembly: System.Reflection.AssemblyVersion("2.1.0.0")]
+// La versión (AssemblyVersion) la escribe construir.ps1 leyendo version.json
 
 namespace Bod
 {
