@@ -224,11 +224,14 @@ export async function clima(ciudad) {
     dias: c.daily.time.map((d, i) => ({ dia: d, cielo: CLIMA[c.daily.weather_code[i]] || '', max: c.daily.temperature_2m_max[i], min: c.daily.temperature_2m_min[i], lluvia: c.daily.precipitation_probability_max[i] })) };
 }
 export async function noticias(tema) {
+  /* Bing Noticias (RSS, gratis y sin cuenta). Google Noticias dejó de responder a programas. */
   tema = String(tema || '').trim();
-  const u = tema ? 'https://news.google.com/rss/search?' + new URLSearchParams({ q: tema, hl: 'es-419', gl: 'DO', ceid: 'DO:es-419' }) : 'https://news.google.com/rss?hl=es-419&gl=DO&ceid=DO:es-419';
+  const u = 'https://www.bing.com/news/search?' + new URLSearchParams({ q: tema || 'República Dominicana', format: 'rss', setlang: 'es', cc: 'DO' });
   const x = await (await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AsistenteBod)' } })).text();
-  const dentro = (b, t) => { const m = b.match(new RegExp('<' + t + '[^>]*>([\\s\\S]*?)</' + t + '>')); return m ? m[1].replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim() : ''; };
-  return { tema: tema || 'principales de RD', noticias: [...x.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 10).map(m => ({ titulo: dentro(m[1], 'title'), fuente: dentro(m[1], 'source'), fecha: dentro(m[1], 'pubDate'), enlace: dentro(m[1], 'link') })) };
+  const ent = t => t.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(+n)).replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
+  const dentro = (b, t) => { const m = b.match(new RegExp('<' + t + '[^>]*>([\\s\\S]*?)</' + t + '>')); return m ? ent(m[1]) : ''; };
+  const real = l => { try { const v = new URL(l).searchParams.get('url'); return v || l; } catch (e) { return l; } };
+  return { tema: tema || 'República Dominicana', noticias: [...x.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 10).map(m => ({ titulo: dentro(m[1], 'title'), fuente: dentro(m[1], 'News:Source'), fecha: dentro(m[1], 'pubDate'), resumen: dentro(m[1], 'description').slice(0, 240), enlace: real(dentro(m[1], 'link')) })) };
 }
 
 /* ---------- Una sola puerta para las acciones de Bod ---------- */

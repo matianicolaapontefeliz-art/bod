@@ -312,7 +312,7 @@ function textoGoogle(a, j) {
   if (j.texto !== undefined && j.nombre) return j.nombre + '\n' + j.enlace + '\n\n' + j.texto;
   if (j.videos) return j.videos.map(v => '- ' + v.titulo + ' · ' + v.canal + '\n  ' + v.enlace + '\n  ' + v.descripcion).join('\n') || '(sin videos)';
   if (j.ahora) return j.lugar + '\nAhora: ' + j.ahora.temp + ' °C (se siente ' + j.ahora.sensacion + ' °C), ' + j.ahora.cielo + ', humedad ' + j.ahora.humedad + ' %, viento ' + j.ahora.viento + ' km/h\n' + j.dias.map(d => '- ' + d.dia + ': ' + d.cielo + ', ' + d.min + '–' + d.max + ' °C, lluvia ' + d.lluvia + ' %').join('\n');
-  if (j.noticias) return 'Noticias (' + j.tema + '):\n' + j.noticias.map(n => '- ' + n.titulo + (n.fuente ? ' (' + n.fuente + ')' : '') + '\n  ' + n.enlace).join('\n');
+  if (j.noticias) return j.noticias.length ? 'Noticias (' + j.tema + '):\n' + j.noticias.map(n => '- ' + n.titulo + (n.fuente ? ' (' + n.fuente + ')' : '') + (n.resumen ? '\n  ' + n.resumen : '') + '\n  ' + n.enlace).join('\n') : 'No encontré noticias de «' + j.tema + '».';
   return JSON.stringify(j).slice(0, 4000);
 }
 /* ---------- Imágenes ---------- */

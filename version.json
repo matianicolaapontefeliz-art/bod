@@ -1,5 +1,5 @@
 {
-  "version": "3.12",
+  "version": "3.12.1",
   "nombre": "Diseño nuevo, ojos, manos libres y Google",
   "fecha": "2026-12-20",
   "novedades": [
@@ -12,7 +12,8 @@
     "Tengo ojos: dime «mira mi pantalla» o escribe /pantalla (con una pregunta si quieres) y te digo qué hay en la laptop; también desde el iPhone",
     "Nunca te digo que algo ya se hizo hasta que me llega el resultado",
     "Google: con /google conectar inicias sesión con tu cuenta y puedo leer tu Gmail y dejarte borradores (nunca envío), ver y crear eventos en Calendar, buscar y leer en Drive y buscar en YouTube",
-    "Clima y noticias sin cuenta: /clima Santo Domingo o /noticias tema, o pregúntamelo"
+    "Clima y noticias sin cuenta: /clima Santo Domingo o /noticias tema, o pregúntamelo",
+    "Noticias desde Bing Noticias (Google Noticias dejó de responder)"
   ],
   "historial": [
     {
