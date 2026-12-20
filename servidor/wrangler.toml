@@ -25,6 +25,8 @@ OPENAI_MODELOS = "gpt-5.4-mini,gpt-5.5"
 OPENROUTER_MODELOS = "z-ai/glm-5.3:free,nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free,prime-intellect/intellect-4:free"
 # Groq (gratis, la clave va en el secreto GROQ_CLAVE)
 GROQ_MODELOS = "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b"
+# Z.ai (GLM «Flash»: gratis; la clave va en el secreto ZAI_CLAVE). Los demás GLM piden saldo y no se usan
+ZAI_MODELOS = "glm-4.7-flash,glm-4.5-flash"
 
 [observability]
 enabled = true

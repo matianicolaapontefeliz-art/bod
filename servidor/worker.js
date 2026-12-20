@@ -1007,7 +1007,7 @@ function separarPensamiento(t) {
 async function guardarPensamiento(env, chat, pensamiento, modelo) {
   if (pensamiento) await env.DB.prepare('INSERT INTO pensamientos (chat, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4)').bind(chat, texto(pensamiento, 1000), modelo || '', ahora()).run();
 }
-const LIMITES = { gemini: 'gratis: unas 1.000 peticiones al día (Flash Lite)', cloudflare: 'gratis: 10.000 neuronas al día (las comparte con Empanadas Real)', openrouter: 'gratis: 50 peticiones al día', groq: 'gratis: unas 1.000 peticiones al día', openai: 'de pago: según tu saldo', deepseek: 'de pago: según tu saldo', laptop: 'en la laptop: Antigravity (plan Starter) y Hermes (usa Gemini)' };
+const LIMITES = { gemini: 'gratis: unas 1.000 peticiones al día (Flash Lite)', cloudflare: 'gratis: 10.000 neuronas al día (las comparte con Empanadas Real)', openrouter: 'gratis: 50 peticiones al día', groq: 'gratis: unas 1.000 peticiones al día', zai: 'gratis: GLM Flash (1 petición a la vez)', openai: 'de pago: según tu saldo', deepseek: 'de pago: según tu saldo', laptop: 'en la laptop: Antigravity (plan Starter) y Hermes (usa Gemini)' };
 const sinCupo = m => /4006|daily free allocation|neurons/i.test(m || '');
 /* Si Cloudflare dijo «sin cupo» hoy, no se le vuelve a preguntar hasta mañana (día UTC) */
 let cloudflareSinCupo = -1;
@@ -1023,6 +1023,8 @@ function proveedores(env) {
     groq: env.GROQ_CLAVE && { url: 'https://api.groq.com/openai/v1/chat/completions', clave: env.GROQ_CLAVE, modelos: lista(env.GROQ_MODELOS), extra: {}, maxTope: 8000, tpm: 8000,
       extraModelo: (m, tarea) => /gpt-oss/.test(m) ? { reasoning_effort: tarea === 'codigo' ? 'medium' : 'low' } : /qwen/.test(m) ? { reasoning_format: 'hidden' } : {} },
     openrouter: env.OPENROUTER_CLAVE && { url: 'https://openrouter.ai/api/v1/chat/completions', clave: env.OPENROUTER_CLAVE, modelos: lista(env.OPENROUTER_MODELOS).filter(m => m.endsWith(':free')) /* solo modelos gratis: nunca gasta saldo */, extra: {}, maxTope: 8000, cabeceras: { 'HTTP-Referer': 'https://asistente-bod.whatsapp-servidor.workers.dev', 'X-Title': 'Asistente Bod' } },
+    /* Z.ai: solo los modelos «-flash», que son gratis (los otros GLM piden saldo: nunca se usan). Sin razonar, para ir rápido */
+    zai: env.ZAI_CLAVE && { url: 'https://api.z.ai/api/paas/v4/chat/completions', clave: env.ZAI_CLAVE, modelos: lista(env.ZAI_MODELOS).filter(m => /-flash$/.test(m)), extra: { thinking: { type: 'disabled' } }, maxTope: 8000 },
     deepseek: env.DEEPSEEK_CLAVE && { url: 'https://api.deepseek.com/chat/completions', clave: env.DEEPSEEK_CLAVE, modelos: lista(env.DEEPSEEK_MODELOS || 'deepseek-chat'), extra: {}, maxTope: 8000 },
   };
 }
@@ -1096,9 +1098,9 @@ async function pensarProveedor(nombre, p, messages, { stream, max, tarea }) {
 /* Reparto del trabajo: cada mente hace lo que mejor sabe.
    Programar y crear → DeepSeek; conversar, explicar y español → Gemini; Cloudflare de respaldo (y para lo rápido). */
 /* Medido el 20-dic: Groq ≈1 s, Gemini Flash Lite ≈2 s, Gemini grandes 3–5 s, OpenRouter gratis lento. Groq va primero en todo. */
-const ORDEN = { codigo: ['groq', 'deepseek', 'gemini', 'openrouter', 'openai', 'cloudflare'], general: ['groq', 'gemini', 'openrouter', 'cloudflare', 'openai', 'deepseek'], rapido: ['groq', 'gemini', 'cloudflare', 'openrouter', 'openai', 'deepseek'],
+const ORDEN = { codigo: ['groq', 'deepseek', 'gemini', 'zai', 'openrouter', 'openai', 'cloudflare'], general: ['groq', 'gemini', 'openrouter', 'zai', 'cloudflare', 'openai', 'deepseek'], rapido: ['groq', 'gemini', 'cloudflare', 'openrouter', 'zai', 'openai', 'deepseek'],
   /* Trabajo de fondo (traducir, estudiar, reflexionar, aprender, tareas programadas): lo hacen Gemini, OpenRouter y Cloudflare, para que Groq —el más rápido— quede libre para hablar con Matías */
-  fondo: ['gemini', 'openrouter', 'cloudflare', 'groq', 'openai', 'deepseek'] };
+  fondo: ['gemini', 'openrouter', 'cloudflare', 'zai', 'groq', 'openai', 'deepseek'] };
 const ES_CODIGO = /\b(rust|cargo|codigo|programa|programar|programacion|funcion|javascript|typescript|python|html|css|react|node|api|error|bug|script|app|aplicacion|pagina|web|servidor|base de datos|sql|github|repositorio|instala|comando|archivo|carpeta|crea|creame|hazme|construye|desarrolla|logo|animacion|3d)\b/;
 function tareaDe(t, habilidad, autonomo) {
   if (autonomo || (habilidad && habilidad.nombre !== 'espanol')) return 'codigo';
