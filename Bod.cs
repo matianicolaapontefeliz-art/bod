@@ -107,7 +107,7 @@ namespace Bod
             // La configuración (servidor y clave) se le pasa al chat antes de que cargue
             string config = File.Exists(rutaConfig) ? File.ReadAllText(rutaConfig).Trim() : "{}";
             if (!config.StartsWith("{")) config = "{}";
-            try { var c = js.Deserialize<Dictionary<string, object>>(config); servidor = (c.ContainsKey("servidor") ? c["servidor"] as string : "") ?? ""; } catch { servidor = ""; }
+            try { var c = js.Deserialize<Dictionary<string, object>>(config); servidor = (c.ContainsKey("servidor") ? c["servidor"] as string : "") ?? ""; claveBod = (c.ContainsKey("clave") ? c["clave"] as string : "") ?? ""; } catch { servidor = ""; claveBod = ""; }
             await w.AddScriptToExecuteOnDocumentCreatedAsync("if (location.hostname === '" + SITIO + "') { window.BOD_CONFIG = " + config + "; window.BOD_CARPETA = " + js.Serialize(carpeta) + "; }");
 
             // Mensajes del chat: guardar archivos en su carpeta o abrirlos
@@ -140,6 +140,27 @@ namespace Bod
                             }, TaskScheduler.FromCurrentSynchronizationContext());
                             return;
                         }
+                    }
+                    else if (tipo == "encargo")
+                    {
+                        // Encargo que ya aprobaste en el teléfono con tu PIN: sin ventana, salvo si hay un comando peligroso
+                        int idEnc = 0; try { idEnc = Convert.ToInt32(m.ContainsKey("encargo") ? m["encargo"] : 0); } catch { }
+                        object idMsg = resp["id"];
+                        Action<Dictionary<string, object>> enviar = fin => { fin["id"] = idMsg; w.PostWebMessageAsJson(js.Serialize(fin)); };
+                        Task.Factory.StartNew(() => TomarEncargo(idEnc)).ContinueWith(t =>
+                        {
+                            var fin = new Dictionary<string, object>();
+                            if (t.IsFaulted) { fin["ok"] = false; fin["error"] = t.Exception.GetBaseException().Message; enviar(fin); return; }
+                            var lista = t.Result;
+                            if (lista.Count == 0) { fin["ok"] = false; fin["error"] = "No entendí las acciones."; enviar(fin); return; }
+                            if (lista.Exists(EsPeligroso) && !PedirPermiso(lista)) { fin["ok"] = true; fin["permiso"] = false; enviar(fin); return; }
+                            Task.Factory.StartNew(() => Hacer(lista)).ContinueWith(t2 =>
+                            {
+                                var fin2 = new Dictionary<string, object>();
+                                fin2["ok"] = true; fin2["permiso"] = true; fin2["resultados"] = t2.Result; enviar(fin2);
+                            }, TaskScheduler.FromCurrentSynchronizationContext());
+                        }, TaskScheduler.FromCurrentSynchronizationContext());
+                        return;
                     }
                     else if (tipo == "mente")
                     {
@@ -219,6 +240,29 @@ namespace Bod
 
         static string Corto(string t, int n) { t = (t ?? "").Replace("\r", ""); return t.Length <= n ? t : t.Substring(0, n) + "…"; }
 
+        static bool EsPeligroso(Accion a)
+        {
+            return a.Tipo == "comando" && System.Text.RegularExpressions.Regex.IsMatch(a.Contenido ?? "", @"(?i)\b(remove-item|rm|rmdir|del|erase|rd|format|diskpart|reg\s+delete|shutdown|restart-computer|stop-computer|set-executionpolicy|invoke-webrequest|iwr|curl|wget|start-bitstransfer|invoke-expression|iex|start-process)\b");
+        }
+
+        // Encargo aprobado en el teléfono: se le pregunta al servidor (no al chat) si de verdad está aprobado, y se usan SUS acciones. Solo una vez.
+        List<Accion> TomarEncargo(int id)
+        {
+            if (!servidor.StartsWith("https://") || claveBod.Length == 0) throw new Exception("no sé cuál es mi servidor");
+            System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
+            using (var wc = new System.Net.WebClient())
+            {
+                wc.Encoding = Encoding.UTF8;
+                wc.Headers.Add("Authorization", "Bearer " + claveBod);
+                wc.Headers.Add("Content-Type", "application/json");
+                string r;
+                try { r = wc.UploadString(servidor.TrimEnd('/') + "/encargos/" + id + "/tomar", "{}"); }
+                catch (System.Net.WebException) { throw new Exception("el servidor dice que ese encargo no está aprobado o ya se hizo"); }
+                var d = js.Deserialize<Dictionary<string, object>>(r);
+                return Acciones(d.ContainsKey("acciones") ? d["acciones"] as IEnumerable : null);
+            }
+        }
+
         bool PedirPermiso(List<Accion> lista)
         {
             var sb = new StringBuilder("Bod quiere hacer esto en tu computadora:\n\n");
@@ -231,7 +275,7 @@ namespace Bod
                 else if (a.Tipo == "comando")
                 {
                     sb.Append(n + ". Ejecutar en " + a.Ruta + ":\n    " + Corto(a.Contenido, 400).Replace("\n", "\n    ") + "\n");
-                    if (System.Text.RegularExpressions.Regex.IsMatch(a.Contenido ?? "", @"(?i)\b(remove-item|rm|rmdir|del|erase|rd|format|diskpart|reg\s+delete|shutdown|restart-computer|stop-computer|set-executionpolicy|invoke-webrequest|iwr|curl|wget|start-bitstransfer)\b")) peligro = true;
+                    if (EsPeligroso(a)) peligro = true;
                 }
                 n++;
             }
@@ -293,7 +337,7 @@ namespace Bod
             return res;
         }
 
-        string servidor = "";
+        string servidor = "", claveBod = "";
         // Devuelve null si salió bien, o el error
         string Actualizar()
         {

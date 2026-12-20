@@ -1,15 +1,27 @@
 {
-  "version": "3.6",
-  "nombre": "Luz con memoria propia",
+  "version": "3.7",
+  "nombre": "Permiso desde el teléfono",
   "fecha": "2026-12-20",
   "novedades": [
-    "Luz tiene su propia memoria: recuerda qué sabes, en qué te confundes, tus notas y qué enseñarte después (/luz memoria)",
-    "Luz también piensa y decide: arma un plan para cada charla y puede proponer otra cosa si conviene",
-    "Luz revisa lo que aprendí antes de guardarlo: solo guardo lo correcto y corrige lo que estaba mal; me pone nota de 1 a 5",
-    "Decido mejor: comparo opciones con beneficio y costo, digo mi seguridad, repaso los temas con nota baja y busco recuerdos del tema",
-    "Encargos: desde el iPhone puedes pedirme crear archivos o carpetas en la laptop; cuando la laptop esté prendida te pido permiso allí y el resultado llega al teléfono"
+    "Encargos con permiso en el teléfono: pídeme desde el iPhone algo en la laptop (por ejemplo crear una carpeta) y te pregunto ahí mismo: Permitir o No, con tu PIN",
+    "Si dices que sí, la laptop lo hace sola en cuanto esté prendida con Bod abierto, y el resultado llega a tu chat",
+    "Seguridad: la laptop le confirma al servidor que de verdad diste permiso, y cada encargo se hace una sola vez; un comando que borra, descarga o cambia el sistema igual pide permiso en la ventana de Windows",
+    "Si cierras la app del teléfono, los permisos pendientes te aparecen otra vez al abrirla",
+    "Groq conectado: respuestas muy rápidas y gratis (gpt-oss-120b, Qwen 3.8)"
   ],
   "historial": [
+    {
+      "version": "3.6",
+      "nombre": "Luz con memoria propia",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Luz tiene su propia memoria: recuerda qué sabes, en qué te confundes, tus notas y qué enseñarte después (/luz memoria)",
+        "Luz también piensa y decide: arma un plan para cada charla y puede proponer otra cosa si conviene",
+        "Luz revisa lo que aprendí antes de guardarlo: solo guardo lo correcto y corrige lo que estaba mal; me pone nota de 1 a 5",
+        "Decido mejor: comparo opciones con beneficio y costo, digo mi seguridad, repaso los temas con nota baja y busco recuerdos del tema",
+        "Encargos: desde el iPhone puedes pedirme crear archivos o carpetas en la laptop; cuando la laptop esté prendida te pido permiso allí y el resultado llega al teléfono"
+      ]
+    },
     {
       "version": "3.5",
       "nombre": "Luz, mi amiga y maestra",

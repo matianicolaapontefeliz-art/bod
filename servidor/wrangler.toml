@@ -23,8 +23,8 @@ GEMINI_MODELOS = "gemini-4-helium,gemini-helium,gemini-flash-lite-latest"
 OPENAI_MODELOS = "gpt-5.4-mini,gpt-5.5"
 # OpenRouter: SOLO modelos gratis (terminan en :free; el código ignora cualquier otro)
 OPENROUTER_MODELOS = "z-ai/glm-5.3:free,nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free,prime-intellect/intellect-4:free"
-# Groq (gratis): se llena cuando esté la clave
-GROQ_MODELOS = ""
+# Groq (gratis, la clave va en el secreto GROQ_CLAVE)
+GROQ_MODELOS = "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b"
 
 [observability]
 enabled = true

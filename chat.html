@@ -77,6 +77,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
   }
   @media (prefers-reduced-motion: reduce) { .cursor::after { animation: none; } }
   .foto { display: block; max-width: min(100%, 420px); border: 1px solid var(--linea); margin: 0 0 8px; }
+  .pinfila { align-items: center; } .pinfila input { width: 9em; background: none; border: 1px solid var(--gris); color: var(--blanco); font: 15px var(--letra); padding: 4px 8px; border-radius: 4px; }
   .acc { margin: -6px 0 12px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
   .acc button { background: none; border: 0; padding: 0; color: var(--amarillo); font: 13px var(--letra); cursor: pointer; }
   .acc button::before { content: '['; color: var(--gris); } .acc button::after { content: ']'; color: var(--gris); }
@@ -223,9 +224,15 @@ async function hacerAcciones(t) {
       const largas = pc.filter(a => RUTA_LARGA.test(a.ruta));
       if (!largas.length) res.push('Desde el teléfono usa rutas completas (C:\\Users\\matia\\...) para encargarle cosas a la laptop.');
       else try {
-        const j = await apiJson('/encargos', { chat: estado.chat, acciones: largas.map(({ tipo, ruta, contenido }) => ({ tipo, ruta, contenido })) });
-        decir('📦 Encargo #' + j.id + ' para la laptop:\n' + largas.map(a => '  • ' + { carpeta: 'crear carpeta', archivo: 'crear archivo', leer: 'leer', comando: 'ejecutar en' }[a.tipo] + ' ' + a.ruta).join('\n') + '\nCuando la laptop esté prendida con Bod abierto, te pide permiso allí. El resultado llega a este chat.', 'ok');
-        res.push('Las acciones quedaron ENCARGADAS (#' + j.id + '): la laptop pedirá permiso cuando esté prendida. No las repitas; dile a Matías que el resultado llegará a este chat.');
+        const acc = largas.map(({ tipo, ruta, contenido }) => ({ tipo, ruta, contenido }));
+        const j = await apiJson('/encargos', { chat: estado.chat, acciones: acc });
+        if (j.estado === 'por_aprobar') {
+          tarjetaPermiso({ id: j.id, acciones: acc });
+          res.push('Las acciones quedaron ENCARGADAS (#' + j.id + '). A Matías le salió en el teléfono la pregunta de permiso (Permitir / No, con su PIN); si dice que sí, la laptop lo hace sola cuando esté prendida. No las repitas; dile que el resultado llegará a este chat.');
+        } else {
+          decir('📦 Encargo #' + j.id + ' para la laptop:\n' + textoAcciones(acc) + '\n⚠ Tiene un comando que borra, descarga o cambia el sistema: ese permiso solo se da en la ventana de Windows de la laptop. El resultado llega a este chat.', 'ok');
+          res.push('Las acciones quedaron ENCARGADAS (#' + j.id + '), pero tienen un comando peligroso: la laptop pedirá permiso en Windows. No las repitas; dile a Matías que el resultado llegará a este chat.');
+        }
       } catch (e) { decir('No pude dejar el encargo: ' + mensajeError(e), 'err'); res.push('Error al encargar: ' + e.message); }
     }
     else {
@@ -826,7 +833,37 @@ async function verCharlas() {
     decir(pintarCharla(u, 'MI ÚLTIMA CHARLA CON LUZ · ' + fecha(u)) + (resto.length ? '\n\nANTES:\n' + resto.map(c => '  ' + fecha(c) + '  ' + (c.modo === 'estudiar' ? 'estudiamos «' + c.tema + '»' : 'conversamos') + ' · aprendí ' + c.aprendido.length).join('\n') : ''), 'diario');
   } catch (e) { decir(mensajeError(e), 'err'); }
 }
-/* ---------- Encargos del teléfono: la laptop los hace con permiso ---------- */
+/* ---------- Encargos del teléfono: el permiso se da en el teléfono (con el PIN) y la laptop los hace ---------- */
+const NOMBRE_ACCION = { carpeta: 'crear carpeta', archivo: 'crear o reemplazar archivo', leer: 'leer', comando: 'ejecutar en' };
+const textoAcciones = acc => acc.map(a => '  • ' + NOMBRE_ACCION[a.tipo] + ' ' + a.ruta + (a.tipo === 'comando' ? '\n      ' + corto(a.contenido || '', 300).replace(/\n/g, '\n      ') : '')).join('\n');
+const tarjetasVistas = new Set();
+function tarjetaPermiso(e) {
+  if (tarjetasVistas.has(e.id) && document.getElementById('permiso-' + e.id)) return;
+  tarjetasVistas.add(e.id);
+  const d = decir('🔐 Bod pide permiso para hacer esto en tu laptop (encargo #' + e.id + '):\n' + textoAcciones(e.acciones) + '\n¿Le das permiso?', 'sis');
+  const caja = document.createElement('div'); caja.id = 'permiso-' + e.id; d.after(caja);
+  const contestar = async (si, pin) => {
+    try {
+      await apiJson('/encargos/' + e.id + '/permiso', { si, pin });
+      caja.replaceChildren(); decir(si ? '✅ Permiso dado. La laptop lo hace en cuanto esté prendida con Bod abierto; el resultado llega solo a este chat.' : '❌ Listo: no hago nada.', si ? 'ok' : 'sis');
+    } catch (er) { decir(mensajeError(er), 'err'); if (/ya no espera/.test(er.message)) caja.replaceChildren(); }
+  };
+  const inicio = () => caja.replaceChildren(botones([['✅ Permitir', pedirPin], ['❌ No', () => contestar(false)]]));
+  function pedirPin() {
+    const f = document.createElement('div'); f.className = 'acc pinfila';
+    const inp = document.createElement('input'); inp.type = 'password'; inp.inputMode = 'numeric'; inp.autocomplete = 'off'; inp.placeholder = 'tu PIN'; inp.setAttribute('aria-label', 'Tu PIN para dar permiso');
+    const ok = () => { const v = inp.value.trim(); if (!/^\d{6,12}$/.test(v)) { inp.focus(); return; } contestar(true, v); };
+    inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ok(); } });
+    f.append(inp, ...botones([['Dar permiso', ok], ['cancelar', inicio]]).children);
+    caja.replaceChildren(f); inp.focus();
+  }
+  inicio(); abajo();
+}
+/* En el teléfono: los encargos que esperan tu permiso aparecen aunque hayas cerrado la app */
+async function revisarPermisos() {
+  if (HOST || !CFG.clave || !CFG.servidor) return;
+  try { const j = await apiJson('/encargos'); for (const e of j.encargos.filter(e => e.estado === 'por_aprobar').reverse()) tarjetaPermiso(e); } catch (e) {}
+}
 let haciendoEncargos = false;
 async function revisarEncargos() {
   if (!HOST || haciendoEncargos || !CFG.clave) return;
@@ -834,11 +871,11 @@ async function revisarEncargos() {
   try {
     const j = await apiJson('/encargos');
     for (const e of j.encargos) {
-      decir('📦 Encargo #' + e.id + ' desde tu teléfono:\n' + e.acciones.map(a => '  • ' + { carpeta: 'crear carpeta', archivo: 'crear archivo', leer: 'leer', comando: 'ejecutar en' }[a.tipo] + ' ' + a.ruta).join('\n') + '\nTe pido permiso en la ventana de Windows…', 'sis');
-      const r = await alPrograma({ tipo: 'acciones', acciones: e.acciones }, 20 * 60 * 1000);
+      decir('📦 Encargo #' + e.id + ' desde tu teléfono:\n' + textoAcciones(e.acciones) + (e.aprobado ? '\n✅ Ya me diste permiso en el teléfono. Lo hago…' : '\nTe pido permiso en la ventana de Windows…'), 'sis');
+      const r = e.aprobado ? await alPrograma({ tipo: 'encargo', encargo: e.id }, 20 * 60 * 1000) : await alPrograma({ tipo: 'acciones', acciones: e.acciones }, 20 * 60 * 1000);
       let estadoE = 'hecho', resumen;
       if (!r.ok) { estadoE = 'error'; resumen = '📦 Encargo #' + e.id + ': no se pudo hacer en la laptop (' + r.error + ').'; }
-      else if (!r.permiso) { estadoE = 'negado'; resumen = '📦 Encargo #' + e.id + ': en la laptop dijiste que NO. No hice nada.'; }
+      else if (!r.permiso) { estadoE = 'negado'; resumen = '📦 Encargo #' + e.id + ': en la ventana de Windows de la laptop dijiste que NO. No hice nada.'; }
       else resumen = '📦 Encargo #' + e.id + ' hecho en la laptop:\n' + r.resultados.map(x => (x.ok ? '✓ ' : '✗ ') + x.tipo + ' ' + x.ruta + (x.ok ? (x.tipo === 'leer' || x.tipo === 'comando' ? '\n' + corto(x.salida || '', 1500) : '') : ' — ' + x.error)).join('\n');
       decir(resumen, estadoE === 'hecho' ? 'ok' : 'err');
       await apiJson('/encargos/' + e.id, { estado: estadoE, resumen });
@@ -847,6 +884,7 @@ async function revisarEncargos() {
   haciendoEncargos = false;
 }
 if (HOST) { setTimeout(revisarEncargos, 5000); setInterval(revisarEncargos, 30000); }
+else { setTimeout(revisarPermisos, 3000); setInterval(() => { if (!document.hidden) revisarPermisos(); }, 30000); document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarPermisos(); }); }
 async function avisosTareas() {
   try { const j = await apiJson('/avisos'); if (!j.avisos.length) return;
     for (const a of j.avisos) { decir('Tarea programada: ' + a.titulo + ' (' + new Date(a.creado * 1000).toLocaleString('es-DO', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + ')'); estado.msgs.push({ de: 'bod', texto: a.texto, t: Date.now(), meta: 'tarea programada' }); linea('bod', formatear(a.texto)); }

@@ -59,6 +59,9 @@ function cors(origen) {
 }
 const json = (datos, estado = 200, extra = {}) => new Response(JSON.stringify(datos), { status: estado, headers: { 'Content-Type': 'application/json; charset=utf-8', ...extra } });
 
+/* Lo mismo que Bod.cs considera peligroso: esto siempre pide permiso en la ventana de Windows */
+const COMANDO_PELIGROSO = /\b(remove-item|rm|rmdir|del|erase|rd|format|diskpart|reg\s+delete|shutdown|restart-computer|stop-computer|set-executionpolicy|invoke-webrequest|iwr|curl|wget|start-bitstransfer|invoke-expression|iex|start-process)\b/i;
+
 /* Comparación de claves sin filtrar por el tiempo que tarda */
 function igual(a, b) {
   const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
@@ -72,15 +75,21 @@ const azar = n => { const b = crypto.getRandomValues(new Uint8Array(n)); return 
 async function huella(t) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))); return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 /* PIN personal: conecta un teléfono aunque la laptop esté apagada. Se guarda con la clave secreta del servidor y hay máximo 5 intentos fallidos por hora. */
 async function huellaPin(env, pin) { return huella((env.CLAVE_BOD || '') + ':pin:' + pin); }
-async function usarPin(env, h, pin, nombre) {
+/* Revisa el PIN (máximo 5 fallos por hora). Devuelve null si está bien, o la respuesta de error. */
+async function revisarPin(env, h, pin) {
   const t = ahora(), fila = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'pin_fallos'").first();
   let fallos = []; try { fallos = JSON.parse(fila ? fila.valor : '[]').filter(x => x > t - 3600); } catch (e) {}
   if (fallos.length >= 5) return json({ error: 'Demasiados intentos con el PIN. Espera una hora (o usa el código de /telefono en la laptop).' }, 429, h);
+  if (!/^\d{6,12}$/.test(pin)) return json({ error: 'Escribe tu PIN (de 6 a 12 números).' }, 400, h);
   const guardado = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'pin'").first();
   if (!guardado || !igual(guardado.valor, await huellaPin(env, pin))) {
-    fallos.push(t); await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('pin_fallos', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(JSON.stringify(fallos)).run();
+    if (guardado) { fallos.push(t); await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('pin_fallos', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(JSON.stringify(fallos)).run(); }
     return json({ error: guardado ? 'Ese PIN no es. Te quedan ' + (5 - fallos.length) + ' intento(s) esta hora.' : 'Todavía no hay PIN. En la laptop escribe /pin y elige uno.' }, 401, h);
   }
+  return null;
+}
+async function usarPin(env, h, pin, nombre) {
+  const t = ahora(), mal = await revisarPin(env, h, pin); if (mal) return mal;
   const token = azar(32);
   await env.DB.prepare('INSERT INTO dispositivos (huella, nombre, creado, ultimo) VALUES (?1, ?2, ?3, ?3)').bind(await huella('disp:' + token), texto(nombre, 80) || 'Teléfono', t).run();
   return json({ clave: token }, 200, h);
@@ -318,7 +327,7 @@ function textoHerramientas(pc, conGithub) {
   let t = '';
   if (!pc) t += `
 LA LAPTOP DESDE EL TELÉFONO (encargos con permiso)
-Matías te escribe desde el teléfono, pero igual puedes hacer cosas en su laptop: escribe los mismos bloques (${F}carpeta:RUTA, ${F}archivo:RUTA, ${F}leer:RUTA, ${F}comando:CARPETA) SIEMPRE con ruta completa (C:\\Users\\matia\\...). Quedan ENCARGADOS: cuando la laptop esté prendida con Bod abierto, le sale una ventana de permiso y él decide; el resultado llega solo a este chat. Dile eso en palabras simples. Rutas útiles: escritorio C:\\Users\\matia\\OneDrive\\Desktop · tu carpeta C:\\Users\\matia\\OneDrive\\Documentos\\Proyectos de Bod.
+Matías te escribe desde el teléfono, pero igual puedes hacer cosas en su laptop: escribe los mismos bloques (${F}carpeta:RUTA, ${F}archivo:RUTA, ${F}leer:RUTA, ${F}comando:CARPETA) SIEMPRE con ruta completa (C:\\Users\\matia\\...). Quedan ENCARGADOS: a Matías le sale aquí mismo en el teléfono la pregunta de permiso (Permitir / No, con su PIN); si dice que sí, la laptop lo hace sola en cuanto esté prendida con Bod abierto, y el resultado llega a este chat. Un comando que borra, descarga o cambia el sistema igual pide permiso en la ventana de Windows de la laptop. Dile eso en palabras simples. Rutas útiles: escritorio C:\\Users\\matia\\OneDrive\\Desktop · tu carpeta C:\\Users\\matia\\OneDrive\\Documentos\\Proyectos de Bod.
 `;
   if (pc) t += `
 ACCESO A LA LAPTOP (con permiso)
@@ -939,20 +948,46 @@ async function rutas(req, env, ctx) {
     try { return json(await charlaConLuz(env, { modo, tema: texto(b.tema || '', 120), turnos: b.turnos }), 200, h); }
     catch (e) { return json({ error: 'La charla con Luz no pudo terminar: ' + e.message }, 502, h); }
   }
-  /* Encargos: el teléfono deja acciones para la laptop; la laptop las toma, pide permiso y devuelve el resultado */
+  /* Encargos: el teléfono deja acciones para la laptop. Tú das el permiso en el teléfono (con tu PIN) y la laptop las hace sola;
+     un comando que borra, descarga o cambia el sistema igual pide permiso en la ventana de Windows. */
   if (url.pathname === '/encargos' && req.method === 'POST') {
     const b = await req.json().catch(() => ({}));
     const acc = (Array.isArray(b.acciones) ? b.acciones : []).filter(a => a && ['carpeta', 'archivo', 'leer', 'comando'].includes(a.tipo) && typeof a.ruta === 'string').slice(0, 30)
       .map(a => ({ tipo: a.tipo, ruta: texto(a.ruta, 400), contenido: String(a.contenido || '').slice(0, 3000000) }));
     if (!acc.length) return json({ error: 'No hay acciones válidas.' }, 400, h);
-    const id = (await env.DB.prepare('INSERT INTO encargos (chat, acciones, creado) VALUES (?1, ?2, ?3)').bind(texto(b.chat || '', 80), JSON.stringify(acc), ahora()).run()).meta.last_row_id;
-    return json({ id }, 200, h);
+    const peligro = acc.some(a => a.tipo === 'comando' && COMANDO_PELIGROSO.test(a.contenido));
+    const estado = !maestra && !peligro ? 'por_aprobar' : 'pendiente';
+    const id = (await env.DB.prepare('INSERT INTO encargos (chat, acciones, estado, creado) VALUES (?1, ?2, ?3, ?4)').bind(texto(b.chat || '', 80), JSON.stringify(acc), estado, ahora()).run()).meta.last_row_id;
+    return json({ id, estado, peligro }, 200, h);
   }
   if (url.pathname === '/encargos' && req.method === 'GET') {
-    if (!maestra) { const r = await env.DB.prepare("SELECT id, estado, creado, hecho FROM encargos ORDER BY id DESC LIMIT 10").all(); return json({ encargos: r.results || [] }, 200, h); }
-    await env.DB.prepare("UPDATE encargos SET estado = 'vencido' WHERE estado = 'pendiente' AND creado < ?1").bind(ahora() - 7 * 86400).run();
-    const r = await env.DB.prepare("UPDATE encargos SET estado = 'viendo' WHERE estado = 'pendiente' RETURNING id, chat, acciones, creado").all();
-    return json({ encargos: (r.results || []).map(e => ({ ...e, acciones: JSON.parse(e.acciones) })) }, 200, h);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE encargos SET estado = 'vencido' WHERE estado = 'por_aprobar' AND creado < ?1").bind(ahora() - 86400),
+      env.DB.prepare("UPDATE encargos SET estado = 'vencido' WHERE estado IN ('pendiente', 'aprobado') AND creado < ?1").bind(ahora() - 7 * 86400)]);
+    if (!maestra) {
+      const r = await env.DB.prepare("SELECT id, estado, acciones, creado, hecho FROM encargos ORDER BY id DESC LIMIT 10").all();
+      return json({ encargos: (r.results || []).map(e => ({ ...e, acciones: e.estado === 'por_aprobar' ? JSON.parse(e.acciones) : undefined })) }, 200, h);
+    }
+    /* La laptop toma los de antes (permiso en Windows) y los ya aprobados en el teléfono */
+    const r = await env.DB.prepare("UPDATE encargos SET estado = CASE estado WHEN 'aprobado' THEN 'listo' ELSE 'viendo' END WHERE estado IN ('pendiente', 'aprobado') RETURNING id, chat, acciones, creado, estado").all();
+    return json({ encargos: (r.results || []).map(e => ({ ...e, acciones: JSON.parse(e.acciones), aprobado: e.estado === 'listo' })) }, 200, h);
+  }
+  const mPer = url.pathname.match(/^\/encargos\/(\d+)\/permiso$/);
+  if (mPer && req.method === 'POST') {
+    const b = await req.json().catch(() => ({})), si = b.si === true;
+    if (si) { const mal = await revisarPin(env, h, texto(b.pin || '', 20)); if (mal) return mal; }
+    const e = await env.DB.prepare("UPDATE encargos SET estado = ?1, hecho = CASE WHEN ?1 = 'negado' THEN ?2 ELSE hecho END WHERE id = ?3 AND estado = 'por_aprobar' RETURNING chat").bind(si ? 'aprobado' : 'negado', ahora(), Number(mPer[1])).first();
+    if (!e) return json({ error: 'Ese encargo ya no espera permiso (ya lo contestaste o venció).' }, 409, h);
+    if (!si) await env.DB.prepare("UPDATE encargos SET resultado = ?1 WHERE id = ?2").bind('Dijiste que NO desde el teléfono.', Number(mPer[1])).run();
+    return json({ ok: true, estado: si ? 'aprobado' : 'negado' }, 200, h);
+  }
+  /* Bod.exe confirma con el servidor antes de hacer un encargo aprobado: solo una vez y con las acciones guardadas aquí */
+  const mTom = url.pathname.match(/^\/encargos\/(\d+)\/tomar$/);
+  if (mTom && req.method === 'POST') {
+    if (!maestra) return json({ error: 'Solo la laptop.' }, 403, h);
+    const e = await env.DB.prepare("UPDATE encargos SET estado = 'haciendo' WHERE id = ?1 AND estado = 'listo' RETURNING acciones").bind(Number(mTom[1])).first();
+    if (!e) return json({ error: 'Ese encargo no está aprobado o ya se hizo.' }, 409, h);
+    return json({ acciones: JSON.parse(e.acciones) }, 200, h);
   }
   const mEnc = url.pathname.match(/^\/encargos\/(\d+)$/);
   if (mEnc && req.method === 'POST') {
