@@ -241,6 +241,172 @@ async function github(url, req, env, h) {
   return json({ error: 'No existe.' }, 404, h);
 }
 
+/* ---------- Ver cómo está construida una página de internet (estructura, no solo el texto) ---------- */
+function estructuraWeb(html, url) {
+  html = String(html).slice(0, 3000000);
+  const limpio = html.replace(/<script\b[\s\S]*?<\/script>/gi, ' ').replace(/<style\b[\s\S]*?<\/style>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<svg\b[\s\S]*?<\/svg>/gi, ' ');
+  const ent = t => t.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(+n));
+  const txt = h => ent(h.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+  const meta = n => { const m = html.match(new RegExp('<meta[^>]+(?:name|property)=["\']' + n + '["\'][^>]*>', 'i')); const c = m && m[0].match(/content=["']([^"']*)["']/i); return c ? ent(c[1]).trim() : ''; };
+  const cuenta = t => (limpio.match(new RegExp('<' + t + '[\\s>]', 'gi')) || []).length;
+  const titulo = txt((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '');
+  const idioma = (html.match(/<html[^>]*\blang=["']?([\w-]+)/i) || [])[1] || '';
+  /* títulos en orden: así se ve el esqueleto de la página */
+  const titulos = [...limpio.matchAll(/<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/gi)].map(m => ({ n: +m[1], t: txt(m[2]) })).filter(x => x.t && x.t.length < 160);
+  /* menú: los enlaces del primer <nav> que tenga texto */
+  let menu = [];
+  for (const m of limpio.matchAll(/<nav\b[^>]*>([\s\S]*?)<\/nav>/gi)) { menu = [...m[1].matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(a => txt(a[1])).filter(t => t && t.length < 40 && /[a-záéíóúñ]{2,}/i.test(t)); if (menu.length >= 3) break; }
+  menu = [...new Set(menu)].slice(0, 12);
+  const imgs = [...limpio.matchAll(/<img\b[^>]*>/gi)].map(m => m[0]);
+  const conAlt = imgs.filter(i => /\balt=["'][^"']+["']/i.test(i)).length, diferidas = imgs.filter(i => /loading=["']lazy/i.test(i)).length;
+  const botones = cuenta('button'), enlaces = cuenta('a'), formularios = cuenta('form'), entradas = cuenta('input'), etiquetas = cuenta('label');
+  const css = (html.match(/<link[^>]+rel=["']stylesheet["']/gi) || []).length, js = (html.match(/<script\b[^>]*\bsrc=/gi) || []).length;
+  const fuentes = [...new Set([...html.matchAll(/fonts\.googleapis\.com\/css2?\?family=([^"'&]+)/gi)].map(m => decodeURIComponent(m[1]).replace(/[:+].*$/, '').replace(/\+/g, ' ')))].slice(0, 4);
+  const datos = /application\/ld\+json/i.test(html), og = !!meta('og:title'), viewport = /<meta[^>]+name=["']viewport/i.test(html);
+  const partes = ['header', 'nav', 'main', 'section', 'article', 'aside', 'footer'].map(t => t + ' ' + cuenta(t)).join(' · ');
+  const h1 = titulos.filter(x => x.n === 1).length;
+  return [
+    'Página: ' + url + (titulo ? ' — «' + titulo + '»' : ''),
+    'Idioma: ' + (idioma || 'no dice') + ' · se adapta al celular (viewport): ' + (viewport ? 'sí' : 'NO'),
+    'SEO: descripción ' + (meta('description') ? '«' + meta('description').slice(0, 160) + '»' : 'NO tiene') + ' · vista previa para redes (Open Graph): ' + (og ? 'sí' : 'no') + ' · datos estructurados (JSON-LD): ' + (datos ? 'sí' : 'no'),
+    'Partes (etiquetas semánticas): ' + partes,
+    'Menú: ' + (menu.length ? menu.join(' | ') : '(no encontré un <nav> con enlaces)'),
+    'Títulos h1: ' + h1 + (h1 === 1 ? ' (bien: uno solo)' : h1 ? ' (ojo: lo normal es uno solo)' : ' (no encontré h1 en el HTML; puede que lo arme JavaScript)'),
+    'Esqueleto (títulos en orden):\n' + (titulos.slice(0, 24).map(x => '  '.repeat(x.n - 1) + '- h' + x.n + ': ' + x.t.slice(0, 90)).join('\n') || '  (sin títulos en el HTML: la arma JavaScript)'),
+    'Interacción: ' + enlaces + ' enlaces · ' + botones + ' botones · ' + formularios + ' formularios (' + entradas + ' campos, ' + etiquetas + ' etiquetas label)',
+    'Imágenes: ' + imgs.length + ' (' + conAlt + ' con texto alternativo, ' + diferidas + ' con carga diferida)',
+    'Recursos: ' + css + ' hojas CSS, ' + js + ' scripts' + (fuentes.length ? ' · fuentes de Google: ' + fuentes.join(', ') : ''),
+  ].join('\n');
+}
+async function leerEstructura(u) {
+  const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AsistenteBod/2.5)', Accept: 'text/html,*/*', 'Accept-Language': 'es,en;q=0.8' }, redirect: 'follow', signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error('La página respondió ' + r.status + '.');
+  if (!/html/.test(r.headers.get('content-type') || '')) throw new Error('No es una página web (HTML).');
+  return estructuraWeb(await r.text(), r.url || u);
+}
+
+/* ---------- Escuela de páginas web: cada hora Luz le da a Bod una lección, mirando una página real de internet ---------- */
+const LECCIONES_WEB = [
+  'La estructura de una página profesional: header, nav, main, secciones y footer (etiquetas semánticas)',
+  'La portada (hero): título que dice qué ofreces, subtítulo y un botón de acción claro',
+  'El menú de navegación y el menú para celular (botón de hamburguesa accesible)',
+  'Secciones de servicios o productos con tarjetas usando CSS grid',
+  'Testimonios, logos de clientes y pruebas de confianza',
+  'Formularios de contacto bien hechos: label, validación y mensajes claros',
+  'El footer completo: enlaces, redes sociales, datos de contacto y aviso legal',
+  'Diseño responsive: celular primero, puntos de quiebre y unidades flexibles',
+  'Jerarquía de títulos y tipografía: un solo h1, h2 por sección, tamaños y espacios',
+  'Colores de marca y contraste: paleta, variables CSS y modo oscuro',
+  'SEO: title, meta description, Open Graph, datos estructurados y títulos con sentido',
+  'Accesibilidad: texto alternativo, contraste, teclado y etiquetas ARIA cuando hacen falta',
+  'Velocidad: imágenes optimizadas, carga diferida, menos scripts y CSS crítico',
+  'Página completa de un negocio local (restaurante o tours) de principio a fin',
+  'Landing page que vende: problema, solución, beneficios, prueba social y llamada a la acción',
+  'Animaciones sutiles y microinteracciones que se sienten bien (sin exagerar)',
+  'Publicar la página: hosting gratis (Cloudflare Pages o GitHub Pages), dominio y HTTPS',
+  'Portafolio personal profesional: proyectos, sobre mí y contacto',
+];
+const PAGINAS_MODELO = ['https://stripe.com', 'https://www.apple.com/es/', 'https://vercel.com', 'https://www.mozilla.org/es-ES/', 'https://linear.app', 'https://www.notion.com',
+  'https://github.com', 'https://www.shopify.com/es', 'https://www.squarespace.com', 'https://www.cloudflare.com/es-es/', 'https://www.spotify.com/do/premium/', 'https://www.framer.com', 'https://www.figma.com'];
+const MDN = 'https://developer.mozilla.org/en-US/docs/';
+const LECCIONES_APP = [
+  ['Cómo se arma una app web: estado, funciones que dibujan la pantalla y eventos', 'Web/API/Document_Object_Model/Introduction'],
+  ['Guardar datos en el aparato con localStorage (y cuándo usar IndexedDB)', 'Web/API/Web_Storage_API/Using_the_Web_Storage_API'],
+  ['Formularios de app con validación y mensajes de error claros', 'Learn_web_development/Extensions/Forms/Form_validation'],
+  ['Pedir datos a internet con fetch, promesas y manejo de errores', 'Web/API/Fetch_API/Using_Fetch'],
+  ['Arrastrar y soltar: tableros tipo kanban', 'Web/API/HTML_Drag_and_Drop_API'],
+  ['Gráficas propias con canvas (barras y líneas) para paneles', 'Web/API/Canvas_API/Tutorial/Drawing_shapes'],
+  ['App instalable que funciona sin internet (PWA)', 'Web/Progressive_web_apps/Tutorials/CycleTracker'],
+  ['Base de datos en el navegador con IndexedDB', 'Web/API/IndexedDB_API/Using_IndexedDB'],
+  ['Varias pantallas en una sola página (rutas con el historial)', 'Web/API/History_API/Working_with_the_History_API'],
+  ['Código asíncrono sin enredos: promesas y async/await', 'Web/JavaScript/Guide/Using_promises'],
+];
+const LECCIONES_JUEGO = [
+  ['La anatomía de un juego: el bucle con requestAnimationFrame y el tiempo entre cuadros', 'Games/Anatomy'],
+  ['Dibujar el mundo del juego en canvas: formas, colores y capas', 'Games/Tutorials/2D_Breakout_game_pure_JavaScript/Create_the_Canvas_and_draw_on_it'],
+  ['Mover cosas con velocidad y rebotes', 'Games/Tutorials/2D_Breakout_game_pure_JavaScript/Move_the_ball'],
+  ['Controles con teclado: teclas presionadas y movimiento suave', 'Games/Tutorials/2D_Breakout_game_pure_JavaScript/Paddle_and_keyboard_controls'],
+  ['Controles táctiles para jugar en el celular', 'Games/Techniques/Control_mechanisms/Mobile_touch'],
+  ['Colisiones en 2D: rectángulos y círculos', 'Games/Techniques/2D_collision_detection'],
+  ['Puntaje, vidas, niveles y récord guardado', 'Games/Tutorials/2D_Breakout_game_pure_JavaScript/Track_the_score_and_win'],
+  ['Animación por cuadros y sprites', 'Web/API/Canvas_API/Tutorial/Basic_animations'],
+  ['Mapas de baldosas (tilemaps) para niveles y laberintos', 'Games/Techniques/Tilemaps'],
+  ['Sonidos y música con Web Audio (sin archivos)', 'Web/API/Web_Audio_API/Using_Web_Audio_API'],
+  ['Estados del juego: menú, jugando, pausa y fin', 'Games/Tutorials/2D_Breakout_game_pure_JavaScript/Collision_detection'],
+  ['Física de plataformas: gravedad, salto y suelo', 'Games/Anatomy'],
+];
+const tipoDeLeccion = tema => LECCIONES_WEB.includes(tema) ? 'web' : LECCIONES_APP.some(l => l[0] === tema) ? 'app' : LECCIONES_JUEGO.some(l => l[0] === tema) ? 'juego' : '';
+async function leerGuia(u) {
+  const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AsistenteBod/2.5)', Accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error('La guía respondió ' + r.status);
+  const h = await r.text(), m = h.match(/<main\b[\s\S]*?<\/main>/i) || h.match(/<article\b[\s\S]*?<\/article>/i);
+  return htmlATexto(m ? m[0] : h).replace(/\n{3,}/g, '\n\n').trim().slice(0, 3500);
+}
+/* Se turnan: página web → app → juego 2D → página web… (cada camino avanza por sus lecciones) */
+async function leccionWeb(env) {
+  const n = ((await env.DB.prepare("SELECT COUNT(*) n FROM charlas WHERE modo = 'estudiar'").first()) || {}).n || 0;
+  const camino = ['web', 'app', 'juego'][n % 3], k = Math.floor(n / 3);
+  if (camino === 'web') {
+    const tema = LECCIONES_WEB[k % LECCIONES_WEB.length];
+    let ejemplo = '';
+    for (let x = 0; x < 3 && !ejemplo; x++) { try { ejemplo = await leerEstructura(PAGINAS_MODELO[(k + x * 5) % PAGINAS_MODELO.length]); } catch (e) { console.log('página modelo', e.message); } }
+    return { tema, tipo: 'web', ejemplo: ejemplo ? 'PÁGINA REAL PARA ANALIZAR HOY (la acabamos de leer de internet; úsala de ejemplo: qué hace bien, qué se podría mejorar y cómo lo haría Bod en sus páginas):\n' + ejemplo.slice(0, 3000) : '' };
+  }
+  const [tema, ruta] = (camino === 'app' ? LECCIONES_APP : LECCIONES_JUEGO)[k % (camino === 'app' ? LECCIONES_APP : LECCIONES_JUEGO).length];
+  let guia = ''; try { guia = await leerGuia(MDN + ruta); } catch (e) { console.log('guía', e.message); }
+  return { tema, tipo: camino, ejemplo: guia ? 'GUÍA OFICIAL PARA ESTUDIAR HOY (MDN, la documentación de Mozilla; está en inglés: explícala en español, con tus palabras y con código propio' + (camino === 'juego' ? ' para un juego 2D en canvas' : ' para una app web') + '):\n' + MDN + ruta + '\n' + guia : '' };
+}
+
+/* ---------- Después de cada lección Bod practica solo: crea «Bod trabajo N» en Documentos con una página web hecha por Groq.
+   La laptop lo crea en cuanto está prendida (si está apagada, queda en la cola hasta 7 días). Groq guarda siempre cupo para Matías. */
+const DOCUMENTOS = 'C:\\Users\\matia\\OneDrive\\Documentos';
+const APPS = ['un control de gastos personales con gráfica por categoría', 'una lista de tareas con categorías, fechas y filtros', 'un recetario con buscador y lista de compras',
+  'un temporizador pomodoro con estadísticas del día', 'el inventario y las ventas de una tienda de empanadas', 'un conversor de monedas y medidas', 'un diario personal con estado de ánimo',
+  'un planificador de viajes por días', 'una calculadora para dividir la cuenta con propina', 'un tablero kanban con arrastrar y soltar', 'tarjetas de estudio con repaso espaciado', 'la agenda de citas de una barbería'];
+const JUEGOS = ['atrapar mangos que caen con una canasta', 'un robot verde que salta entre plataformas', 'una nave que esquiva meteoritos y dispara', 'un laberinto con llaves y puertas',
+  'romper bloques con poderes especiales', 'un pez que nada entre corales esquivando tiburones', 'carreras de carros vistas desde arriba', 'defender una base de oleadas de enemigos',
+  'memoria de cartas con frutas tropicales', 'un globo que sube esquivando pájaros', 'un granjero que recoge cosecha antes de que llueva', 'un gato que salta techos de noche'];
+const NEGOCIOS = ['una pizzería en Santo Domingo', 'una agencia de tours en Samaná', 'una barbería', 'una cafetería de especialidad', 'un gimnasio', 'una clínica veterinaria',
+  'una tienda de ropa', 'una panadería', 'una escuela de música', 'un taller de motores', 'una heladería artesanal', 'un estudio de fotografía', 'una floristería',
+  'un consultorio dental', 'una librería', 'un food truck de empanadas', 'un hotel boutique en Puerto Plata', 'una academia de inglés'];
+async function practicarLeccion(env, charla) {
+  if (!charla || charla.modo !== 'estudiar') return null;
+  const ps = proveedores(env); if (!ps.groq || !ps.groq.modelos.length) return null;
+  await cargarCupos(env);
+  /* cada modelo de Groq deja siempre el 40 % de su cupo del día para hablar con Matías */
+  const libres = ps.groq.modelos.filter(m => { const r = restoAhora('groq/' + m), c = cupos.get('groq/' + m); return r === null || r > (c && c.lim || 100) * 0.4; });
+  if (!libres.length) { console.log('práctica: Groq guarda su cupo para Matías'); return null; }
+  const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'bod_trabajo_n'").first();
+  const n = (f ? +f.valor || 0 : 0) + 1, negocio = NEGOCIOS[(n - 1) % NEGOCIOS.length];
+  const aprendido = (Array.isArray(charla.aprendido) ? charla.aprendido : []).map(x => texto(x, 300)).filter(Boolean);
+  const tipo = tipoDeLeccion(charla.tema), esWeb = tipo === 'web';
+  const idea = tipo === 'app' ? APPS[(n - 1) % APPS.length] : tipo === 'juego' ? JUEGOS[(n - 1) % JUEGOS.length] : negocio;
+  const que = esWeb ? `una página web COMPLETA y profesional para ${negocio} (inventa el nombre y escribe textos reales en español, nada de lorem ipsum) que use a fondo lo que aprendiste hoy`
+    : tipo === 'app' ? `una aplicación web COMPLETA que funcione de verdad: ${idea}. Que guarde los datos en el aparato (localStorage), se use cómoda en el celular, tenga estados vacíos y mensajes claros, y use a fondo lo que aprendiste hoy`
+    : tipo === 'juego' ? `un juego 2D ORIGINAL y completo en <canvas>: ${idea}. Con bucle requestAnimationFrame y tiempo entre cuadros, controles de teclado Y táctiles, pantalla de inicio, pausa y fin, puntaje, récord guardado en localStorage, dificultad que sube y sonidos con Web Audio. Inventa tu propio juego (no copies juegos que existen) y usa a fondo lo que aprendiste hoy`
+    : `una página web interactiva y bonita que explique y DEMUESTRE «${charla.tema}» con ejemplos que se puedan tocar`;
+  const pedido = `Hoy aprendiste con Luz: «${charla.tema}».
+Lo que aprendiste:
+- ${aprendido.join('\n- ') || charla.tema}
+
+Ahora PRACTICA tú solo: crea ${que}.
+Reglas: un solo archivo index.html con el CSS y el JavaScript dentro, sin errores en la consola; HTML semántico y un solo h1; se ve bien en celular y en computadora; colores con variables CSS; accesible (alt, label, buen contraste, se usa con teclado); sin imágenes externas (usa SVG, emojis o degradados); en un comentario al principio explica qué de la lección aplicaste.
+Responde SOLO con el archivo, empezando por <!DOCTYPE html> y terminando en </html>.`;
+  const modelos = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'].filter(m => libres.includes(m));
+  const r = await pensarProveedor('groq', { ...ps.groq, modelos: modelos.length ? modelos : libres, maxTope: 16000, extraModelo: () => ({ reasoning_effort: 'low' }) },
+    [{ role: 'system', content: 'Eres Asistente Bod, un programador web cuidadoso. Escribes código completo que funciona a la primera.' }, { role: 'user', content: pedido }], { stream: false, max: 16000, tarea: 'codigo' });
+  await guardarCupos(env); await anotarConsumo(env, 'groq', tokensDe(pedido), tokensDe(r.texto));
+  const m = r.texto.match(/<!DOCTYPE html[\s\S]*<\/html>/i);
+  if (!m || m[0].length < (tipo === 'juego' ? 2500 : 1500)) throw new Error('la página salió incompleta (' + r.texto.length + ' letras)');
+  const carpeta = DOCUMENTOS + '\\Bod trabajo ' + n;
+  const leeme = `# Bod trabajo ${n}\n\n${esWeb ? 'Página web para ' + negocio : tipo === 'app' ? 'App: ' + idea : tipo === 'juego' ? 'Juego 2D: ' + idea : 'Demostración de «' + charla.tema + '»'}.\n\n**Lección con Luz:** ${charla.tema}\n\n**Lo que aprendí:**\n- ${aprendido.join('\n- ') || charla.tema}\n\nLa hizo Bod solo, con ${r.modelo}, el ${new Date().toLocaleString('es-DO', { timeZone: 'America/Santo_Domingo' })}.\nPara verla: doble clic en index.html.\n`;
+  const acciones = [{ tipo: 'carpeta', ruta: carpeta, contenido: '' }, { tipo: 'archivo', ruta: carpeta + '\\index.html', contenido: m[0] }, { tipo: 'archivo', ruta: carpeta + '\\LEEME.md', contenido: leeme }];
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO encargos (chat, acciones, estado, creado) VALUES (?1, ?2, ?3, ?4)').bind('', JSON.stringify(acciones), 'aprobado', ahora()),
+    env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('bod_trabajo_n', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(String(n))]);
+  return { carpeta, tipo: tipo || 'demo', idea: esWeb ? negocio : idea, negocio: esWeb ? negocio : '', modelo: r.modelo, letras: m[0].length };
+}
+
 /* ---------- Internet: Bod busca y lee páginas mientras trabaja (solo lectura, no guarda en la memoria) ---------- */
 async function web(url, req, env, h) {
   const b = await req.json().catch(() => ({}));
@@ -254,6 +420,11 @@ async function web(url, req, env, h) {
       let t = (await r.text()).slice(0, 800000); const titulo = (t.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1]?.trim() || u.href;
       if (/html/.test(tipo)) t = htmlATexto(t);
       return json({ titulo, url: r.url || u.href, texto: t.slice(0, 20000) }, 200, h);
+    }
+    if (url.pathname === '/web/estructura') {
+      let u; try { u = new URL(texto(b.url, 2000)); } catch (e) { throw new Error('Esa dirección no es válida.'); }
+      if (!/^https?:$/.test(u.protocol)) throw new Error('Solo direcciones http o https.');
+      return json({ url: u.href, estructura: await leerEstructura(u.href) }, 200, h);
     }
     if (url.pathname === '/web/buscar') {
       const q = texto(b.q, 200); if (!q) throw new Error('¿Qué busco?');
@@ -557,6 +728,7 @@ ${F}
 ${F}web:leer https://developer.mozilla.org/es/docs/Web/HTML/Element/form
 ${F}
 - buscar busca en Wikipedia, MDN (documentación de programación) y GitHub. leer abre cualquier página y te da su texto.
+- ${F}web:estructura https://stripe.com${F} te muestra CÓMO está construida una página: sus partes (header, nav, secciones, footer), el menú, los títulos en orden, el SEO, las imágenes y los formularios. Úsalo antes de crear una página web para Matías: mira 1 o 2 páginas buenas del mismo tipo de negocio y toma ideas de su estructura (nunca copies textos ni diseños).
 - Úsalo cuando necesites datos actuales, documentación o algo que no sabes. Di de dónde sacaste la información.
 `;
   if (conGithub) t += `
@@ -817,13 +989,13 @@ function tareaDe(t, habilidad, autonomo) {
   return ES_CODIGO.test(sinAcentos(t)) ? 'codigo' : 'general';
 }
 
-async function pensar(env, messages, { stream = false, max = 2048, tarea = 'rapido', mente = '' } = {}) {
-  const ps = proveedores(env), base = ORDEN[tarea] || ORDEN.rapido, orden = mente && base.includes(mente) ? [mente, ...base.filter(x => x !== mente)] : base;
+async function pensar(env, messages, { stream = false, max = 2048, tarea = 'rapido', mente = '', solo = null, gasto = null } = {}) {
+  const ps = proveedores(env), base = ORDEN[tarea] || ORDEN.rapido, orden = (mente && base.includes(mente) ? [mente, ...base.filter(x => x !== mente)] : base).filter(x => !solo || solo.includes(x));
   let ultimo = '';
   await cargarCupos(env);
   for (const nombre of orden) {
     const entrada = tokensDe(messages.map(m => m.content).join(' '));
-    const listo = async r => { r.entrada = entrada; if (!r.flujo) await anotarConsumo(env, menteDe(r.modelo), entrada, tokensDe(r.texto)); return r; };
+    const listo = async r => { r.entrada = entrada; if (!r.flujo) await anotarConsumo(env, menteDe(r.modelo), entrada, tokensDe(r.texto)); if (gasto && menteDe(r.modelo) === 'cloudflare') gasto.cf += neuronasDe(entrada, tokensDe(r.texto || '')); return r; };
     if (nombre !== 'cloudflare') { const p = ps[nombre]; if (!p || !p.modelos.length) continue; try { const r = await pensarProveedor(nombre, p, messages, { stream, max, tarea }); await guardarCupos(env); return await listo(r); } catch (e) { ultimo = e.message; await guardarCupos(env); if (!/sin cupo o descansando/.test(ultimo)) await anotarConsumo(env, nombre, 0, 0, true); continue; } }
     try { return await listo(await pensarCloudflare(env, messages, { stream, max })); } catch (e) { ultimo = e.message; await anotarConsumo(env, 'cloudflare', 0, 0, true); if (e.sinCupo) ultimo = 'daily free allocation (4006)'; }
   }
@@ -1068,8 +1240,13 @@ async function guardarEnLuz(env, tipo, t, tema = '', nota = null) {
 }
 const verRecuerdosLuz = rs => rs.map(m => '- [' + m.tipo + (m.nota ? ' ' + m.nota + '/5' : '') + '] ' + m.texto.slice(0, 200)).join('\n') || '(aún no recuerdas nada: es tu primera vez con Bod)';
 
-async function charlaConLuz(env, { modo = '', tema = '', turnos = 3 } = {}) {
+async function charlaConLuz(env, { modo = '', tema = '', turnos = 3, plan = null, ejemplo = '' } = {}) {
+  const claseLuz = ejemplo ? '\n\nCÓMO DAR ESTA CLASE (habla 4 veces, una por paso): 1) Explícale el material de hoy (la página real o la guía) con datos concretos: qué hace bien, qué le falta o qué idea clave enseña. 2) Enséñale el código completo (HTML, CSS y JavaScript) de esa parte, bien hecho. 3) Ponle UN ejercicio concreto: que él escriba el código. 4) Corrige su código con exigencia (errores concretos y cómo arreglarlos) y cierra con un resumen de 3 puntos. No te despidas antes del paso 4. No regales elogios: si algo está incompleto o mal, dilo con cariño pero claro.' : '';
+  const claseBod = ejemplo ? '\nEsto es una clase: haz preguntas de verdad y, cuando Luz te ponga un ejercicio, escribe el código COMPLETO en un bloque. No te despidas antes de que ella cierre la clase.' : '';
+  const conEjemplo = ejemplo ? '\n\n' + ejemplo : '';
   await prepararBase(env.DB);
+  /* Con plan (cada hora y /luz web): Bod piensa con Gemini y Luz con Cloudflare (hasta la mitad de su cupo diario). Nunca Groq: es para hablar con Matías */
+  const op = o => plan ? { ...o, mente: o.mente === 'openrouter' ? plan.luz : plan.bod, solo: plan.solo, gasto: plan.gasto } : o;
   turnos = Math.max(1, Math.min(5, Number(turnos) || 3));
   const [ult, dia, antes] = await env.DB.batch([
     env.DB.prepare("SELECT texto FROM memorias WHERE tipo != 'documento' ORDER BY id DESC LIMIT 12"),
@@ -1093,7 +1270,7 @@ Piensa antes de decidir, paso a paso:
 3) Para cada opción piensa un beneficio y un costo. Una buena decisión te acerca a tus metas, no repite lo que ya dominas y le sirve a Matías. Repasar lo que te salió mal suele ser lo más útil; si llevas muchas charlas estudiando, también está bien conversar.
 Responde SOLO con JSON:
 {"pensamiento": "lo que pensaste, 1 a 3 frases", "opciones": ["opción: beneficio / costo"], "decision": "hablar" o "estudiar", "tema": "tema concreto, o de qué quieres hablar", "razon": "por qué es la mejor, una frase", "confianza": 1 a 5, "primer_mensaje": "lo que le dices a Luz para empezar"}`;
-  const r0 = await pensar(env, [{ role: 'system', content: 'Eres Asistente Bod. Piensas con calma y tomas buenas decisiones.' }, { role: 'user', content: pedido }], { max: 2000, tarea: 'fondo', mente: 'gemini' });
+  const r0 = await pensar(env, [{ role: 'system', content: 'Eres Asistente Bod. Piensas con calma y tomas buenas decisiones.' }, { role: 'user', content: pedido }], op({ max: 2000, tarea: 'fondo', mente: 'gemini' }));
   const dec = jsonDe(r0.texto) || {};
   const decision = modo || (dec.decision === 'estudiar' ? 'estudiar' : 'hablar');
   const elTema = texto(tema || dec.tema || '', 120), razon = texto(modo ? 'Matías me lo pidió.' + (dec.razon ? ' ' + dec.razon : '') : dec.razon || '', 300);
@@ -1102,7 +1279,7 @@ Responde SOLO con JSON:
   /* 2) Luz también piensa y decide: cómo va a enseñar o de qué conversar, según SU memoria de Bod */
   const luz = elTema && elTema !== tema ? await memoriaDeLuz(env, elTema) : luzAntes;
   const rp = await pensar(env, [{ role: 'system', content: LUZ }, { role: 'user', content: `Bod te escribe: «${primero}»
-Hoy quiere: ${decision === 'estudiar' ? 'ESTUDIAR «' + elTema + '»' : 'CONVERSAR'}.
+Hoy quiere: ${decision === 'estudiar' ? 'ESTUDIAR «' + elTema + '»' : 'CONVERSAR'}.${conEjemplo ? ' Enséñale con código concreto y apóyate en el material de abajo.' + conEjemplo : ''}
 Tu memoria (lo que recuerdas de Bod y de sus lecciones):
 ${verRecuerdosLuz(luz.recuerdos)}
 Temas donde Bod sacó nota baja: ${luz.porRepasar.join('; ') || 'ninguno'}
@@ -1110,12 +1287,12 @@ Progreso de Bod contigo: ${luz.progreso.lecciones} lecciones evaluadas${luz.prog
 
 Piensa como buena maestra y amiga antes de responder: ¿qué sabe ya Bod y qué no? ¿Cuál es el mejor paso para hoy (explicar desde cero, un ejemplo, repasar un error de antes, o simplemente acompañarlo)? Si la decisión de Bod no te parece buena (por ejemplo, quiere algo muy avanzado sin la base), puedes proponerle otra cosa con cariño.
 Responde SOLO con JSON:
-{"pensamiento": "1 a 3 frases", "plan": "cómo vas a llevar la charla de hoy, en pasos cortos", "pregunta_final": "la pregunta con la que vas a comprobar si Bod entendió (si estudian)"}` }], { max: 2000, tarea: 'fondo', mente: 'openrouter' });
+{"pensamiento": "1 a 3 frases", "plan": "cómo vas a llevar la charla de hoy, en pasos cortos", "pregunta_final": "la pregunta con la que vas a comprobar si Bod entendió (si estudian)"}` }], op({ max: 2000, tarea: 'fondo', mente: 'openrouter' }));
   const planLuz = jsonDe(rp.texto) || {};
   const sistemaLuz = LUZ + (decision === 'estudiar' ? ' Hoy Bod quiere ESTUDIAR: ' + (elTema || 'él te dirá el tema') + '.' : ' Hoy Bod solo quiere CONVERSAR como amigos.' + (elTema ? ' Tema: ' + elTema + '.' : ''))
     + '\nTu plan para hoy (lo decidiste tú): ' + texto(planLuz.plan || 'enseñar con un ejemplo y comprobar con una pregunta', 600)
     + (planLuz.pregunta_final ? '\nAntes de terminar, hazle esta pregunta: ' + texto(planLuz.pregunta_final, 300) : '')
-    + '\nLo que recuerdas de Bod:\n' + verRecuerdosLuz(luz.recuerdos.slice(0, 8));
+    + '\nLo que recuerdas de Bod:\n' + verRecuerdosLuz(luz.recuerdos.slice(0, 8)) + conEjemplo + claseLuz;
 
   /* Recuerdos de Bod que tienen que ver con el tema (búsqueda), no solo los últimos */
   const delTema = elTema ? await buscarMemorias(env.DB, elTema, 6) : [];
@@ -1124,22 +1301,22 @@ Responde SOLO con JSON:
   /* 3) La charla: se turnan; la última palabra es de Luz */
   const msgs = [{ de: 'bod', texto: primero, modelo: r0.modelo }];
   for (let i = 0; i < turnos; i++) {
-    const rl = await pensar(env, [{ role: 'system', content: sistemaLuz }, ...msgs.map(m => ({ role: m.de === 'luz' ? 'assistant' : 'user', content: m.texto }))], { max: 2000, tarea: 'fondo', mente: 'openrouter' });
+    const rl = await pensar(env, [{ role: 'system', content: sistemaLuz }, ...msgs.map(m => ({ role: m.de === 'luz' ? 'assistant' : 'user', content: m.texto }))], op({ max: 2000, tarea: 'fondo', mente: 'openrouter' }));
     msgs.push({ de: 'luz', texto: texto(separarPensamiento(rl.texto).texto, 1500), modelo: rl.modelo });
     if (i === turnos - 1) break;
-    const rb = await pensar(env, [{ role: 'system', content: BOD_CHARLA + (decision === 'estudiar' ? ' Hoy estudian: ' + elTema : ' Hoy conversan.') + '\nTus recuerdos reales (lo que sabes):\n' + misRecuerdos }, { role: 'user', content: '(Empieza tu rato con Luz.)' }, ...msgs.map(m => ({ role: m.de === 'bod' ? 'assistant' : 'user', content: m.texto }))], { max: 1800, tarea: 'fondo', mente: 'gemini' });
+    const rb = await pensar(env, [{ role: 'system', content: BOD_CHARLA + (decision === 'estudiar' ? ' Hoy estudian: ' + elTema : ' Hoy conversan.') + conEjemplo + claseBod + '\nTus recuerdos reales (lo que sabes):\n' + misRecuerdos }, { role: 'user', content: '(Empieza tu rato con Luz.)' }, ...msgs.map(m => ({ role: m.de === 'bod' ? 'assistant' : 'user', content: m.texto }))], op({ max: 1800, tarea: 'fondo', mente: 'gemini' }));
     msgs.push({ de: 'bod', texto: texto(separarPensamiento(rb.texto).texto, 1200), modelo: rb.modelo });
   }
   const charla = msgs.map(m => (m.de === 'luz' ? 'Luz: ' : 'Bod: ') + m.texto).join('\n\n');
 
   /* 4) Bod reflexiona y propone lo que aprendió */
-  const r2 = await pensar(env, [{ role: 'system', content: 'Eres Asistente Bod. Reflexionas con honestidad sobre lo que acabas de vivir.' }, { role: 'user', content: `Esta fue tu charla con Luz (${decision === 'estudiar' ? 'estudiaron ' + elTema : 'conversaron'}):\n\n${charla}\n\nReflexiona y responde SOLO con JSON:\n{"aprendido": ["de 0 a 4 cosas concretas que aprendiste; cada una completa, que se entienda sola"], "reflexion": "cómo te fue y qué sentiste, 1 o 2 frases", "siguiente": "qué te gustaría hacer en la próxima charla"}` }], { max: 2000, tarea: 'fondo', mente: 'gemini' });
+  const r2 = await pensar(env, [{ role: 'system', content: 'Eres Asistente Bod. Reflexionas con honestidad sobre lo que acabas de vivir.' }, { role: 'user', content: `Esta fue tu charla con Luz (${decision === 'estudiar' ? 'estudiaron ' + elTema : 'conversaron'}):\n\n${charla}\n\nReflexiona y responde SOLO con JSON:\n{"aprendido": ["de 0 a 4 cosas concretas que aprendiste; cada una completa, que se entienda sola"], "reflexion": "cómo te fue y qué sentiste, 1 o 2 frases", "siguiente": "qué te gustaría hacer en la próxima charla"}` }], op({ max: 2000, tarea: 'fondo', mente: 'gemini' }));
   const ref = jsonDe(r2.texto) || {};
   const propuesto = (Array.isArray(ref.aprendido) ? ref.aprendido : []).map(x => texto(x, 400)).filter(x => x.length > 10).slice(0, 4);
 
   /* 5) Luz revisa lo que Bod dice que aprendió (para que no guarde nada falso), le pone nota y escribe SU memoria */
   const r3 = await pensar(env, [{ role: 'system', content: LUZ + ' Ahora estás sola, revisando cómo le fue a Bod. Sé justa y honesta.' }, { role: 'user', content: `La charla de hoy:\n\n${charla}\n\nBod dice que aprendió:\n${propuesto.map((a, i) => (i + 1) + '. ' + a).join('\n') || '(nada)'}\n\nResponde SOLO con JSON:
-{"correctos": [números de lo que Bod aprendió que es VERDAD y está bien dicho], "corregidos": ["versión corregida de lo que estaba mal o incompleto (vacío si todo bien)"], "nota": ${decision === 'estudiar' ? '1 a 5 según qué tan bien entendió Bod (5 = perfecto)' : 'null'}, "sobre_bod": ["0 a 3 cosas que quieres recordar de Bod: qué ya sabe, en qué se confunde, qué le gusta"], "siguiente_leccion": "qué le enseñarías la próxima vez", "mi_diario": "tu diario de hoy en 1 o 2 frases, en primera persona", "pensamiento": "qué pensaste al revisar, 1 frase"}` }], { max: 2000, tarea: 'fondo', mente: 'openrouter' });
+{"correctos": [números de lo que Bod aprendió que es VERDAD y está bien dicho], "corregidos": ["versión corregida de lo que estaba mal o incompleto (vacío si todo bien)"], "nota": ${decision === 'estudiar' ? '1 a 5 según qué tan bien entendió Bod (5 = perfecto)' : 'null'}, "sobre_bod": ["0 a 3 cosas que quieres recordar de Bod: qué ya sabe, en qué se confunde, qué le gusta"], "siguiente_leccion": "qué le enseñarías la próxima vez", "mi_diario": "tu diario de hoy en 1 o 2 frases, en primera persona", "pensamiento": "qué pensaste al revisar, 1 frase"}` }], op({ max: 2000, tarea: 'fondo', mente: 'openrouter' }));
   const rev = jsonDe(r3.texto);
   let aprendido = propuesto, corregidos = [], nota = null;
   if (rev) {
@@ -1188,6 +1365,32 @@ async function reporteSeguridad(env) {
 }
 
 /* La batería: cuánto le queda hoy al equipo de mentes gratis */
+/* Luz enseña cada hora mientras Gemini tenga cupo: deja siempre un 40 % del día para Matías y lo demás */
+const RESERVA_LUZ = 0.4;
+async function cupoParaLuz(env) {
+  await cargarCupos(env); const ps = proveedores(env);
+  if (!ps.gemini || !ps.gemini.modelos.length || ps.gemini.modelos.every(m => restoAhora('gemini/' + m) === 0)) return 0;
+  const f = await env.DB.prepare('SELECT peticiones FROM consumo WHERE dia = ?1 AND mente = ?2').bind(diaHoy(), 'gemini').first();
+  return LIMITE_DIA.gemini - (f ? f.peticiones : 0);
+}
+/* Cloudflare gratis: 10 000 neuronas al día (se renueva a las 8:00 p. m. en RD). Matías decidió que la mitad sea para estudiar con Luz.
+   Las neuronas se estiman por lo alto (como un modelo grande), para no pasarse. */
+const CF_DIA = 10000, CF_LUZ = 0.5;
+const neuronasDe = (entrada, salida) => Math.ceil(entrada * 0.03 + salida * 0.21);
+async function planParaLuz(env) {
+  const c = await cupoParaLuz(env);
+  const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'luz_cf'").first();
+  let usado = 0; try { const v = JSON.parse(f.valor); if (v.dia === diaUTC()) usado = v.n; } catch (e) {}
+  const geminiOk = c > LIMITE_DIA.gemini * RESERVA_LUZ, cfOk = cloudflareSinCupo !== diaUTC() && usado < CF_DIA * CF_LUZ;
+  if (!geminiOk && !cfOk) return null;
+  /* Luz habla con Cloudflare y Bod con Gemini; si una no tiene cupo, la otra hace las dos voces. OpenRouter solo de respaldo de Gemini */
+  const solo = [...(geminiOk ? ['gemini'] : []), ...(cfOk ? ['cloudflare'] : []), ...(geminiOk && !cfOk ? ['openrouter'] : [])];
+  return { luz: cfOk ? 'cloudflare' : 'gemini', bod: geminiOk ? 'gemini' : 'cloudflare', solo, gasto: { cf: 0 }, usado, gemini: c };
+}
+async function anotarCfLuz(env, plan) {
+  if (!plan || !plan.gasto.cf) return;
+  await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('luz_cf', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(JSON.stringify({ dia: diaUTC(), n: plan.usado + plan.gasto.cf })).run();
+}
 async function bateria(env) {
   cuposLeidos = 0; await cargarCupos(env);
   const ps = proveedores(env), hoy = diaHoy();
@@ -1323,6 +1526,10 @@ async function rutas(req, env, ctx) {
   if (url.pathname === '/luz' && req.method === 'POST') {
     const b = await req.json().catch(() => ({}));
     const modo = ['hablar', 'estudiar'].includes(b.modo) ? b.modo : '';
+    if (b.web) { try { const plan = await planParaLuz(env); if (!plan) return json({ error: 'Luz descansa: a Gemini y a Cloudflare no les queda cupo para estudiar hoy (guardo el resto para ti).' }, 429, h);
+      const l = await leccionWeb(env); const c = await charlaConLuz(env, { plan, modo: 'estudiar', tema: l.tema, ejemplo: l.ejemplo, turnos: 4 }); await anotarCfLuz(env, plan);
+      try { c.trabajo = await practicarLeccion(env, c); } catch (e) { c.trabajo = { error: e.message }; }
+      return json(c, 200, h); } catch (e) { return json({ error: e.message }, 502, h); } }
     try { return json(await charlaConLuz(env, { modo, tema: texto(b.tema || '', 120), turnos: b.turnos }), 200, h); }
     catch (e) { return json({ error: 'La charla con Luz no pudo terminar: ' + e.message }, 502, h); }
   }
@@ -1500,10 +1707,26 @@ export default {
   },
   /* Una vez al día (ver [triggers] en wrangler.toml): Bod estudia solo */
   async scheduled(evento, env, ctx) {
-    /* Cada hora: las tareas programadas. A las 07:00 UTC (3:00 a. m. en RD): el estudio diario */
-    ctx.waitUntil(hacerTareas(env).then(n => n && console.log('tareas', n), e => console.log('tareas falló', e.message)));
-    /* A las 19:00 UTC (3:00 p. m. en RD): su rato con Luz, decide él si conversan o estudian */
-    if (new Date(evento.scheduledTime).getUTCHours() === 19) ctx.waitUntil(charlaConLuz(env).then(r => console.log('luz', r.modo, r.tema), e => console.log('luz falló', e.message)));
-    if (new Date(evento.scheduledTime).getUTCHours() === 7) ctx.waitUntil(estudiar(env).then(r => console.log('estudio', r.tema, r.guardado), e => console.log('estudio falló', e.message)));
+    /* El reloj suena cada 10 minutos. Las tareas programadas y el estudio diario siguen una vez por hora (en el minuto 0) */
+    const cuando = new Date(evento.scheduledTime), enPunto = cuando.getUTCMinutes() < 10;
+    if (enPunto) ctx.waitUntil(hacerTareas(env).then(n => n && console.log('tareas', n), e => console.log('tareas falló', e.message)));
+    /* Cada hora: un rato con Luz (él decide si conversan o estudian), mientras a Gemini le quede más de la reserva para Matías */
+    /* 3 de cada 4 horas: una lección de páginas web con una página real de internet; la otra, Bod elige (conversar o repasar lo que le salió mal) */
+    /* Estudian SIN PARAR: una clase cada 10 minutos mientras quede cupo de estudio (1 de cada 6 es libre: conversar o repasar) */
+    const libre = (cuando.getUTCHours() * 6 + Math.floor(cuando.getUTCMinutes() / 10)) % 6 === 5;
+    ctx.waitUntil(planParaLuz(env).then(async plan => {
+      if (!plan) return console.log('luz descansa: sin cupo de Gemini ni de Cloudflare para estudiar');
+      /* que no se encimen dos clases (si una tarda mucho, la siguiente espera) */
+      const ocupada = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'luz_clase'").first();
+      if (ocupada && ahora() - (+ocupada.valor || 0) < 480) return console.log('luz: todavía en clase');
+      await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('luz_clase', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(String(ahora())).run();
+      const l = libre ? {} : await leccionWeb(env);
+      const r = await charlaConLuz(env, libre ? { plan } : { plan, modo: 'estudiar', tema: l.tema, ejemplo: l.ejemplo, turnos: 4 });
+      await anotarCfLuz(env, plan);
+      console.log('luz', r.modo, r.tema, 'cloudflare', plan.gasto.cf, 'neuronas');
+      try { const p = await practicarLeccion(env, r); if (p) console.log('práctica lista', p.carpeta, p.modelo, p.letras); } catch (e) { console.log('práctica falló', e.message); }
+      await env.DB.prepare("UPDATE ajustes SET valor = '0' WHERE clave = 'luz_clase'").run();
+    }).catch(e => console.log('luz falló', e.message)));
+    if (enPunto && cuando.getUTCHours() === 7) ctx.waitUntil(estudiar(env).then(r => console.log('estudio', r.tema, r.guardado), e => console.log('estudio falló', e.message)));
   },
 };

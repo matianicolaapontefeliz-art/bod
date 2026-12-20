@@ -1,12 +1,79 @@
 {
-  "version": "3.19.1",
-  "nombre": "Gemini CLI de ayudante",
+  "version": "3.22.1",
+  "nombre": "Estudio sin parar",
   "fecha": "2026-12-20",
   "novedades": [
-    "Nuevo ayudante en la laptop: Gemini CLI, de Google y gratis. Le pregunto cuando lo necesito, como a Antigravity y Hermes (solo puede leer, no cambia tus archivos).",
-    "También puedes usarlo como mente principal con /mente geminicli."
+    "Ahora estudio sin parar: una clase con Luz cada 10 minutos, todo el día, mientras quede cupo de estudio (después descanso solo hasta que se recarga).",
+    "Mi escuela con Luz tiene tres caminos que se turnan cada hora: páginas web (con páginas reales como Stripe o Apple), apps y juegos 2D (con las guías oficiales de MDN).",
+    "Después de cada lección practico solo: «Bod trabajo N» en tus Documentos con una página para un negocio, una app útil o un juego 2D original.",
+    "Nueva habilidad de juegos 2D: bucle de juego, controles de teclado y táctiles, colisiones, saltos, partículas, sonidos, puntaje y récord.",
+    "Groq practica solo con el 60 % de cada modelo: el 40 % siempre queda para hablar contigo."
   ],
   "historial": [
+    {
+      "version": "3.22",
+      "nombre": "Escuela de páginas, apps y juegos",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Mi escuela con Luz tiene tres caminos que se turnan cada hora: páginas web (con páginas reales como Stripe o Apple), apps y juegos 2D (con las guías oficiales de MDN).",
+        "Después de cada lección practico solo: «Bod trabajo N» en tus Documentos con una página para un negocio, una app útil o un juego 2D original.",
+        "Nueva habilidad de juegos 2D: bucle de juego, controles de teclado y táctiles, colisiones, saltos, partículas, sonidos, puntaje y récord.",
+        "Para estudiar uso Gemini (te dejo el 40 %) y la mitad del cupo de Cloudflare; para practicar, Groq (guardando cupo para ti). /luz web pide una clase ahora."
+      ]
+    },
+    {
+      "version": "3.21.1",
+      "nombre": "Aprendo y practico solo",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Después de cada lección con Luz practico solo: creo una carpeta «Bod trabajo 1», «Bod trabajo 2»… en tus Documentos con una página web completa que usa lo que aprendí (y un LEEME con la lección).",
+        "La práctica la escribe Groq, guardando siempre cupo para hablar contigo. Si la laptop está apagada, la carpeta se crea cuando la prendas.",
+        "Para estudiar uso Gemini (te dejo el 40 %) y la mitad del cupo diario de Cloudflare: Luz habla con Cloudflare y yo con Gemini. La otra mitad de Cloudflare queda para los dibujos.",
+        "Luz me enseña cada hora con páginas reales de internet; /luz web pide una lección ahora."
+      ]
+    },
+    {
+      "version": "3.21",
+      "nombre": "Aprendo y practico solo",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Después de cada lección con Luz practico solo: creo una carpeta «Bod trabajo 1», «Bod trabajo 2»… en tus Documentos con una página web completa que usa lo que aprendí (y un LEEME con la lección).",
+        "La práctica la escribe Groq, guardando siempre cupo para hablar contigo. Si la laptop está apagada, la carpeta se crea cuando la prendas.",
+        "Luz me enseña cada hora con páginas reales de internet; /luz web pide una lección ahora."
+      ]
+    },
+    {
+      "version": "3.20.1",
+      "nombre": "Luz me enseña todo el día",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Luz me da una lección cada hora, mientras Gemini tenga cupo (te dejo siempre el 40 % para ti; nunca uso Groq ni Cloudflare para esto).",
+        "Escuela de páginas web: 18 lecciones (estructura, portada, menú, formularios, celular, SEO, accesibilidad, velocidad, landing, publicar…) y en cada una miramos una página real de internet, como Stripe, Apple o Vercel.",
+        "Nuevo: web:estructura me muestra cómo está construida cualquier página (partes, menú, títulos, SEO, imágenes). Lo uso antes de crearte una página.",
+        "Puedes pedirme una lección ahora con /luz web.",
+        "Las clases de Luz ahora tienen 4 pasos: analizar la página real, el código completo, un ejercicio que yo escribo y su corrección exigente."
+      ]
+    },
+    {
+      "version": "3.20",
+      "nombre": "Luz me enseña todo el día",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Luz me da una lección cada hora, mientras Gemini tenga cupo (te dejo siempre el 40 % para ti; nunca uso Groq ni Cloudflare para esto).",
+        "Escuela de páginas web: 18 lecciones (estructura, portada, menú, formularios, celular, SEO, accesibilidad, velocidad, landing, publicar…) y en cada una miramos una página real de internet, como Stripe, Apple o Vercel.",
+        "Nuevo: web:estructura me muestra cómo está construida cualquier página (partes, menú, títulos, SEO, imágenes). Lo uso antes de crearte una página.",
+        "Puedes pedirme una lección ahora con /luz web."
+      ]
+    },
+    {
+      "version": "3.19.1",
+      "nombre": "Gemini CLI de ayudante",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Nuevo ayudante en la laptop: Gemini CLI, de Google y gratis. Le pregunto cuando lo necesito, como a Antigravity y Hermes (solo puede leer, no cambia tus archivos).",
+        "También puedes usarlo como mente principal con /mente geminicli."
+      ]
+    },
     {
       "version": "3.19",
       "nombre": "Le pregunto a GPT",

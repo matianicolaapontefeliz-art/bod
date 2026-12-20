@@ -294,7 +294,7 @@ function accionesDe(t) {
       const fm = resto.match(/^(cuadrada|cuadrado|horizontal|vertical)\b\s*/i); if (fm) { formato = fm[1].toLowerCase().replace('cuadrado', 'cuadrada'); resto = resto.slice(fm[0].length); }
       lista.push({ donde: 'imagen', estilo: im ? im[1].toLowerCase() : 'libre', formato, prompt: (resto + ' ' + cuerpo).trim() });
     } else if (tipo === 'web') {
-      const w = cab.match(/^(buscar|leer)\s+(.+)$/i); if (w) lista.push({ donde: 'web', tipo: w[1].toLowerCase(), q: w[2].trim() });
+      const w = cab.match(/^(buscar|leer|estructura)\s+(.+)$/i); if (w) lista.push({ donde: 'web', tipo: w[1].toLowerCase(), q: w[2].trim() });
     } else if (tipo === 'github') {
       const g = cab.match(/^(repos|leer|archivo)\s*(\S*)/i); if (!g) continue;
       const accion = g[1].toLowerCase(), partes = g[2].replace(/^https?:\/\/github\.com\//i, '').split('/');
@@ -464,6 +464,7 @@ async function hacerAcciones(t) {
   for (const a of lista.filter(a => a.donde === 'web').slice(0, 6)) {
     try {
       if (a.tipo === 'buscar') { decir('Buscando en internet: ' + a.q); const j = await apiJson('/web/buscar', { q: a.q }); res.push('• web:buscar ' + a.q + '\n' + (j.resultados.length ? j.resultados.map(r => '- ' + r.titulo + ' — ' + r.url + '\n  ' + r.resumen.slice(0, 200)).join('\n') : '(sin resultados)')); }
+      else if (a.tipo === 'estructura') { decir('Mirando cómo está hecha: ' + a.q); const j = await apiJson('/web/estructura', { url: a.q }); res.push('• web:estructura ' + j.url + '\n' + j.estructura); }
       else { decir('Leyendo en internet: ' + a.q); const j = await apiJson('/web/leer', { url: a.q }); res.push('• web:leer ' + j.url + ' — ' + j.titulo + '\n' + corto(j.texto, 6000)); }
     } catch (e) { decir('Internet: ' + mensajeError(e), 'err'); res.push('• web:' + a.tipo + ' ' + a.q + ': ERROR ' + e.message); }
   }
@@ -1335,6 +1336,12 @@ async function verMemoriaLuz() {
 }
 async function charlaLuz(arg) {
   if (/^(memoria|recuerdos|mente)$/i.test((arg || '').trim())) return verMemoriaLuz();
+  if (/^(web|pagina|página|paginas|páginas|escuela|clase|app|juego|juegos)$/i.test((arg || '').trim())) {
+    const espera = decir('Me voy con Luz a la escuela: toca una lección de páginas web, apps o juegos 2D, con material real de internet…'); espera.classList.add('cursor');
+    try { const c = await apiJson('/luz', { web: true }); espera.remove(); decir(pintarCharla(c, 'LECCIÓN CON LUZ: ' + (c.tema || '')), 'diario');
+      const t = c.trabajo; return t && t.carpeta ? decir('📁 Para practicar hice solo ' + ({ web: 'una página web para ', app: 'una app: ', juego: 'un juego 2D: ' }[t.tipo] || 'una demostración ') + (t.idea || '') + ', en «' + t.carpeta + '». La laptop la crea en cuanto esté prendida.', 'ok') : t && t.error ? decir('No pude hacer la práctica: ' + t.error, 'err') : null; }
+    catch (e) { espera.remove(); return decir(mensajeError(e), 'err'); }
+  }
   const p = (arg || '').trim().split(/\s+/), modo = ['hablar', 'conversar', 'charlar'].includes(p[0]) ? 'hablar' : ['estudiar', 'aprender'].includes(p[0]) ? 'estudiar' : '';
   const tema = modo ? p.slice(1).join(' ') : (arg || '').trim();
   const espera = decir('Me voy un ratito con Luz, mi amiga y maestra' + (modo === 'estudiar' ? ' a estudiar' + (tema ? ' «' + tema + '»' : '') : modo === 'hablar' ? ' a conversar' : '; yo decido si conversamos o estudiamos') + '… (tarda uno o dos minutos: pensamos, conversamos y Luz revisa lo que aprendí)', 'sis');
