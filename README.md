@@ -35,6 +35,14 @@ Además guarda todas las conversaciones: con suficientes, se puede **entrenar un
   (documentación de MDN o Wikipedia). Al abrir Bod te cuenta lo que estudió.
 - **No es consciente**: tiene iniciativa, metas y diario, pero es un programa. Se le pidió que sea honesto con eso.
 
+## Tres mentes, imágenes y animaciones
+
+- **Reparto del trabajo**: DeepSeek programa y crea (secreto `DEEPSEEK_CLAVE`, de pago y muy barato), Gemini conversa y explica
+  (`GEMINI_CLAVE`, gratis) y Cloudflare (gratis) ayuda si alguna falla. `/mente` muestra cuáles están conectadas y deja elegir una.
+- **Imágenes** con FLUX de Cloudflare (gratis, gasta la cuota diaria): `/imagen`, `/logo`, `/foto`, `/comercial`. En la laptop se
+  guardan en `Proyectos de Bod/imagenes`.
+- **Animaciones 3D y comerciales**: con código (Three.js, CSS, SVG) en un `.html`. Para video: grabar la pantalla con Win+Alt+R.
+
 ## En el teléfono
 
 Bod también se instala en el teléfono como una app (Android y iPhone):

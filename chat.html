@@ -50,6 +50,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
     #caja { font-size: 16px; } /* 16px: así el iPhone no hace zoom al escribir */
     .acc button { font-size: 15px; padding: 4px 0; }
   }
+  .foto { display: block; max-width: min(100%, 420px); border: 1px solid var(--linea); margin: 0 0 8px; }
   .acc { margin: -6px 0 12px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
   .acc button { background: none; border: 0; padding: 0; color: var(--amarillo); font: 13px var(--letra); cursor: pointer; }
   .acc button::before { content: '['; color: var(--gris); } .acc button::after { content: ']'; color: var(--gris); }
@@ -78,13 +79,111 @@ let VER = { version: '', novedades: [], historial: [] };
 const HOST = window.chrome && window.chrome.webview;
 const pendientes = new Map(); let sigId = 1;
 if (HOST) HOST.addEventListener('message', e => { const d = e.data || {}; const f = pendientes.get(d.id); if (f) { pendientes.delete(d.id); f(d); } });
-function alPrograma(msg) {
+function alPrograma(msg, espera = 15000) {
   if (!HOST) return Promise.resolve({ ok: false, error: 'Para guardar archivos abre Bod desde su programa (Asistente Bod).' });
-  return new Promise(res => { const id = sigId++; pendientes.set(id, res); HOST.postMessage({ ...msg, id }); setTimeout(() => { if (pendientes.delete(id)) res({ ok: false, error: 'El programa no respondió.' }); }, 15000); });
+  return new Promise(res => { const id = sigId++; pendientes.set(id, res); HOST.postMessage({ ...msg, id }); setTimeout(() => { if (pendientes.delete(id)) res({ ok: false, error: 'El programa no respondió.' }); }, espera); });
+}
+const RUTA_LARGA = /^[A-Za-z]:[\\/]/;
+/* ---------- Acciones: en la laptop (con ventana de permiso) y en GitHub (con botones) ---------- */
+function accionesDe(t) {
+  const lista = [], re = /```[ \t]*(archivo|carpeta|leer|comando|github|web|imagen):[ \t]*([^\n`]*)(?:\n([\s\S]*?))?\n?```/gi; let m;
+  while ((m = re.exec(t))) {
+    const tipo = m[1].toLowerCase(), cab = m[2].trim(), cuerpo = m[3] || '';
+    if (tipo === 'imagen') {
+      const im = cab.match(/^(logo|foto|comercial|libre)\b\s*(.*)$/i);
+      lista.push({ donde: 'imagen', estilo: im ? im[1].toLowerCase() : 'libre', prompt: ((im ? im[2] : cab) + ' ' + cuerpo).trim() });
+    } else if (tipo === 'web') {
+      const w = cab.match(/^(buscar|leer)\s+(.+)$/i); if (w) lista.push({ donde: 'web', tipo: w[1].toLowerCase(), q: w[2].trim() });
+    } else if (tipo === 'github') {
+      const g = cab.match(/^(repos|leer|archivo)\s*(\S*)/i); if (!g) continue;
+      const accion = g[1].toLowerCase(), partes = g[2].replace(/^https?:\/\/github\.com\//i, '').split('/');
+      lista.push({ donde: 'github', tipo: accion, repo: partes.slice(0, 2).join('/'), ruta: partes.slice(2).join('/'), contenido: cuerpo });
+    } else if (tipo !== 'archivo' || RUTA_LARGA.test(cab)) {
+      lista.push({ donde: 'pc', tipo, ruta: cab, contenido: tipo === 'comando' ? cuerpo.trim() : tipo === 'archivo' ? cuerpo : '' });
+    }
+  }
+  return lista;
+}
+/* ---------- Imágenes ---------- */
+async function crearImagen(prompt, estilo = 'libre') {
+  const l = decir('Dibujando ' + (estilo === 'logo' ? 'un logo' : estilo === 'foto' ? 'una foto' : estilo === 'comercial' ? 'una imagen de anuncio' : 'una imagen') + ': ' + prompt.slice(0, 140) + '…');
+  try {
+    const j = await apiJson('/imagen', { prompt, estilo });
+    const img = new Image(); img.src = j.imagen; img.alt = prompt; img.className = 'foto'; l.after(img);
+    const nombre = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + '-' + (estilo) + '-' + (sinAcentos(j.prompt || prompt).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'imagen') + '.jpg';
+    let ruta = '';
+    if (HOST) { const r = await alPrograma({ tipo: 'guardar', archivos: [{ ruta: 'imagenes/' + nombre, base64: j.imagen.split(',')[1] }] }); if (r.ok && r.archivos[0].ok) ruta = 'imagenes/' + nombre; }
+    img.after(botones([...(ruta ? [['abrir', () => abrir(ruta)], ['ver carpeta', () => abrir('imagenes')]] : []), ['descargar', () => { const x = document.createElement('a'); x.href = j.imagen; x.download = nombre; x.click(); }], ['otra versión', () => crearImagen(prompt, estilo)]]));
+    estado.msgs.push({ de: 'ok', texto: 'Imagen creada' + (ruta ? ' y guardada en Proyectos de Bod/' + ruta : '') + ': ' + prompt.slice(0, 200), t: Date.now() }); guardar(); abajo();
+    return { ok: true, ruta };
+  } catch (e) { decir(mensajeError(e), 'err'); return { ok: false, error: e.message }; }
+}
+const sinAcentos = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function preguntar(texto, opciones) {
+  return new Promise(res => {
+    const l = decir(texto);
+    const acc = botones(opciones.map((o, i) => [o, () => { acc.querySelectorAll('button').forEach(b => b.disabled = true); acc.style.opacity = .5; res(i); }]));
+    l.after(acc); abajo();
+  });
+}
+const corto = (t, n = 3000) => (t = String(t ?? '')).length > n ? t.slice(0, n) + '\n…(recortado)' : t;
+async function hacerAcciones(t) {
+  const lista = accionesDe(t); if (!lista.length) return null;
+  const pc = lista.filter(a => a.donde === 'pc'), gh = lista.filter(a => a.donde === 'github'), res = [];
+  for (const a of lista.filter(a => a.donde === 'imagen').slice(0, 4)) {
+    const r = await crearImagen(a.prompt, a.estilo);
+    res.push('• imagen:' + a.estilo + ' ' + a.prompt.slice(0, 120) + ': ' + (r.ok ? 'creada' + (r.ruta ? ' y guardada en Proyectos de Bod/' + r.ruta : '') : 'ERROR ' + r.error));
+  }
+  for (const a of lista.filter(a => a.donde === 'web').slice(0, 6)) {
+    try {
+      if (a.tipo === 'buscar') { decir('Buscando en internet: ' + a.q); const j = await apiJson('/web/buscar', { q: a.q }); res.push('• web:buscar ' + a.q + '\n' + (j.resultados.length ? j.resultados.map(r => '- ' + r.titulo + ' — ' + r.url + '\n  ' + r.resumen.slice(0, 200)).join('\n') : '(sin resultados)')); }
+      else { decir('Leyendo en internet: ' + a.q); const j = await apiJson('/web/leer', { url: a.q }); res.push('• web:leer ' + j.url + ' — ' + j.titulo + '\n' + corto(j.texto, 6000)); }
+    } catch (e) { decir('Internet: ' + mensajeError(e), 'err'); res.push('• web:' + a.tipo + ' ' + a.q + ': ERROR ' + e.message); }
+  }
+  if (pc.length) {
+    if (!HOST) res.push('Estás en el teléfono: no se pueden hacer acciones en la laptop desde aquí. Usa GitHub o pídele a Matías que lo haga en la computadora.');
+    else {
+      ponerEstado('esperando tu permiso…'); decir('Te pido permiso en la ventana de Windows…');
+      const r = await alPrograma({ tipo: 'acciones', acciones: pc.map(({ tipo, ruta, contenido }) => ({ tipo, ruta, contenido })) }, 20 * 60 * 1000);
+      ponerEstado();
+      if (!r.ok) { decir(r.error, 'err'); res.push('Error: ' + r.error); }
+      else if (!r.permiso) { decir('No diste permiso: no hice nada.', 'err'); res.push('Matías NO dio permiso: no se hizo nada. No lo repitas igual; pregúntale qué prefiere.'); }
+      else for (const x of r.resultados) {
+        const nombre = { carpeta: 'carpeta', archivo: 'archivo', leer: 'leer', comando: 'comando' }[x.tipo] + ' ' + x.ruta;
+        decir((x.ok ? '' : 'falló: ') + nombre + (x.tipo === 'comando' && x.ok ? ' (código ' + x.codigo + ')' : '') + (x.ok ? '' : ' — ' + x.error), x.ok ? 'ok' : 'err');
+        res.push('• ' + nombre + ': ' + (x.ok ? (x.tipo === 'comando' ? 'código ' + x.codigo + '\n' : '') + corto(x.salida, x.tipo === 'leer' ? 6000 : 2500) : 'ERROR: ' + x.error));
+      }
+    }
+  }
+  const cambios = [];
+  for (const a of gh) {
+    try {
+      if (a.tipo === 'repos') { const j = await apiJson('/github/repos'); decir('Miré tus repositorios de GitHub (' + j.repos.length + ').'); res.push('• github:repos\n' + j.repos.map(r => r.nombre + (r.privado ? ' (privado)' : '') + ' — ' + (r.descripcion || '').slice(0, 80)).join('\n')); }
+      else if (a.tipo === 'leer') { const j = await apiJson('/github/leer', { repo: a.repo, ruta: a.ruta }); decir('Leí en GitHub: ' + a.repo + '/' + a.ruta); res.push('• github:leer ' + a.repo + '/' + a.ruta + '\n' + (j.tipo === 'carpeta' ? j.archivos.map(x => (x.tipo === 'carpeta' ? '[carpeta] ' : '') + x.nombre).join('\n') : corto(j.contenido, 6000))); }
+      else if (a.tipo === 'archivo') cambios.push(a);
+    } catch (e) { decir('GitHub: ' + mensajeError(e), 'err'); res.push('• github:' + a.tipo + ' ' + a.repo + '/' + a.ruta + ': ERROR ' + e.message); }
+  }
+  if (cambios.length) {
+    const op = await preguntar('Bod quiere cambiar en GitHub (hace un commit en la rama principal):\n' + cambios.map(a => '  • ' + a.repo + ' → ' + a.ruta + ' (' + a.contenido.length + ' letras)').join('\n') + '\n¿Le das permiso?', ['Sí, hacer los cambios', 'No']);
+    if (op !== 0) { decir('No diste permiso: no cambié nada en GitHub.', 'err'); res.push('Matías NO dio permiso para cambiar GitHub: no se hizo nada.'); }
+    else for (const a of cambios) {
+      try {
+        const j = await apiJson('/github/escribir', { repo: a.repo, ruta: a.ruta, contenido: a.contenido });
+        const l = decir('GitHub: ' + (j.nuevo ? 'creé ' : 'actualicé ') + a.repo + '/' + j.ruta, 'ok');
+        l.after(botones([...(j.commit ? [['ver el cambio', () => open(j.commit, '_blank')]] : []), ['deshacer', async ev => {
+          ev.target.disabled = true;
+          try { if (j.nuevo) await apiJson('/github/borrar', { repo: a.repo, ruta: a.ruta }); else if (j.anterior != null) await apiJson('/github/escribir', { repo: a.repo, ruta: a.ruta, contenido: j.anterior, mensaje: 'Bod deshace el cambio en ' + j.ruta }); else throw new Error('No guardé la versión anterior (era muy grande).'); decir('Deshice el cambio en ' + j.ruta + '.', 'ok'); }
+          catch (e) { decir('No pude deshacer: ' + mensajeError(e), 'err'); }
+        }]]));
+        res.push('• github:archivo ' + a.repo + '/' + a.ruta + ': ' + (j.nuevo ? 'creado' : 'actualizado') + ' (commit hecho)');
+      } catch (e) { decir('GitHub: ' + mensajeError(e), 'err'); res.push('• github:archivo ' + a.repo + '/' + a.ruta + ': ERROR ' + e.message); }
+    }
+  }
+  return res.length ? res.join('\n\n').slice(0, 7500) : null;
 }
 function archivosDe(t) {
   const lista = [], re = /```[ \t]*archivo:[ \t]*([^\n`]+)\n([\s\S]*?)\n?```/gi; let m;
-  while ((m = re.exec(t))) { const ruta = m[1].trim().replace(/\\/g, '/').replace(/^\/+/, ''); if (ruta) lista.push({ ruta, contenido: m[2] }); }
+  while ((m = re.exec(t))) { if (RUTA_LARGA.test(m[1].trim())) continue; /* C:\... = acción con permiso, no va a su carpeta */ const ruta = m[1].trim().replace(/\\/g, '/').replace(/^\/+/, ''); if (ruta) lista.push({ ruta, contenido: m[2] }); }
   const unicos = new Map(); for (const a of lista) unicos.set(a.ruta.toLowerCase(), a); return [...unicos.values()];
 }
 function botones(lista) {
@@ -141,7 +240,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 function formatear(t) {
   const partes = String(t).split(/```/);
   return partes.map((p, i) => {
-    if (i % 2) { const m = p.match(/^([^\n`]*)\n?([\s\S]*)$/); const len = m[1].trim(); return `<pre><span class="len">${esc(/^archivo:/i.test(len) ? '📄 ' + len.slice(8).trim() : len)}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; }
+    if (i % 2) { const m = p.match(/^([^\n`]*)\n?([\s\S]*)$/); const len = m[1].trim(), ic = { archivo: '📄 ', carpeta: '📁 ', leer: '👁 ', comando: '▶ ', github: '⎇ ', web: '🌐 ', imagen: '🖼 ' }, tm = len.match(/^(archivo|carpeta|leer|comando|github|web|imagen):\s*(.*)$/i); return `<pre><span class="len">${esc(tm ? ic[tm[1].toLowerCase()] + (/github|web|imagen/i.test(tm[1]) ? tm[1].toLowerCase() + ' ' : '') + tm[2] : len)}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; }
     return esc(p).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)/g, '$1<i>$2</i>').replace(/^#{1,4}\s+(.+)$/gm, '<h>$1</h>');
   }).join('');
 }
@@ -162,7 +261,7 @@ function pintarTodo() {
 │  y todo lo que me enseñes.                   │
 │  /ayuda para ver los comandos                │
 └──────────────────────────────────────────────┘</div>`;
-  for (const m of estado.msgs) m.de === 'yo' ? linea('yo', esc(m.texto)) : linea(m.de === 'bod' ? 'bod' : m.de, m.de === 'bod' ? formatear(m.texto) : esc(m.texto), m.meta);
+  for (const m of estado.msgs) m.interno ? linea('sis', 'resultados de mis acciones') : m.de === 'yo' ? linea('yo', esc(m.texto)) : linea(m.de === 'bod' ? 'bod' : m.de, m.de === 'bod' ? formatear(m.texto) : esc(m.texto), m.meta);
   if (!estado.msgs.length) decir(saludo() + ' ¿Qué vamos a aprender o crear hoy?', 'bod');
 }
 function saludo() { const h = new Date().getHours(); return h < 5 ? '¡Buenas noches, Matías!' : h < 12 ? '¡Buenos días, Matías!' : h < 19 ? '¡Buenas tardes, Matías!' : '¡Buenas noches, Matías!'; }
@@ -188,12 +287,12 @@ function mensajeError(e) {
 /* ---------- Conversar ---------- */
 async function conversar(texto, op = {}) {
   const historial = estado.msgs.filter(m => m.de === 'yo' || m.de === 'bod').slice(-12).map(m => ({ rol: m.de, texto: m.texto }));
-  estado.msgs.push({ de: 'yo', texto, t: Date.now() }); guardar(); linea('yo', esc(texto));
+  estado.msgs.push({ de: 'yo', texto, t: Date.now(), ...(op.interno ? { interno: true } : {}) }); guardar(); op.interno ? linea('sis', 'Le paso a Bod los resultados para que siga…') : linea('yo', esc(texto));
   const d = linea('bod cursor', ''); let todo = '', modelo = '', memorias = '', habil = '';
   ocupado = true; ponerEstado('pensando…');
   const ctl = new AbortController(); parar = () => ctl.abort();
   try {
-    const r = await fetch(CFG.servidor.replace(/\/+$/, '') + '/chat', { method: 'POST', signal: ctl.signal, headers: { Authorization: 'Bearer ' + CFG.clave, 'Content-Type': 'application/json' }, body: JSON.stringify({ chat: estado.chat, mensaje: texto, historial, habilidad: estado.habilidad || '', autonomo: op.autonomo || null }) });
+    const r = await fetch(CFG.servidor.replace(/\/+$/, '') + '/chat', { method: 'POST', signal: ctl.signal, headers: { Authorization: 'Bearer ' + CFG.clave, 'Content-Type': 'application/json' }, body: JSON.stringify({ chat: estado.chat, mensaje: texto, historial, dispositivo: HOST ? 'pc' : 'telefono', mente: estado.mente || '', habilidad: estado.habilidad || '', autonomo: op.autonomo || null }) });
     if (!r.ok) { const j = await r.json().catch(() => ({})); const e = new Error(j.error || 'Error ' + r.status); e.datos = j; throw e; }
     modelo = r.headers.get('X-Bod-Modelo') || ''; memorias = r.headers.get('X-Bod-Memorias') || ''; habil = r.headers.get('X-Bod-Habilidad') || '';
     if ((r.headers.get('Content-Type') || '').includes('event-stream')) {
@@ -210,6 +309,13 @@ async function conversar(texto, op = {}) {
     d.classList.remove('cursor'); if (meta) { const x = document.createElement('div'); x.className = 'meta'; x.textContent = meta; d.after(x); }
     ocupado = false; await guardarArchivos(todo, !op.autonomo);
     if (++estado.desdeRepaso >= 8) repasar(true); /* cada tanto, guarda lo importante de la charla */
+    /* Si pidió acciones: se hacen (con permiso) y los resultados vuelven a Bod para que siga, como un programador */
+    const resultados = cancelado ? null : await hacerAcciones(todo);
+    if (resultados && !cancelado) {
+      if ((op.ronda || 0) >= 8) { decir('Llevo 8 rondas de acciones seguidas: paro aquí. Dime si sigo.'); return todo; }
+      parar = null; const siguiente = await conversar('RESULTADOS DE TUS ACCIONES:\n' + resultados, { ...op, interno: true, ronda: (op.ronda || 0) + 1 });
+      return siguiente || todo;
+    }
     return todo;
   } catch (e) {
     d.remove();
@@ -258,6 +364,10 @@ const AYUDA = `Comandos:
   /habilidad <nombre> uso esa habilidad siempre (auto = elijo yo, ninguna = sin)
   /estudia            estudio algo ahora por mi cuenta
   /diario             lo que he escrito en mi diario y mis metas
+  (en la laptop puedo crear carpetas, escribir archivos, leer e instalar cosas: siempre te pido permiso)
+  /github             tus repositorios de GitHub (puedo programar en ellos con tu permiso)
+  /imagen <idea>      hago una imagen (también /logo, /foto, /comercial)
+  /mente [nombre]     quién piensa: auto (cada una lo suyo), deepseek, gemini o cloudflare
   /aprende <algo>     me enseñas algo y lo guardo para siempre
                       (también: «aprende que…», «recuerda que…»)
   /leer               leo archivos de tu computadora (código, notas, documentos)
@@ -323,6 +433,19 @@ async function comando(t) {
   if (cmd === 'proyectos' || cmd === 'carpeta') return HOST ? abrir('') : decir('La carpeta «Proyectos de Bod» está en la computadora. Aquí en el teléfono te dejo ver o descargar cada archivo.');
   if (cmd === 'telefono' || cmd === 'teléfono' || cmd === 'movil' || cmd === 'móvil' || cmd === 'celular') return conectarTelefono();
   if (cmd === 'instalar') return instalarApp();
+  if (['imagen', 'foto', 'logo', 'comercial', 'dibuja'].includes(cmd)) return arg ? crearImagen(arg, { imagen: 'libre', dibuja: 'libre' }[cmd] || cmd) : decir('Dime qué hago: /' + cmd + ' un robot amable', 'err');
+  if (cmd === 'mente' || cmd === 'mentes') {
+    const n = arg.toLowerCase();
+    if (['deepseek', 'gemini', 'cloudflare'].includes(n)) { estado.mente = n; guardar(); return decir('Listo: ' + n + ' piensa primero (si falla, ayudan las otras). /mente auto para repartir el trabajo.', 'ok'); }
+    if (n === 'auto' || n === 'todas') { estado.mente = ''; guardar(); return decir('Listo: cada mente hace lo que mejor sabe. DeepSeek programa y crea, Gemini conversa y explica, Cloudflare ayuda si alguna falla.', 'ok'); }
+    try { const j = await apiJson('/estado'); const m = j.mentes || {};
+      decir('Mis mentes:\n  cloudflare  ' + (m.cloudflare ? 'conectada (gratis)' : '—') + '\n  gemini      ' + (m.gemini ? 'conectada (gratis)' : 'sin conectar') + '\n  deepseek    ' + (m.deepseek ? 'conectada (de pago, muy barata)' : 'sin conectar') + '\nAhora: ' + (estado.mente ? estado.mente + ' primero' : 'auto: DeepSeek programa y crea, Gemini conversa y explica, Cloudflare de respaldo') + '.\nCambiar: /mente auto | deepseek | gemini | cloudflare');
+    } catch (e) { decir(mensajeError(e), 'err'); } return;
+  }
+  if (cmd === 'github') {
+    try { const j = await apiJson('/github/repos'); decir('Tus repositorios de GitHub:\n' + j.repos.map(r => '  ' + r.nombre + (r.privado ? '  (privado)' : '')).join('\n') + '\nPídeme cosas como: «en mi repo bod, agrega un botón al chat».'); }
+    catch (e) { decir(e.datos && e.datos.sinGithub ? 'GitHub todavía no está conectado. Hace falta una llave de GitHub en el servidor.' : mensajeError(e), 'err'); } return;
+  }
   if (cmd === 'dispositivos' || cmd === 'telefonos' || cmd === 'teléfonos') {
     const q = arg.match(/^quitar\s+(\d+)$/i);
     try {

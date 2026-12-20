@@ -1,13 +1,34 @@
 {
-  "version": "2.4",
-  "nombre": "Bod en el teléfono",
+  "version": "2.6",
+  "nombre": "Tres mentes, imágenes y animaciones",
   "fecha": "2026-12-20",
   "novedades": [
-    "Me puedes instalar en el teléfono como una app: escribe /telefono en la computadora y escanea el código QR",
-    "Cada teléfono tiene su propia llave; con /dispositivos ves cuáles están conectados y puedes quitar uno",
-    "En el teléfono, los archivos que creo se pueden ver o descargar"
+    "Tres mentes que se reparten el trabajo: DeepSeek programa y crea, Gemini conversa y explica, Cloudflare ayuda si alguna falla (/mente)",
+    "Hago imágenes, fotos, logos y anuncios: /imagen, /logo, /foto, /comercial (se guardan solas en Proyectos de Bod/imagenes)",
+    "Animaciones 3D y comerciales con código (Three.js) que se ven en el navegador"
   ],
   "historial": [
+    {
+      "version": "2.5",
+      "nombre": "Manos en la laptop, GitHub e internet",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "En la laptop puedo crear carpetas, escribir archivos donde me digas, leer tus proyectos e instalar programas: antes de cada cosa te pido permiso con una ventana de Windows",
+        "Trabajo como un programador: hago algo, veo el resultado y sigo hasta terminar",
+        "Puedo programar en tus repositorios de GitHub (desde la laptop o el teléfono), con tu permiso y con botón para deshacer",
+        "Tengo acceso a internet: busco y leo páginas yo solo cuando lo necesito"
+      ]
+    },
+    {
+      "version": "2.4",
+      "nombre": "Bod en el teléfono",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Me puedes instalar en el teléfono como una app: escribe /telefono en la computadora y escanea el código QR",
+        "Cada teléfono tiene su propia llave; con /dispositivos ves cuáles están conectados y puedes quitar uno",
+        "En el teléfono, los archivos que creo se pueden ver o descargar"
+      ]
+    },
     {
       "version": "2.3",
       "nombre": "Mente de respaldo (Gemini)",

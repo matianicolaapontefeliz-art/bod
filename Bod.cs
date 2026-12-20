@@ -3,6 +3,7 @@
 // El chat (chat.html) va junto al programa; el cerebro y la memoria de Bod están en su servidor de Cloudflare.
 // La dirección del servidor y la clave se leen de %LOCALAPPDATA%\Bod\config.json (nunca van en el código).
 // Bod puede crear archivos solo, pero ÚNICAMENTE dentro de Documentos\Proyectos de Bod, y nunca programas (.exe, .bat, .ps1…).
+// Fuera de esa carpeta (crear carpetas, escribir, leer, ejecutar comandos) SIEMPRE pregunta antes con una ventana de Windows.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -12,6 +13,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -120,6 +122,24 @@ namespace Bod
                     string tipo = m.ContainsKey("tipo") ? m["tipo"] as string : "";
                     if (tipo == "guardar") { resp["archivos"] = Guardar(m.ContainsKey("archivos") ? m["archivos"] as IEnumerable : null); resp["ok"] = true; }
                     else if (tipo == "abrir") { AbrirEnCarpeta(m.ContainsKey("ruta") ? m["ruta"] as string : ""); resp["ok"] = true; }
+                    else if (tipo == "acciones")
+                    {
+                        // Acciones en la laptop: primero el permiso (ventana de Windows), después se hacen sin congelar la ventana
+                        var lista = Acciones(m.ContainsKey("acciones") ? m["acciones"] as IEnumerable : null);
+                        object idMsg = resp["id"];
+                        if (lista.Count == 0) { resp["ok"] = false; resp["error"] = "No entendí las acciones."; }
+                        else if (!PedirPermiso(lista)) { resp["ok"] = true; resp["permiso"] = false; }
+                        else
+                        {
+                            Task.Factory.StartNew(() => Hacer(lista)).ContinueWith(t =>
+                            {
+                                var fin = new Dictionary<string, object>();
+                                fin["id"] = idMsg; fin["ok"] = true; fin["permiso"] = true; fin["resultados"] = t.Result;
+                                w.PostWebMessageAsJson(js.Serialize(fin));
+                            }, TaskScheduler.FromCurrentSynchronizationContext());
+                            return;
+                        }
+                    }
                     else { resp["ok"] = false; resp["error"] = "No sé hacer eso."; }
                 }
                 catch (Exception ex) { resp["ok"] = false; resp["error"] = ex.Message; }
@@ -139,6 +159,128 @@ namespace Bod
             };
             // Descargas (/exportar): a la carpeta Descargas sin preguntar
             w.DownloadStarting += (s, e) => { e.Handled = false; };
+        }
+
+        // ---------- Acciones fuera de su carpeta (siempre con permiso) ----------
+        class Accion { public string Tipo, Ruta, Contenido; }
+
+        List<Accion> Acciones(IEnumerable datos)
+        {
+            var lista = new List<Accion>();
+            if (datos == null) return lista;
+            foreach (object o in datos)
+            {
+                var a = o as Dictionary<string, object>; if (a == null) continue;
+                var x = new Accion();
+                x.Tipo = a.ContainsKey("tipo") ? a["tipo"] as string : "";
+                x.Ruta = (a.ContainsKey("ruta") ? a["ruta"] as string : "") ?? "";
+                x.Contenido = a.ContainsKey("contenido") ? a["contenido"] as string : "";
+                x.Ruta = x.Ruta.Trim().Replace('/', '\\');
+                if ((x.Tipo == "carpeta" || x.Tipo == "archivo" || x.Tipo == "leer" || x.Tipo == "comando") && lista.Count < 30) lista.Add(x);
+            }
+            return lista;
+        }
+
+        static string Corto(string t, int n) { t = (t ?? "").Replace("\r", ""); return t.Length <= n ? t : t.Substring(0, n) + "…"; }
+
+        bool PedirPermiso(List<Accion> lista)
+        {
+            var sb = new StringBuilder("Bod quiere hacer esto en tu computadora:\n\n");
+            bool peligro = false; int n = 1;
+            foreach (var a in lista)
+            {
+                if (a.Tipo == "carpeta") sb.Append(n + ". Crear la carpeta:\n    " + a.Ruta + "\n");
+                else if (a.Tipo == "archivo") sb.Append(n + ". " + (File.Exists(a.Ruta) ? "REEMPLAZAR" : "Crear") + " el archivo:\n    " + a.Ruta + "  (" + (a.Contenido ?? "").Length + " letras)\n");
+                else if (a.Tipo == "leer") sb.Append(n + ". Leer:\n    " + a.Ruta + "\n");
+                else if (a.Tipo == "comando")
+                {
+                    sb.Append(n + ". Ejecutar en " + a.Ruta + ":\n    " + Corto(a.Contenido, 400).Replace("\n", "\n    ") + "\n");
+                    if (System.Text.RegularExpressions.Regex.IsMatch(a.Contenido ?? "", @"(?i)\b(remove-item|rm|rmdir|del|erase|rd|format|diskpart|reg\s+delete|shutdown|restart-computer|stop-computer|set-executionpolicy|invoke-webrequest|iwr|curl|wget|start-bitstransfer)\b")) peligro = true;
+                }
+                n++;
+            }
+            if (peligro) sb.Append("\n⚠ OJO: hay un comando que BORRA, descarga de internet o cambia el sistema. Revísalo bien.\n");
+            sb.Append("\n¿Le das permiso?");
+            return MessageBox.Show(this, sb.ToString(), "Asistente Bod pide permiso", MessageBoxButtons.YesNo, peligro ? MessageBoxIcon.Warning : MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        }
+
+        static string RutaCompleta(string r)
+        {
+            if (string.IsNullOrEmpty(r) || !Path.IsPathRooted(r) || r.StartsWith("\\\\") || r.Length < 3 || r[1] != ':') throw new Exception("la ruta debe ser completa, por ejemplo C:\\Users\\...");
+            return Path.GetFullPath(r);
+        }
+
+        List<Dictionary<string, object>> Hacer(List<Accion> lista)
+        {
+            var res = new List<Dictionary<string, object>>();
+            foreach (var a in lista)
+            {
+                var r = new Dictionary<string, object>(); r["tipo"] = a.Tipo; r["ruta"] = a.Ruta;
+                try
+                {
+                    string full = RutaCompleta(a.Ruta);
+                    if (a.Tipo == "carpeta") { Directory.CreateDirectory(full); r["salida"] = "carpeta lista"; }
+                    else if (a.Tipo == "archivo")
+                    {
+                        if ((a.Contenido ?? "").Length > 3000000) throw new Exception("archivo muy grande");
+                        Directory.CreateDirectory(Path.GetDirectoryName(full));
+                        File.WriteAllText(full, a.Contenido ?? "", new UTF8Encoding(false)); r["salida"] = "guardado";
+                    }
+                    else if (a.Tipo == "leer")
+                    {
+                        if (Directory.Exists(full))
+                        {
+                            var sb = new StringBuilder(); int n = 0;
+                            foreach (var d in Directory.GetDirectories(full)) { if (n++ >= 200) break; sb.Append("[carpeta] " + Path.GetFileName(d) + "\n"); }
+                            foreach (var f in Directory.GetFiles(full)) { if (n++ >= 300) break; sb.Append(Path.GetFileName(f) + "  (" + new FileInfo(f).Length + " bytes)\n"); }
+                            r["salida"] = sb.Length > 0 ? sb.ToString() : "(carpeta vacía)";
+                        }
+                        else if (File.Exists(full))
+                        {
+                            if (new FileInfo(full).Length > 300000) throw new Exception("archivo muy grande para leerlo");
+                            string t = File.ReadAllText(full);
+                            if (t.IndexOf('\0') >= 0) throw new Exception("no es un archivo de texto");
+                            r["salida"] = t;
+                        }
+                        else throw new Exception("no existe");
+                    }
+                    else if (a.Tipo == "comando")
+                    {
+                        if (!Directory.Exists(full)) throw new Exception("la carpeta no existe");
+                        int codigo; r["salida"] = Ejecutar(a.Contenido ?? "", full, out codigo); r["codigo"] = codigo;
+                    }
+                    r["ok"] = true;
+                }
+                catch (Exception ex) { r["ok"] = false; r["error"] = ex.Message; }
+                res.Add(r);
+            }
+            return res;
+        }
+
+        static string Ejecutar(string comando, string carpeta, out int codigo)
+        {
+            var info = new ProcessStartInfo("powershell.exe")
+            {
+                Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command -",
+                WorkingDirectory = carpeta, UseShellExecute = false, CreateNoWindow = true,
+                RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+            };
+            var salida = new StringBuilder();
+            using (var p = new Process { StartInfo = info })
+            {
+                p.OutputDataReceived += (s, e) => { if (e.Data != null) lock (salida) { if (salida.Length < 20000) salida.Append(e.Data + "\n"); } };
+                p.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (salida) { if (salida.Length < 20000) salida.Append(e.Data + "\n"); } };
+                p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine();
+                p.StandardInput.WriteLine("[Console]::OutputEncoding = [Text.Encoding]::UTF8; $ProgressPreference = 'SilentlyContinue'");
+                p.StandardInput.WriteLine(comando);
+                p.StandardInput.Close();
+                if (!p.WaitForExit(10 * 60 * 1000)) { try { Process.Start(new ProcessStartInfo("taskkill", "/T /F /PID " + p.Id) { CreateNoWindow = true, UseShellExecute = false }); } catch { } codigo = -1; return salida + "\n(Se pasó de 10 minutos y lo detuve.)"; }
+                p.WaitForExit();
+                codigo = p.ExitCode;
+            }
+            string t = salida.ToString().Trim();
+            return t.Length > 0 ? t : "(terminó sin mostrar nada)";
         }
 
         // Convierte «proyecto/index.html» en una ruta real, y se asegura de que quede DENTRO de la carpeta de Bod
@@ -162,16 +304,19 @@ namespace Bod
                 var r = new Dictionary<string, object>();
                 string rel = a.ContainsKey("ruta") ? a["ruta"] as string : "";
                 string contenido = a.ContainsKey("contenido") ? a["contenido"] as string : null;
+                string base64 = a.ContainsKey("base64") ? a["base64"] as string : null; // imágenes
                 r["ruta"] = rel;
                 try
                 {
                     if (hechos.Count >= 60) throw new Exception("demasiados archivos de una vez");
-                    if (contenido == null || contenido.Length > 3000000) throw new Exception("contenido vacío o muy grande");
+                    if (base64 == null && (contenido == null || contenido.Length > 3000000)) throw new Exception("contenido vacío o muy grande");
+                    if (base64 != null && base64.Length > 20000000) throw new Exception("imagen muy grande");
                     string full = RutaSegura(rel);
                     if (string.IsNullOrEmpty(rel) || rel.EndsWith("/") || PROHIBIDAS.Contains(Path.GetExtension(full))) throw new Exception("no puedo crear ese tipo de archivo");
                     r["nuevo"] = !File.Exists(full);
                     Directory.CreateDirectory(Path.GetDirectoryName(full));
-                    File.WriteAllText(full, contenido, new UTF8Encoding(false));
+                    if (base64 != null) File.WriteAllBytes(full, Convert.FromBase64String(base64));
+                    else File.WriteAllText(full, contenido, new UTF8Encoding(false));
                     r["ok"] = true;
                 }
                 catch (Exception ex) { r["ok"] = false; r["error"] = ex.Message; }

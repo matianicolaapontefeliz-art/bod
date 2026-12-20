@@ -73,6 +73,105 @@ async function usarVinculo(req, env, h) {
   return json({ clave: token }, 200, h);
 }
 
+/* ---------- GitHub: Bod programa en los repositorios de Matías (escribir solo con su permiso, desde el chat) ---------- */
+const GH = 'https://api.github.com';
+async function gh(env, ruta, opciones = {}) {
+  const r = await fetch(GH + ruta, { ...opciones, headers: { Authorization: 'Bearer ' + env.GITHUB_TOKEN, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'AsistenteBod', ...(opciones.body ? { 'Content-Type': 'application/json' } : {}) } });
+  const j = r.status === 204 ? {} : await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(r.status === 404 ? 'No encontré eso en GitHub (o la llave no tiene permiso para ese repositorio).' : r.status === 401 ? 'La llave de GitHub no sirve o venció.' : r.status === 403 ? 'GitHub no me dejó: ' + (j.message || 'sin permiso') : (j.message || 'GitHub respondió ' + r.status)); e.estado = r.status; throw e; }
+  return j;
+}
+const b64aTexto = b => new TextDecoder().decode(Uint8Array.from(atob(String(b).replace(/\s/g, '')), c => c.charCodeAt(0)));
+const textoAb64 = t => { const b = new TextEncoder().encode(t); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+const rutaGh = r => String(r || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').split('/').filter(x => x && x !== '..' && x !== '.').map(encodeURIComponent).join('/');
+function repoValido(r) { r = texto(r, 140); if (!/^[\w.-]+\/[\w.-]+$/.test(r)) throw new Error('El repositorio debe ser dueño/nombre, por ejemplo matianicolaapontefeliz-art/bod.'); return r; }
+async function github(url, req, env, h) {
+  if (!env.GITHUB_TOKEN) return json({ error: 'GitHub no está conectado todavía (falta la llave GITHUB_TOKEN en el servidor).', sinGithub: true }, 400, h);
+  const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+  try {
+    if (url.pathname === '/github/repos') {
+      const repos = await gh(env, '/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator');
+      return json({ repos: repos.map(r => ({ nombre: r.full_name, privado: r.private, rama: r.default_branch, actualizado: r.pushed_at, descripcion: r.description || '' })) }, 200, h);
+    }
+    const repo = repoValido(b.repo), ruta = rutaGh(b.ruta);
+    if (url.pathname === '/github/leer') {
+      const j = await gh(env, `/repos/${repo}/contents/${ruta}`);
+      if (Array.isArray(j)) return json({ tipo: 'carpeta', ruta, archivos: j.map(x => ({ nombre: x.name, tipo: x.type === 'dir' ? 'carpeta' : 'archivo', tam: x.size })) }, 200, h);
+      if (j.size > 400000) return json({ error: 'Ese archivo es muy grande para leerlo (' + Math.round(j.size / 1024) + ' KB).' }, 413, h);
+      return json({ tipo: 'archivo', ruta, contenido: b64aTexto(j.content || ''), sha: j.sha }, 200, h);
+    }
+    if (url.pathname === '/github/escribir') {
+      if (!ruta) throw new Error('Falta la ruta del archivo.');
+      const contenido = String(b.contenido ?? ''); if (contenido.length > 900000) throw new Error('El archivo es muy grande.');
+      let anterior = null, sha;
+      try { const a = await gh(env, `/repos/${repo}/contents/${ruta}`); if (Array.isArray(a)) throw new Error('Esa ruta es una carpeta.'); sha = a.sha; anterior = a.size <= 400000 ? b64aTexto(a.content || '') : null; } catch (e) { if (e.estado !== 404) throw e; }
+      const j = await gh(env, `/repos/${repo}/contents/${ruta}`, { method: 'PUT', body: JSON.stringify({ message: texto(b.mensaje, 200) || (sha ? 'Bod actualiza ' : 'Bod crea ') + decodeURIComponent(ruta), content: textoAb64(contenido), ...(sha ? { sha } : {}) }) });
+      return json({ ok: true, nuevo: !sha, anterior, commit: j.commit?.html_url || '', ruta: decodeURIComponent(ruta) }, 200, h);
+    }
+    if (url.pathname === '/github/borrar') {
+      const a = await gh(env, `/repos/${repo}/contents/${ruta}`);
+      await gh(env, `/repos/${repo}/contents/${ruta}`, { method: 'DELETE', body: JSON.stringify({ message: 'Bod deshace: borra ' + decodeURIComponent(ruta), sha: a.sha }) });
+      return json({ ok: true }, 200, h);
+    }
+  } catch (e) { return json({ error: e.message }, e.estado && e.estado < 500 ? 400 : 502, h); }
+  return json({ error: 'No existe.' }, 404, h);
+}
+
+/* ---------- Internet: Bod busca y lee páginas mientras trabaja (solo lectura, no guarda en la memoria) ---------- */
+async function web(url, req, env, h) {
+  const b = await req.json().catch(() => ({}));
+  try {
+    if (url.pathname === '/web/leer') {
+      let u; try { u = new URL(texto(b.url, 2000)); } catch (e) { throw new Error('Esa dirección no es válida.'); }
+      if (!/^https?:$/.test(u.protocol)) throw new Error('Solo direcciones http o https.');
+      const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AsistenteBod/2.5)', Accept: 'text/html,text/plain,application/json,*/*' }, redirect: 'follow' });
+      if (!r.ok) throw new Error('La página respondió ' + r.status + '.');
+      const tipo = r.headers.get('content-type') || ''; if (!/text|json|xml|markdown|javascript/.test(tipo)) throw new Error('No es una página de texto (' + tipo + ').');
+      let t = (await r.text()).slice(0, 800000); const titulo = (t.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1]?.trim() || u.href;
+      if (/html/.test(tipo)) t = htmlATexto(t);
+      return json({ titulo, url: r.url || u.href, texto: t.slice(0, 20000) }, 200, h);
+    }
+    if (url.pathname === '/web/buscar') {
+      const q = texto(b.q, 200); if (!q) throw new Error('¿Qué busco?');
+      const resultados = [];
+      const pedir = async (u, f) => { try { const r = await fetch(u, { headers: UA }); if (r.ok) f(await r.json()); } catch (e) { console.log('buscar', e.message); } };
+      await Promise.all([
+        pedir('https://es.wikipedia.org/w/api.php?format=json&action=query&list=search&srlimit=4&srsearch=' + encodeURIComponent(q), j => (j.query?.search || []).forEach(x => resultados.push({ titulo: x.title + ' (Wikipedia)', url: 'https://es.wikipedia.org/wiki/' + encodeURIComponent(x.title.replace(/ /g, '_')), resumen: htmlATexto(x.snippet) }))),
+        pedir('https://en.wikipedia.org/w/api.php?format=json&action=query&list=search&srlimit=3&srsearch=' + encodeURIComponent(q), j => (j.query?.search || []).forEach(x => resultados.push({ titulo: x.title + ' (Wikipedia en inglés)', url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(x.title.replace(/ /g, '_')), resumen: htmlATexto(x.snippet) }))),
+        pedir('https://developer.mozilla.org/api/v1/search?locale=es&size=4&q=' + encodeURIComponent(q), j => (j.documents || []).slice(0, 4).forEach(x => resultados.push({ titulo: x.title + ' (MDN)', url: 'https://developer.mozilla.org' + x.mdn_url, resumen: x.summary || '' }))),
+        pedir('https://api.github.com/search/repositories?per_page=3&q=' + encodeURIComponent(q), j => (j.items || []).forEach(x => resultados.push({ titulo: x.full_name + ' (GitHub, ' + x.stargazers_count + '★)', url: x.html_url, resumen: x.description || '' }))),
+      ]);
+      return json({ q, resultados }, 200, h);
+    }
+  } catch (e) { return json({ error: e.message }, 400, h); }
+  return json({ error: 'No existe.' }, 404, h);
+}
+
+/* ---------- Imágenes: fotos, logos, ilustraciones (FLUX de Cloudflare, gratis con la cuota diaria) ---------- */
+const ESTILOS = {
+  logo: p => `Professional minimalist logo design: ${p}. Flat vector style, simple bold shapes, centered, plain white background, clean, brand identity, high contrast.`,
+  foto: p => `Photorealistic professional photograph: ${p}. Natural lighting, sharp focus, high detail.`,
+  comercial: p => `Cinematic advertising key visual: ${p}. Dramatic studio lighting, vibrant, 3D render look, premium commercial style.`,
+  libre: p => p,
+};
+async function imagen(req, env, h) {
+  const b = await req.json().catch(() => ({}));
+  let p = texto(b.prompt, 1500); if (!p) return json({ error: 'Dime qué imagen hago.' }, 400, h);
+  const estilo = ESTILOS[b.estilo] ? b.estilo : 'libre';
+  if (cloudflareSinCupo === diaUTC()) return json({ error: 'Por hoy se acabó la IA gratis de Cloudflare, que es la que dibuja. Vuelve a las 8:00 p. m. (hora de RD).', sinCupo: true }, 429, h);
+  if (/[áéíóúñ¿¡]|\b(un|una|de|con|para|el|la)\b/i.test(p)) {
+    try { p = (await pensar(env, [{ role: 'system', content: 'Translate the image description to English for an image generator. Keep every detail (colors, text in quotes, style). Reply ONLY with the English description.' }, { role: 'user', content: p }], { max: 300, tarea: 'general' })).texto.trim().slice(0, 1500); } catch (e) { /* si no se puede traducir, va en español */ }
+  }
+  try {
+    const r = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', { prompt: ESTILOS[estilo](p).slice(0, 2000), steps: 8 });
+    if (!r || !r.image) throw new Error('sin imagen');
+    return json({ imagen: 'data:image/jpeg;base64,' + r.image, prompt: p, estilo }, 200, h);
+  } catch (e) {
+    if (sinCupo(e.message)) { cloudflareSinCupo = diaUTC(); return json({ error: 'Por hoy se acabó la IA gratis de Cloudflare, que es la que dibuja. Vuelve a las 8:00 p. m. (hora de RD).', sinCupo: true }, 429, h); }
+    return json({ error: 'No pude hacer la imagen: ' + texto(e.message, 200) }, 502, h);
+  }
+}
+
 /* ---------- Memoria ---------- */
 const VACIAS = new Set('el la los las un una unos unas de del al y o a en con por para que se lo le les me mi mis tu tus su sus es son ser fue era como mas pero si no ya muy este esta esto ese esa eso hay tiene tengo quiero puedes puedo hacer hace sobre cual cuales donde cuando porque entre sin desde hasta the and for with you are how what'.split(' '));
 function consultaFts(t) {
@@ -139,6 +238,70 @@ function elegirHabilidad(lista, t, forzada) {
   return puntos >= 2 || (puntos === 1 && VERBO_CREAR.test(n)) ? mejor : null;
 }
 
+/* ---------- Herramientas: lo que Bod puede hacer (cada acción la aprueba Matías) ---------- */
+function textoHerramientas(pc, conGithub) {
+  const F = '\x60\x60\x60';
+  let t = '';
+  if (pc) t += `
+ACCESO A LA LAPTOP (con permiso)
+Estás en la laptop de Matías (Windows). Puedes actuar en TODA la computadora, pero cada vez Bod.exe le muestra una ventana de permiso y él decide. Escribe las acciones en bloques así:
+${F}carpeta:C:\\Users\\matia\\Desktop\\mi-web
+${F}
+${F}archivo:C:\\Users\\matia\\Desktop\\mi-web\\index.html
+(contenido COMPLETO del archivo)
+${F}
+${F}leer:C:\\Users\\matia\\Desktop\\mi-web
+${F}
+${F}comando:C:\\Users\\matia\\Desktop\\mi-web
+npm install express
+${F}
+- carpeta: la crea. archivo con ruta completa (C:\\...): lo crea o reemplaza. leer: si es carpeta te doy la lista; si es archivo, su contenido.
+- comando: PowerShell en esa carpeta (sirve para instalar: winget, npm, pip, git…). Te devuelvo lo que salga en pantalla.
+- Con ruta corta (sin C:\\) el archivo va a tu carpeta «Proyectos de Bod» y no pide permiso.
+- Rutas útiles: escritorio C:\\Users\\matia\\OneDrive\\Desktop · documentos C:\\Users\\matia\\OneDrive\\Documentos.
+- Después de tus acciones te llega un mensaje «RESULTADOS DE TUS ACCIONES»: léelo y sigue (corrige errores) hasta terminar. Cuando ya no necesites más acciones, responde sin bloques.
+- Antes de las acciones explica en una frase qué vas a hacer. Nunca borres ni formatees nada si Matías no lo pidió claramente.
+`;
+  else t += '\nEstás en el TELÉFONO de Matías: aquí no puedes tocar la laptop. Los archivos con ruta corta se le muestran para ver o descargar.\n';
+  t += `
+IMÁGENES, LOGOS Y ANIMACIONES
+Puedes crear imágenes tú solo (sin pedir permiso). Escribe la descripción en INGLÉS, muy detallada:
+${F}imagen:logo a friendly robot head, black and white
+${F}
+${F}imagen:foto golden dominican empanadas on a wooden table
+${F}
+Estilos: logo, foto, comercial (anuncio con look 3D) o libre (imagen:libre …). Las imágenes se guardan solas.
+- El texto dentro de las imágenes suele salir mal: para logos con nombre, haz la imagen sin texto y pon el nombre después en un SVG o HTML.
+- ANIMACIONES 3D y comerciales: hazlas con código en un .html que se abre en el navegador: Three.js desde https://unpkg.com/three@0.170.0/build/three.module.js (con <script type="module">), o animaciones CSS/SVG. Que se vea profesional: luces, cámara que se mueve, textos que entran, música opcional. Para convertirla en video, dile a Matías que la grabe con Win+Alt+R (Xbox Game Bar).
+- Logos profesionales: además de la imagen, ofrece el logo en SVG (archivo .svg) para que se vea perfecto en cualquier tamaño.
+`;
+  t += `
+INTERNET
+Puedes buscar y leer páginas web tú solo, sin pedir permiso (solo lectura):
+${F}web:buscar cómo hacer un formulario en html
+${F}
+${F}web:leer https://developer.mozilla.org/es/docs/Web/HTML/Element/form
+${F}
+- buscar busca en Wikipedia, MDN (documentación de programación) y GitHub. leer abre cualquier página y te da su texto.
+- Úsalo cuando necesites datos actuales, documentación o algo que no sabes. Di de dónde sacaste la información.
+`;
+  if (conGithub) t += `
+GITHUB (con permiso)
+Puedes programar en los repositorios de GitHub de Matías:
+${F}github:repos
+${F}
+${F}github:leer dueño/repo/ruta/del/archivo
+${F}
+${F}github:archivo dueño/repo/ruta/del/archivo
+(contenido COMPLETO del archivo)
+${F}
+- github:repos lista sus repositorios. github:leer con una carpeta (o solo dueño/repo) te da la lista de archivos; con un archivo, su contenido.
+- github:archivo crea o reemplaza el archivo y hace un commit en la rama principal: Matías lo aprueba antes. Lee el archivo antes de cambiarlo y escríbelo completo.
+- Ojo: algunos repos son páginas publicadas (por ejemplo empanadas-real): un error ahí se ve en internet. Avísale.
+`;
+  return t;
+}
+
 /* ---------- Cerebro ---------- */
 function sistema(memorias, recientes, extra = {}) {
   const fecha = new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10);
@@ -168,8 +331,7 @@ Para crear o reemplazar un archivo, escríbelo COMPLETO en un bloque así (una c
 \`\`\`
 Nunca abrevies con «...» ni «resto igual»: el archivo se guarda tal cual. Prefiere proyectos que funcionen abriendo un .html en el navegador.
 Para crear una habilidad nueva para ti mismo, escribe el archivo habilidades/<nombre-en-minusculas>/SKILL.md con su cabecera (name y description): se instala sola.
-No puedes ejecutar programas ni tocar nada fuera de tu carpeta.
-
+${extra.herramientas ? extra.herramientas : 'No puedes ejecutar programas ni tocar nada fuera de tu carpeta.\n'}
 TU MEMORIA
 Tienes una memoria que crece: lo que Matías te enseña, lo que aprendes en cada conversación y los documentos que lees.
 Úsala cuando tenga que ver con la pregunta. Lo que Matías te enseñó tiene prioridad sobre lo que creías saber.
@@ -228,25 +390,47 @@ const sinCupo = m => /4006|daily free allocation|neurons/i.test(m || '');
 let cloudflareSinCupo = -1;
 const diaUTC = () => Math.floor(Date.now() / 86400000);
 
-/* Mente de respaldo: Google Gemini (gratis), por su puerta compatible con OpenAI */
-const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
-async function pensarGemini(env, messages, { stream, max }) {
-  const lista = String(env.GEMINI_MODELOS || '').split(',').map(s => s.trim()).filter(Boolean);
-  let ultimo = 'Gemini no está configurado';
-  for (const modelo of lista) {
+/* Otras mentes por su puerta compatible con OpenAI: Google Gemini (gratis) y DeepSeek (de pago, muy barato) */
+function proveedores(env) {
+  const lista = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
+  return {
+    gemini: env.GEMINI_CLAVE && { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', clave: env.GEMINI_CLAVE, modelos: lista(env.GEMINI_MODELOS), extra: { reasoning_effort: 'low' }, maxTope: 16000 },
+    deepseek: env.DEEPSEEK_CLAVE && { url: 'https://api.deepseek.com/chat/completions', clave: env.DEEPSEEK_CLAVE, modelos: lista(env.DEEPSEEK_MODELOS || 'deepseek-chat'), extra: {}, maxTope: 8000 },
+  };
+}
+async function pensarProveedor(nombre, p, messages, { stream, max }) {
+  let ultimo = nombre + ' no está configurado';
+  for (const modelo of p.modelos) {
     try {
-      const r = await fetch(GEMINI_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + env.GEMINI_CLAVE, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: modelo, messages, max_tokens: max, temperature: 0.4, stream, reasoning_effort: 'low' }) });
-      if (!r.ok) throw new Error('Gemini ' + r.status + ': ' + (await r.text()).slice(0, 200));
-      if (stream) return { modelo: 'gemini/' + modelo, flujo: r.body };
+      const r = await fetch(p.url, { method: 'POST', headers: { Authorization: 'Bearer ' + p.clave, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: modelo, messages, max_tokens: Math.min(max, p.maxTope), temperature: 0.4, stream, ...p.extra }) });
+      if (!r.ok) throw new Error(nombre + ' ' + r.status + ': ' + (await r.text()).slice(0, 200));
+      if (stream) return { modelo: nombre + '/' + modelo, flujo: r.body };
       const t = textoDe(await r.json()); if (!t.trim()) throw new Error('respuesta vacía');
-      return { modelo: 'gemini/' + modelo, texto: t };
-    } catch (e) { ultimo = e.message || String(e); console.log('gemini', modelo, ultimo); }
+      return { modelo: nombre + '/' + modelo, texto: t };
+    } catch (e) { ultimo = e.message || String(e); console.log(nombre, modelo, ultimo); }
   }
   throw new Error(ultimo);
 }
+/* Reparto del trabajo: cada mente hace lo que mejor sabe.
+   Programar y crear → DeepSeek; conversar, explicar y español → Gemini; Cloudflare de respaldo (y para lo rápido). */
+const ORDEN = { codigo: ['deepseek', 'gemini', 'cloudflare'], general: ['gemini', 'cloudflare', 'deepseek'], rapido: ['cloudflare', 'gemini', 'deepseek'] };
+const ES_CODIGO = /\b(codigo|programa|programar|programacion|funcion|javascript|typescript|python|html|css|react|node|api|error|bug|script|app|aplicacion|pagina|web|servidor|base de datos|sql|github|repositorio|instala|comando|archivo|carpeta|crea|creame|hazme|construye|desarrolla|logo|animacion|3d)\b/;
+function tareaDe(t, habilidad, autonomo) {
+  if (autonomo || (habilidad && habilidad.nombre !== 'espanol')) return 'codigo';
+  return ES_CODIGO.test(sinAcentos(t)) ? 'codigo' : 'general';
+}
 
-async function pensar(env, messages, { stream = false, max = 2048 } = {}) {
+async function pensar(env, messages, { stream = false, max = 2048, tarea = 'rapido', mente = '' } = {}) {
+  const ps = proveedores(env), orden = mente && ORDEN.general.includes(mente) ? [mente, ...ORDEN[tarea].filter(x => x !== mente)] : ORDEN[tarea] || ORDEN.rapido;
+  let ultimo = '';
+  for (const nombre of orden) {
+    if (nombre !== 'cloudflare') { const p = ps[nombre]; if (!p || !p.modelos.length) continue; try { return await pensarProveedor(nombre, p, messages, { stream, max }); } catch (e) { ultimo = e.message; continue; } }
+    try { return await pensarCloudflare(env, messages, { stream, max }); } catch (e) { ultimo = e.message; if (e.sinCupo) ultimo = 'daily free allocation (4006)'; }
+  }
+  const err = new Error(ultimo || 'ningún modelo respondió'); err.sinCupo = sinCupo(ultimo); throw err;
+}
+async function pensarCloudflare(env, messages, { stream = false, max = 2048 } = {}) {
   const lista = cloudflareSinCupo === diaUTC() ? [] : String(env.MODELOS || MODELOS_INICIALES).split(',').map(s => s.trim()).filter(Boolean);
   let ultimo = cloudflareSinCupo === diaUTC() ? 'daily free allocation (4006)' : '';
   for (const modelo of lista) {
@@ -258,10 +442,6 @@ async function pensar(env, messages, { stream = false, max = 2048 } = {}) {
       const t = textoDe(r); if (!t.trim()) throw new Error('respuesta vacía');
       return { modelo, texto: t };
     } catch (e) { ultimo = e.message || String(e); console.log('modelo', modelo, ultimo); if (sinCupo(ultimo)) { cloudflareSinCupo = diaUTC(); break; } }
-  }
-  if (env.GEMINI_CLAVE && env.GEMINI_MODELOS) {
-    try { return await pensarGemini(env, messages, { stream, max }); }
-    catch (e) { console.log('respaldo falló', e.message); }
   }
   const err = new Error(ultimo || 'ningún modelo respondió'); err.sinCupo = sinCupo(ultimo); throw err;
 }
@@ -286,12 +466,14 @@ async function chat(req, env, ctx, h) {
   const habilidad = elegirHabilidad(await todasHabilidades(env.DB), contexto, texto(b.habilidad, 60));
   const ultimoDiario = await env.DB.prepare('SELECT metas FROM diario ORDER BY id DESC LIMIT 1').first();
   let metas = []; try { metas = JSON.parse(ultimoDiario?.metas || '[]'); } catch (e) {}
+  const herramientas = textoHerramientas(b.dispositivo === 'pc', !!env.GITHUB_TOKEN);
   const autonomo = b.autonomo && +b.autonomo.total ? { paso: Math.max(1, +b.autonomo.paso || 1), total: Math.min(8, +b.autonomo.total) } : null;
-  const messages = [{ role: 'system', content: sistema(memorias, recientes, { habilidad, metas, autonomo }) }, ...historial, { role: 'user', content: pregunta }];
+  const messages = [{ role: 'system', content: sistema(memorias, recientes, { habilidad, metas, autonomo, herramientas }) }, ...historial, { role: 'user', content: pregunta }];
   const guardar = (t, modelo) => t && ctx.waitUntil(env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(chatId, 'bod', texto(t, 20000), modelo, ahora()).run());
   const usadas = memorias.map(m => m.id);
   try {
-    const r = await pensar(env, messages, { stream: b.flujo !== false, max: autonomo ? 12000 : 8000 });
+    const tarea = tareaDe(contexto, habilidad, autonomo);
+    const r = await pensar(env, messages, { stream: b.flujo !== false, max: autonomo ? 12000 : 8000, tarea, mente: texto(b.mente, 20) });
     if (r.flujo) {
       const salida = normalizarFlujo(r.flujo, t => guardar(t, r.modelo));
       return new Response(salida, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Bod-Modelo': r.modelo, 'X-Bod-Memorias': usadas.join(','), 'X-Bod-Habilidad': habilidad ? habilidad.nombre : '', 'Access-Control-Expose-Headers': 'X-Bod-Modelo, X-Bod-Memorias, X-Bod-Habilidad', ...h } });
@@ -469,6 +651,9 @@ async function rutas(req, env, ctx) {
     return id ? json({ id }, 200, h) : json({ error: 'No hay nada que aprender ahí.' }, 400, h);
   }
   if (url.pathname === '/leer' && req.method === 'POST') return leerUrl(req, env, h);
+  if (url.pathname.startsWith('/github/')) return github(url, req, env, h);
+  if (url.pathname.startsWith('/web/') && req.method === 'POST') return web(url, req, env, h);
+  if (url.pathname === '/imagen' && req.method === 'POST') return imagen(req, env, h);
   if (url.pathname === '/estudiar' && req.method === 'POST') {
     try { return json(await estudiar(env), 200, h); }
     catch (e) { return json({ error: sinCupo(e.message) ? 'Sin inteligencia artificial por hoy: estudio mañana.' : 'No pude estudiar ahora.', sinCupo: sinCupo(e.message), detalle: texto(e.message, 200) }, sinCupo(e.message) ? 429 : 502, h); }
@@ -506,7 +691,7 @@ async function rutas(req, env, ctx) {
       env.DB.prepare('SELECT mensajes, sin_ia FROM uso WHERE dia = ?1').bind(diaHoy()),
       env.DB.prepare('SELECT COUNT(*) n FROM diario'),
     ]);
-    return json({ version: VERSION.version, memorias: mem.results[0].n, porTipo: tipos.results, mensajes: msgs.results[0].n, chats: msgs.results[0].chats, hoy: uso.results[0] || { mensajes: 0, sin_ia: 0 }, dias: dias.results[0].n, habilidades: (await todasHabilidades(env.DB)).length, tope: TOPE_DIA, modelos: String(env.MODELOS || MODELOS_INICIALES).split(','), respaldo: env.GEMINI_CLAVE && env.GEMINI_MODELOS ? String(env.GEMINI_MODELOS).split(',').map(m => 'gemini/' + m.trim()) : [] }, 200, h);
+    return json({ version: VERSION.version, memorias: mem.results[0].n, porTipo: tipos.results, mensajes: msgs.results[0].n, chats: msgs.results[0].chats, hoy: uso.results[0] || { mensajes: 0, sin_ia: 0 }, dias: dias.results[0].n, habilidades: (await todasHabilidades(env.DB)).length, tope: TOPE_DIA, modelos: String(env.MODELOS || MODELOS_INICIALES).split(','), respaldo: env.GEMINI_CLAVE && env.GEMINI_MODELOS ? String(env.GEMINI_MODELOS).split(',').map(m => 'gemini/' + m.trim()) : [], mentes: { cloudflare: true, gemini: !!env.GEMINI_CLAVE, deepseek: !!env.DEEPSEEK_CLAVE } }, 200, h);
   }
   if (url.pathname === '/exportar' && req.method === 'GET') {
     /* Las conversaciones en formato para entrenar un modelo (JSONL: una conversación por línea) */
