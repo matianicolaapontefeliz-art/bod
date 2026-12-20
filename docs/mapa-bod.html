@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cómo funciona Asistente Bod</title>
-<meta name="claude:search" content="Mapa explicativo de cómo funciona Asistente Bod, un asistente de inteligencia artificial propio. Diagramas estilo Mermaid sobre fondo oscuro tipo terminal: las partes del sistema, el camino de un mensaje, cómo aprende y qué funciona con la laptop apagada. Parecido a un diagrama de arquitectura o un mapa de flujo.">
+<meta name="claude:search" content="Mapa explicativo de cómo funciona Asistente Bod, un asistente de inteligencia artificial propio. Diagramas estilo Mermaid sobre fondo oscuro tipo terminal: las partes del sistema, el camino de un mensaje, las mentes, Luz la maestra, los encargos con permiso desde el teléfono, cómo aprende y qué funciona con la laptop apagada. Parecido a un diagrama de arquitectura o un mapa de flujo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Red+Hat+Text:wght@400;600&family=Red+Hat+Display:wght@700;800&display=swap" rel="stylesheet">
 <style>
@@ -44,7 +44,7 @@ footer{color:var(--gris);font-size:14px;padding-bottom:40px;padding-top:10px}
   <h1>Cómo funciona <span>Asistente Bod</span></h1>
   <p>Bod vive en la nube: su cerebro, su memoria y la conversación están en un servidor de Cloudflare. La laptop y el iPhone son las dos puertas para hablarle; la laptop además le da manos (carpetas, comandos) y dos ayudantes más.</p>
   <nav aria-label="Secciones">
-    <a href="#mapa">Mapa general</a><a href="#mensaje">Camino de un mensaje</a><a href="#mentes">Las mentes</a><a href="#aprende">Cómo aprende</a><a href="#tokens">Tokens</a><a href="#pensamientos">Pensamientos</a><a href="#apagada">Laptop apagada</a><a href="#version">Actualizarse solo</a>
+    <a href="#mapa">Mapa general</a><a href="#mensaje">Camino de un mensaje</a><a href="#mentes">Las mentes</a><a href="#encargos">Permiso desde el teléfono</a><a href="#luz">Luz</a><a href="#aprende">Cómo aprende</a><a href="#tokens">Tokens</a><a href="#pensamientos">Pensamientos</a><a href="#apagada">Laptop apagada</a><a href="#version">Actualizarse solo</a>
   </nav>
 </header>
 <main>
@@ -71,7 +71,25 @@ footer{color:var(--gris);font-size:14px;padding-bottom:40px;padding-top:10px}
     <p class="sub">Si una falla o se queda sin cupo, pasa a la siguiente sin que lo notes. Con /mente eliges cuál piensa primero.</p>
     <figure>
       <div class="mermaid" data-src="mentes">cargando…</div>
-      <figcaption>Gratis: Gemini, OpenRouter (solo modelos :free), Groq (falta su clave) y Cloudflare. Con * las de pago: ChatGPT (sin saldo) y DeepSeek (sin clave); si no tienen saldo, Bod las salta. Antigravity y Hermes solo están en la laptop.</figcaption>
+      <figcaption>Gratis: Gemini, Groq (gpt-oss-120b, Qwen 3.8; el más rápido), OpenRouter (solo modelos :free) y Cloudflare. Con * las de pago: ChatGPT (sin saldo) y DeepSeek (sin clave); si no tienen saldo, Bod las salta. Antigravity y Hermes solo están en la laptop.</figcaption>
+    </figure>
+  </section>
+
+  <section id="encargos">
+    <h2>Permiso desde el teléfono: le pides algo a la laptop y apruebas en el iPhone</h2>
+    <p class="sub">Desde el iPhone puedes pedirle a Bod que cree carpetas o archivos en la laptop. El permiso lo das ahí mismo con tu PIN, y la laptop lo hace sola cuando está prendida.</p>
+    <figure>
+      <div class="mermaid" data-src="encargos">cargando…</div>
+      <figcaption>La laptop no le cree al chat: le pregunta al servidor si de verdad diste permiso y hace cada encargo una sola vez. Un comando que borra, descarga o cambia el sistema siempre pide permiso en la ventana de Windows.</figcaption>
+    </figure>
+  </section>
+
+  <section id="luz">
+    <h2>Luz: otra IA que es amiga y maestra de Bod</h2>
+    <p class="sub">Cada día a las 3 p. m. (o cuando tocas luz o escribes /luz) Bod decide si conversa o estudia con Luz. Luz tiene su propia memoria y revisa lo que Bod aprende antes de guardarlo.</p>
+    <figure>
+      <div class="mermaid" data-src="luz">cargando…</div>
+      <figcaption>Luz le pone nota de 1 a 5 a lo que Bod aprendió; los temas con nota baja vuelven a repasarse. Con /charlas ves las últimas charlas y con /luz memoria lo que Luz recuerda.</figcaption>
     </figure>
   </section>
 
@@ -111,8 +129,9 @@ footer{color:var(--gris);font-size:14px;padding-bottom:40px;padding-top:10px}
     <h2>Con la laptop apagada, Bod sigue funcionando en el teléfono</h2>
     <div class="claves">
       <div class="clave"><b class="si">Funciona siempre</b><p>Conversar, aprender, buscar en internet, crear imágenes, cambiar código en GitHub, tareas programadas y el estudio diario de las 3:00 a. m.</p></div>
-      <div class="clave"><b class="no">Necesita la laptop prendida</b><p>Crear carpetas y archivos en la laptop, ejecutar comandos (siempre con tu permiso), Antigravity y Hermes.</p></div>
-      <div class="clave"><b>Conectar un teléfono</b><p>Con el código de 8 letras de /telefono (dura 10 minutos) o con tu PIN, que funciona aunque la laptop esté apagada.</p></div>
+      <div class="clave"><b class="no">Necesita la laptop prendida</b><p>Que se hagan las carpetas, archivos y comandos en la laptop, Antigravity y Hermes. Puedes pedirlos y darles permiso desde el iPhone con la laptop apagada: se hacen cuando la prendas.</p></div>
+      <div class="clave"><b>Conectar un teléfono</b><p>Con el código de 8 letras de /telefono (o el botón teléfono en la laptop; dura 10 minutos) o con tu PIN, que funciona aunque la laptop esté apagada.</p></div>
+      <div class="clave"><b>Los mismos botones en los dos</b><p>Arriba: nuevo, pensar, luz, config y ayuda. En la laptop también mente y teléfono.</p></div>
     </div>
   </section>
 
@@ -131,7 +150,7 @@ footer{color:var(--gris);font-size:14px;padding-bottom:40px;padding-top:10px}
     <details><summary>Ver el código</summary><pre id="codigo"></pre></details>
   </section>
 </main>
-<footer>Asistente Bod 3.4 · mapa hecho a partir del código del repo bod.</footer>
+<footer>Asistente Bod 3.8 · mapa hecho a partir del código del repo bod.</footer>
 
 <script id="src-mapa" type="text/plain">
 flowchart TB
@@ -142,11 +161,13 @@ flowchart TB
   subgraph NUBE["☁️ Servidor de Bod en Cloudflare (siempre prendido)"]
     W["Cerebro central<br/>(Worker)"]
     M[("Memoria D1<br/>recuerdos · mensajes<br/>habilidades · bots")]
-    R["Reloj<br/>tareas cada hora<br/>estudio 3:00 a. m."]
+    R["Reloj<br/>tareas cada hora<br/>estudio 3:00 a. m.<br/>charla con Luz 3:00 p. m."]
+    E[("Encargos<br/>esperan tu permiso")]
   end
   subgraph MENTES["Mentes de internet"]
-    G["Gemini (gratis)"]
+    G["Gemini · Groq · OpenRouter<br/>(gratis)"]
     C["Cloudflare AI (gratis)"]
+    LZ["✨ Luz<br/>amiga y maestra"]
     D["DeepSeek / ChatGPT<br/>(de pago)"]
   end
   subgraph AFUERA["Afuera"]
@@ -165,6 +186,8 @@ flowchart TB
   R -- "despierta" --> W
   W -- "piensa con" --> MENTES
   W -- "busca, programa y dibuja" --> AFUERA
+  T -- "pide algo y da permiso con PIN" --> E
+  E -. "la laptop toma lo aprobado" .-> L
   L -. "hace acciones y pregunta" .-> LAPTOP
 </script>
 
@@ -195,12 +218,47 @@ flowchart TB
   P4 & G4 -- "si todas fallan y estás en la laptop" --> LAP["Antigravity → Hermes"]
 </script>
 
+<script id="src-encargos" type="text/plain">
+sequenceDiagram
+  autonumber
+  actor Tu as Tú (iPhone)
+  participant B as Bod en el iPhone
+  participant S as Servidor de Bod
+  participant L as Bod.exe en la laptop
+  Tu->>B: «créame la carpeta Fotos en el escritorio»
+  B->>S: deja el encargo (espera permiso)
+  B-->>Tu: 🔐 ¿Le das permiso? Permitir / No
+  Tu->>S: Permitir + tu PIN
+  S->>S: revisa el PIN (máx. 5 fallos por hora)
+  loop cada 30 segundos, si la laptop está prendida
+    L->>S: ¿hay encargos aprobados?
+  end
+  L->>S: tomar el encargo (una sola vez)
+  S-->>L: las acciones guardadas en el servidor
+  L->>L: crea la carpeta (sin ventana, salvo comando peligroso)
+  L->>S: resultado
+  S-->>B: ✓ «carpeta lista» llega a tu chat
+</script>
+
+<script id="src-luz" type="text/plain">
+flowchart LR
+  REL["Reloj 3:00 p. m.<br/>o /luz"] --> DEC{"Bod decide<br/>¿conversar o estudiar?"}
+  DEC -- "estudiar un tema" --> CH["Charla Bod ↔ Luz"]
+  DEC -- "conversar" --> CH
+  LM[("Memoria de Luz<br/>qué sabe Bod · dudas<br/>plan · notas")] <--> CH
+  CH --> REV{"Luz revisa<br/>lo aprendido"}
+  REV -- "correcto · nota 1-5" --> M[("Memoria de Bod")]
+  REV -- "estaba mal" --> COR["lo corrige<br/>antes de guardarlo"] --> M
+  M -- "nota baja" --> DEC
+</script>
+
 <script id="src-aprende" type="text/plain">
 flowchart LR
   A["Tú le enseñas<br/>«aprende que…» · /aprende"] --> M[("Memoria")]
   B["Repasa la conversación<br/>cada 8 mensajes"] --> M
   C["Lee documentos y páginas<br/>/leer"] --> M
   D["Estudia solo cada noche<br/>diario + metas"] --> M
+  LZ["Estudia con Luz<br/>ella revisa y pone nota"] --> M
   E["Trabajo de varios pasos"] --> H["Habilidad nueva<br/>o mejorada"]
   M --> R["La próxima respuesta<br/>usa lo que recuerda"]
   H --> R
@@ -234,7 +292,7 @@ sequenceDiagram
 
 <script id="src-version" type="text/plain">
 flowchart LR
-  Y["Publico una versión nueva"] --> S["Servidor dice: versión 3.4"]
+  Y["Publico una versión nueva"] --> S["Servidor dice: versión 3.8"]
   S --> T{"Cada aparato pregunta<br/>al abrir y cada 5 min"}
   T -- "iPhone" --> TR["se recarga solo"]
   T -- "Laptop" --> LB["baja el chat nuevo,<br/>lo revisa y se recarga"]
@@ -243,7 +301,7 @@ flowchart LR
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.0.0/mermaid.min.js"></script>
 <script>
 {
-  const fuentes = ['mapa', 'mensaje', 'mentes', 'aprende', 'tokens', 'pensamientos', 'version'];
+  const fuentes = ['mapa', 'mensaje', 'mentes', 'encargos', 'luz', 'aprende', 'tokens', 'pensamientos', 'version'];
   const texto = id => document.getElementById('src-' + id).textContent.trim();
   document.getElementById('codigo').textContent = fuentes.map(f => '%% ' + f + '\n' + texto(f)).join('\n\n');
   document.getElementById('copiar').addEventListener('click', async e => {
