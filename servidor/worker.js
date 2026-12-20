@@ -31,6 +31,8 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS habilidades (nombre TEXT PRIMARY KEY, descripcion TEXT NOT NULL, texto TEXT NOT NULL, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS dispositivos (id INTEGER PRIMARY KEY AUTOINCREMENT, huella TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL DEFAULT '', creado INTEGER NOT NULL, ultimo INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS vinculos (huella TEXT PRIMARY KEY, vence INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS consumo (dia INTEGER NOT NULL, mente TEXT NOT NULL, peticiones INTEGER NOT NULL DEFAULT 0, entrada INTEGER NOT NULL DEFAULT 0, salida INTEGER NOT NULL DEFAULT 0, fallos INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (dia, mente))`,
+  `CREATE TABLE IF NOT EXISTS pensamientos (id INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT, texto TEXT NOT NULL, modelo TEXT, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS bots (nombre TEXT PRIMARY KEY, titulo TEXT NOT NULL, instrucciones TEXT NOT NULL, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS tareas (id INTEGER PRIMARY KEY AUTOINCREMENT, hora INTEGER NOT NULL, instruccion TEXT NOT NULL, ultimo_dia INTEGER NOT NULL DEFAULT 0, creado INTEGER NOT NULL)`,
@@ -476,6 +478,25 @@ function normalizarFlujo(entrada, alTerminar) {
     flush(ctl) { ctl.enqueue(enc.encode('data: ' + JSON.stringify({ fin: true }) + '\n\n')); alTerminar(todo); },
   }));
 }
+/* ---------- Tokens: cuánto gasta cada mente cada día (aprox.: 1 token ≈ 4 letras) ---------- */
+const tokensDe = t => Math.ceil(String(t || '').length / 4);
+const menteDe = modelo => String(modelo || '').startsWith('@cf') ? 'cloudflare' : String(modelo || '').split('/')[0] || 'otra';
+async function anotarConsumo(env, mente, entrada, salida, fallo) {
+  try {
+    await env.DB.prepare('INSERT INTO consumo (dia, mente, peticiones, entrada, salida, fallos) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(dia, mente) DO UPDATE SET peticiones = peticiones + ?3, entrada = entrada + ?4, salida = salida + ?5, fallos = fallos + ?6')
+      .bind(diaHoy(), mente, fallo ? 0 : 1, fallo ? 0 : Math.round(entrada), fallo ? 0 : Math.round(salida), fallo ? 1 : 0).run();
+  } catch (e) { /* contar nunca debe romper una respuesta */ }
+}
+/* ---------- Pensamientos: Bod escribe qué entendió y qué va a hacer antes de responder ---------- */
+const PENSAR = '\n\nPENSAMIENTO (obligatorio): empieza SIEMPRE tu respuesta con <pensamiento>una o dos frases: qué entendiste y cómo vas a responder</pensamiento> y después la respuesta normal. Matías lee tus pensamientos en su apartado «pensamientos»; no los repitas en la respuesta.';
+function separarPensamiento(t) {
+  const m = String(t || '').match(/<pensamiento>([\s\S]*?)<\/pensamiento>\s*/i);
+  return m ? { pensamiento: m[1].trim(), texto: String(t).replace(m[0], '').trim() } : { pensamiento: '', texto: String(t || '').trim() };
+}
+async function guardarPensamiento(env, chat, pensamiento, modelo) {
+  if (pensamiento) await env.DB.prepare('INSERT INTO pensamientos (chat, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4)').bind(chat, texto(pensamiento, 1000), modelo || '', ahora()).run();
+}
+const LIMITES = { gemini: 'gratis: unas 1.000 peticiones al día (Flash Lite)', cloudflare: 'gratis: 10.000 neuronas al día (las comparte con Empanadas Real)', openrouter: 'gratis: 50 peticiones al día', groq: 'gratis: unas 1.000 peticiones al día', openai: 'de pago: según tu saldo', deepseek: 'de pago: según tu saldo', laptop: 'en la laptop: Antigravity (plan Starter) y Hermes (usa Gemini)' };
 const sinCupo = m => /4006|daily free allocation|neurons/i.test(m || '');
 /* Si Cloudflare dijo «sin cupo» hoy, no se le vuelve a preguntar hasta mañana (día UTC) */
 let cloudflareSinCupo = -1;
@@ -487,6 +508,8 @@ function proveedores(env) {
   return {
     gemini: env.GEMINI_CLAVE && { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', clave: env.GEMINI_CLAVE, modelos: lista(env.GEMINI_MODELOS), extra: { reasoning_effort: 'low' }, maxTope: 16000 },
     openai: env.OPENAI_CLAVE && { url: 'https://api.openai.com/v1/chat/completions', clave: env.OPENAI_CLAVE, modelos: lista(env.OPENAI_MODELOS), extra: {}, maxTope: 16000, maxNuevo: true },
+    groq: env.GROQ_CLAVE && { url: 'https://api.groq.com/openai/v1/chat/completions', clave: env.GROQ_CLAVE, modelos: lista(env.GROQ_MODELOS), extra: {}, maxTope: 8000 },
+    openrouter: env.OPENROUTER_CLAVE && { url: 'https://openrouter.ai/api/v1/chat/completions', clave: env.OPENROUTER_CLAVE, modelos: lista(env.OPENROUTER_MODELOS).filter(m => m.endsWith(':free')) /* solo modelos gratis: nunca gasta saldo */, extra: {}, maxTope: 8000, cabeceras: { 'HTTP-Referer': 'https://asistente-bod.whatsapp-servidor.workers.dev', 'X-Title': 'Asistente Bod' } },
     deepseek: env.DEEPSEEK_CLAVE && { url: 'https://api.deepseek.com/chat/completions', clave: env.DEEPSEEK_CLAVE, modelos: lista(env.DEEPSEEK_MODELOS || 'deepseek-chat'), extra: {}, maxTope: 8000 },
   };
 }
@@ -494,7 +517,7 @@ async function pensarProveedor(nombre, p, messages, { stream, max }) {
   let ultimo = nombre + ' no está configurado';
   for (const modelo of p.modelos) {
     try {
-      const r = await fetch(p.url, { method: 'POST', headers: { Authorization: 'Bearer ' + p.clave, 'Content-Type': 'application/json' },
+      const r = await fetch(p.url, { method: 'POST', headers: { Authorization: 'Bearer ' + p.clave, 'Content-Type': 'application/json', ...(p.cabeceras || {}) },
         body: JSON.stringify({ model: modelo, messages, ...(p.maxNuevo ? { max_completion_tokens: Math.min(max, p.maxTope) } : { max_tokens: Math.min(max, p.maxTope), temperature: 0.4 }), stream, ...p.extra }) });
       if (!r.ok) throw new Error(nombre + ' ' + r.status + ': ' + (await r.text()).slice(0, 200));
       if (stream) return { modelo: nombre + '/' + modelo, flujo: r.body };
@@ -506,7 +529,7 @@ async function pensarProveedor(nombre, p, messages, { stream, max }) {
 }
 /* Reparto del trabajo: cada mente hace lo que mejor sabe.
    Programar y crear → DeepSeek; conversar, explicar y español → Gemini; Cloudflare de respaldo (y para lo rápido). */
-const ORDEN = { codigo: ['deepseek', 'openai', 'gemini', 'cloudflare'], general: ['gemini', 'cloudflare', 'openai', 'deepseek'], rapido: ['cloudflare', 'gemini', 'openai', 'deepseek'] };
+const ORDEN = { codigo: ['deepseek', 'openai', 'openrouter', 'groq', 'gemini', 'cloudflare'], general: ['gemini', 'groq', 'openrouter', 'cloudflare', 'openai', 'deepseek'], rapido: ['groq', 'cloudflare', 'gemini', 'openrouter', 'openai', 'deepseek'] };
 const ES_CODIGO = /\b(codigo|programa|programar|programacion|funcion|javascript|typescript|python|html|css|react|node|api|error|bug|script|app|aplicacion|pagina|web|servidor|base de datos|sql|github|repositorio|instala|comando|archivo|carpeta|crea|creame|hazme|construye|desarrolla|logo|animacion|3d)\b/;
 function tareaDe(t, habilidad, autonomo) {
   if (autonomo || (habilidad && habilidad.nombre !== 'espanol')) return 'codigo';
@@ -517,8 +540,10 @@ async function pensar(env, messages, { stream = false, max = 2048, tarea = 'rapi
   const ps = proveedores(env), orden = mente && ORDEN.general.includes(mente) ? [mente, ...ORDEN[tarea].filter(x => x !== mente)] : ORDEN[tarea] || ORDEN.rapido;
   let ultimo = '';
   for (const nombre of orden) {
-    if (nombre !== 'cloudflare') { const p = ps[nombre]; if (!p || !p.modelos.length) continue; try { return await pensarProveedor(nombre, p, messages, { stream, max }); } catch (e) { ultimo = e.message; continue; } }
-    try { return await pensarCloudflare(env, messages, { stream, max }); } catch (e) { ultimo = e.message; if (e.sinCupo) ultimo = 'daily free allocation (4006)'; }
+    const entrada = tokensDe(messages.map(m => m.content).join(' '));
+    const listo = async r => { r.entrada = entrada; if (!r.flujo) await anotarConsumo(env, menteDe(r.modelo), entrada, tokensDe(r.texto)); return r; };
+    if (nombre !== 'cloudflare') { const p = ps[nombre]; if (!p || !p.modelos.length) continue; try { return await listo(await pensarProveedor(nombre, p, messages, { stream, max })); } catch (e) { ultimo = e.message; await anotarConsumo(env, nombre, 0, 0, true); continue; } }
+    try { return await listo(await pensarCloudflare(env, messages, { stream, max })); } catch (e) { ultimo = e.message; await anotarConsumo(env, 'cloudflare', 0, 0, true); if (e.sinCupo) ultimo = 'daily free allocation (4006)'; }
   }
   const err = new Error(ultimo || 'ningún modelo respondió'); err.sinCupo = sinCupo(ultimo); throw err;
 }
@@ -562,8 +587,10 @@ async function chat(req, env, ctx, h) {
   const herramientas = textoHerramientas(b.dispositivo === 'pc', !!env.GITHUB_TOKEN);
   const bot = b.bot ? await env.DB.prepare('SELECT nombre, titulo, instrucciones FROM bots WHERE nombre = ?1').bind(texto(b.bot, 40).toLowerCase()).first() : null;
   const autonomo = b.autonomo && +b.autonomo.total ? { paso: Math.max(1, +b.autonomo.paso || 1), total: Math.min(8, +b.autonomo.total) } : null;
-  const messages = [{ role: 'system', content: sistema(memorias, recientes, { habilidad, metas, autonomo, herramientas, bot }) }, ...historial, { role: 'user', content: pregunta }];
-  const guardar = (t, modelo) => t && ctx.waitUntil(env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(chatId, 'bod', texto(t, 20000), modelo, ahora()).run());
+  const messages = [{ role: 'system', content: sistema(memorias, recientes, { habilidad, metas, autonomo, herramientas, bot }) + PENSAR }, ...historial, { role: 'user', content: pregunta }];
+  const guardar = (t, modelo) => { if (!t) return; const sp = separarPensamiento(t); ctx.waitUntil(Promise.all([
+    env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(chatId, 'bod', texto(sp.texto || t, 20000), modelo, ahora()).run(),
+    guardarPensamiento(env, chatId, sp.pensamiento, modelo)])); };
   const usadas = memorias.map(m => m.id);
   /* Mentes de la laptop (Antigravity, Hermes Agent): el servidor arma el contexto y Bod.exe hace la pregunta allá */
   if (b.soloContexto) return json({ contexto: messages, memorias: usadas, habilidad: habilidad ? habilidad.nombre : '' }, 200, h);
@@ -571,11 +598,11 @@ async function chat(req, env, ctx, h) {
     const tarea = tareaDe(contexto, habilidad, autonomo);
     const r = await pensar(env, messages, { stream: b.flujo !== false, max: autonomo ? 12000 : 8000, tarea, mente: texto(b.mente, 20) });
     if (r.flujo) {
-      const salida = normalizarFlujo(r.flujo, t => guardar(t, r.modelo));
+      const salida = normalizarFlujo(r.flujo, t => { guardar(t, r.modelo); ctx.waitUntil(anotarConsumo(env, menteDe(r.modelo), r.entrada || 0, tokensDe(t))); });
       return new Response(salida, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Bod-Modelo': r.modelo, 'X-Bod-Memorias': usadas.join(','), 'X-Bod-Habilidad': habilidad ? habilidad.nombre : '', 'Access-Control-Expose-Headers': 'X-Bod-Modelo, X-Bod-Memorias, X-Bod-Habilidad', ...h } });
     }
-    guardar(r.texto, r.modelo);
-    return json({ texto: r.texto, modelo: r.modelo, memorias: usadas, habilidad: habilidad ? habilidad.nombre : '' }, 200, h);
+    guardar(r.texto, r.modelo); const sp = separarPensamiento(r.texto);
+    return json({ texto: sp.texto || r.texto, pensamiento: sp.pensamiento, modelo: r.modelo, memorias: usadas, habilidad: habilidad ? habilidad.nombre : '' }, 200, h);
   } catch (e) {
     if (e.sinCupo) { await env.DB.prepare('INSERT INTO uso (dia, sin_ia) VALUES (?1, 1) ON CONFLICT(dia) DO UPDATE SET sin_ia = 1').bind(dia).run(); return json({ error: 'Por hoy se acabó la inteligencia artificial gratis de Cloudflare.', sinCupo: true, vuelve: Math.ceil(Date.now() / 86400000) * 86400000 }, 429, h); }
     return json({ error: 'No pude pensar ahora mismo. Intenta otra vez.', detalle: texto(e.message, 300) }, 502, h);
@@ -776,10 +803,31 @@ async function rutas(req, env, ctx) {
     await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('chat_actual', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(c).run();
     return json({ ok: true }, 200, h);
   }
+  if (url.pathname === '/configuracion' && req.method === 'GET') {
+    const hoy = diaHoy();
+    const [h1, h7, pin, nd] = await Promise.all([
+      env.DB.prepare('SELECT mente, peticiones, entrada, salida, fallos FROM consumo WHERE dia = ?1 ORDER BY (entrada + salida) DESC').bind(hoy).all(),
+      env.DB.prepare('SELECT dia, SUM(entrada + salida) tokens, SUM(peticiones) peticiones FROM consumo WHERE dia > ?1 GROUP BY dia ORDER BY dia').bind(hoy - 7).all(),
+      env.DB.prepare("SELECT 1 FROM ajustes WHERE clave = 'pin'").first(),
+      env.DB.prepare('SELECT COUNT(*) n FROM dispositivos').first()]);
+    let openrouter = null;
+    if (env.OPENROUTER_CLAVE) try { const j = await (await fetch('https://openrouter.ai/api/v1/key', { headers: { Authorization: 'Bearer ' + env.OPENROUTER_CLAVE } })).json(); openrouter = { gratis: !!j.data?.is_free_tier, gastado: j.data?.usage ?? 0 }; } catch (e) {}
+    const ps = proveedores(env), conectadas = { cloudflare: true, ...Object.fromEntries(Object.entries(ps).map(([k, v]) => [k, !!(v && v.modelos.length)])) };
+    return json({ version: VERSION.version, hoy: h1.results || [], semana: h7.results || [], limites: LIMITES, conectadas, cloudflareSinCupo: cloudflareSinCupo === diaUTC(), pin: !!pin, telefonos: nd ? nd.n : 0, openrouter }, 200, h);
+  }
+  if (url.pathname === '/pensamientos' && req.method === 'GET') {
+    const [p, d] = await Promise.all([
+      env.DB.prepare('SELECT texto, modelo, creado FROM pensamientos ORDER BY id DESC LIMIT 40').all(),
+      env.DB.prepare('SELECT texto, metas, tema, creado FROM diario ORDER BY id DESC LIMIT 10').all()]);
+    const todos = [...(p.results || []).map(x => ({ tipo: 'respuesta', texto: x.texto, modelo: x.modelo, creado: x.creado })), ...(d.results || []).map(x => ({ tipo: 'diario', texto: x.texto + (x.tema ? ' (estudié: ' + x.tema + ')' : ''), creado: x.creado }))].sort((a, b) => b.creado - a.creado).slice(0, 50);
+    return json({ pensamientos: todos }, 200, h);
+  }
   if (url.pathname === '/respuesta' && req.method === 'POST') {
     const b = await req.json().catch(() => ({})); const t = texto(b.texto, 20000), c = texto(b.chat, 60);
     if (!t || !c) return json({ error: 'Falta la respuesta.' }, 400, h);
-    await env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(c, 'bod', t, texto(b.modelo, 60) || 'laptop', ahora()).run();
+    const sp = separarPensamiento(t), mod = texto(b.modelo, 60) || 'laptop';
+    await env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(c, 'bod', sp.texto || t, mod, ahora()).run();
+    await guardarPensamiento(env, c, sp.pensamiento, mod); await anotarConsumo(env, 'laptop', 0, tokensDe(t));
     return json({ ok: true }, 200, h);
   }
   if (url.pathname === '/habilidad-aprendida' && req.method === 'POST') return habilidadAprendida(req, env, h);
@@ -848,7 +896,7 @@ async function rutas(req, env, ctx) {
       env.DB.prepare('SELECT mensajes, sin_ia FROM uso WHERE dia = ?1').bind(diaHoy()),
       env.DB.prepare('SELECT COUNT(*) n FROM diario'),
     ]);
-    return json({ version: VERSION.version, memorias: mem.results[0].n, porTipo: tipos.results, mensajes: msgs.results[0].n, chats: msgs.results[0].chats, hoy: uso.results[0] || { mensajes: 0, sin_ia: 0 }, dias: dias.results[0].n, habilidades: (await todasHabilidades(env.DB)).length, tope: TOPE_DIA, modelos: String(env.MODELOS || MODELOS_INICIALES).split(','), respaldo: env.GEMINI_CLAVE && env.GEMINI_MODELOS ? String(env.GEMINI_MODELOS).split(',').map(m => 'gemini/' + m.trim()) : [], mentes: { cloudflare: true, gemini: !!env.GEMINI_CLAVE, deepseek: !!env.DEEPSEEK_CLAVE, openai: !!(env.OPENAI_CLAVE && env.OPENAI_MODELOS) } }, 200, h);
+    return json({ version: VERSION.version, memorias: mem.results[0].n, porTipo: tipos.results, mensajes: msgs.results[0].n, chats: msgs.results[0].chats, hoy: uso.results[0] || { mensajes: 0, sin_ia: 0 }, dias: dias.results[0].n, habilidades: (await todasHabilidades(env.DB)).length, tope: TOPE_DIA, modelos: String(env.MODELOS || MODELOS_INICIALES).split(','), respaldo: env.GEMINI_CLAVE && env.GEMINI_MODELOS ? String(env.GEMINI_MODELOS).split(',').map(m => 'gemini/' + m.trim()) : [], mentes: { cloudflare: true, gemini: !!env.GEMINI_CLAVE, deepseek: !!env.DEEPSEEK_CLAVE, openai: !!(env.OPENAI_CLAVE && env.OPENAI_MODELOS), groq: !!(env.GROQ_CLAVE && env.GROQ_MODELOS), openrouter: !!(env.OPENROUTER_CLAVE && env.OPENROUTER_MODELOS) } }, 200, h);
   }
   if (url.pathname === '/exportar' && req.method === 'GET') {
     /* Las conversaciones en formato para entrenar un modelo (JSONL: una conversación por línea) */

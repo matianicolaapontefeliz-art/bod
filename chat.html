@@ -79,7 +79,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 </style>
 </head>
 <body>
-<div id="barra"><span><b>bod</b> <span id="barraEst">v…</span></span><span class="btns"><button type="button" data-cmd="/nuevo">nuevo</button><button type="button" data-cmd="/mente">mente</button><button type="button" data-cmd="/ayuda">ayuda</button></span></div>
+<div id="barra"><span><b>bod</b> <span id="barraEst">v…</span></span><span class="btns"><button type="button" data-cmd="/nuevo">nuevo</button><button type="button" data-cmd="/pensamientos" aria-label="Pensamientos">pensar</button><button type="button" data-cmd="/configuracion" aria-label="Configuración">config</button><button type="button" data-cmd="/ayuda">ayuda</button></span></div>
 <div id="lista" role="log" aria-live="polite"></div>
 <div id="conectar" role="form" aria-label="Conectar este teléfono"><b>Conectar este teléfono</b><p>Escribe el código de 8 letras que te da la laptop con /telefono, o tu PIN de Bod (funciona aunque la laptop esté apagada).</p><div class="fila"><input id="codigoConexion" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH o PIN" aria-label="Código o PIN"><button type="button" id="botonConectar">Conectar</button></div><div class="msj" id="msjConexion"></div></div>
 <div id="pie"><textarea id="caja" rows="1" placeholder="Escríbele a Bod… (/ayuda para ver los comandos)" autocomplete="off" spellcheck="false" aria-label="Mensaje para Bod"></textarea><button id="enviar" type="button" aria-label="Enviar">enviar</button></div>
@@ -309,7 +309,15 @@ function guardar() { estado.msgs = estado.msgs.slice(-200); try { localStorage.s
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /* Formato sencillo: bloques de código ```, `código`, **negrita**, títulos # */
+/* El pensamiento de Bod no se muestra en la respuesta: se guarda en «pensamientos» */
+function sinPensamiento(t) {
+  t = String(t || '').replace(/<pensamiento>[\s\S]*?<\/pensamiento>\s*/i, '');
+  const i = t.search(/<pensamiento>/i); if (i >= 0) t = t.slice(0, i); /* llegando todavía */
+  return t.replace(/^\s*<\/?p(e(n(s(a(m(i(e(n(t(o)?)?)?)?)?)?)?)?)?)?$/i, '').trimStart();
+}
+function separarPensamiento(t) { const m = String(t || '').match(/<pensamiento>([\s\S]*?)<\/pensamiento>/i); return { pensamiento: m ? m[1].trim() : '', texto: sinPensamiento(t).trim() }; }
 function formatear(t) {
+  t = sinPensamiento(t);
   const partes = String(t).split(/```/);
   return partes.map((p, i) => {
     if (i % 2) { const m = p.match(/^([^\n`]*)\n?([\s\S]*)$/); const len = m[1].trim(), ic = { archivo: '📄 ', carpeta: '📁 ', leer: '👁 ', comando: '▶ ', github: '⎇ ', web: '🌐 ', imagen: '🖼 ', bot: '🤖 ', agente: '🧠 ' }, tm = len.match(/^(archivo|carpeta|leer|comando|github|web|imagen|bot|agente):\s*(.*)$/i); return `<pre><span class="len">${esc(tm ? ic[tm[1].toLowerCase()] + (/github|web|imagen|bot|agente/i.test(tm[1]) ? tm[1].toLowerCase() + ' ' : '') + tm[2] : len)}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; }
@@ -394,6 +402,7 @@ async function conversar(texto, op = {}) {
       todo = ''; await deLaptop(hay);
     }
     if (!todo.trim()) throw new Error('Bod no respondió nada. Intenta otra vez.');
+    const sp = separarPensamiento(todo); todo = sp.texto || todo; d.innerHTML = formatear(todo);
     const meta = [estado.bot ? 'bot: ' + estado.bot : '', modelo.split('/').pop(), habil ? 'habilidad: ' + habil : '', memorias ? 'usé ' + memorias.split(',').length + ' recuerdo(s)' : ''].filter(Boolean).join(' · ');
     estado.msgs.push({ de: 'bod', texto: todo, t: Date.now(), meta }); guardar();
     d.classList.remove('cursor'); if (meta) { const x = document.createElement('div'); x.className = 'meta'; x.textContent = meta; d.after(x); }
@@ -458,7 +467,7 @@ const AYUDA = `Comandos:
   (en la laptop puedo crear carpetas, escribir archivos, leer e instalar cosas: siempre te pido permiso)
   /github             tus repositorios de GitHub (puedo programar en ellos con tu permiso)
   /imagen <idea>      hago una imagen (también /logo, /foto, /comercial)
-  /mente [nombre]     quién piensa: auto, deepseek, chatgpt, gemini, cloudflare; en la laptop también antigravity o hermes
+  /mente [nombre]     quién piensa: auto, deepseek, chatgpt, gemini, groq, openrouter, cloudflare; en la laptop también antigravity o hermes
   /bots               mis bots (asistentes con su propia tarea, como los GPTs)
   /bot crear <nombre>: <qué hace>   ·   /bot <nombre>   ·   /bot salir   ·   /bot borrar <nombre>
   /tarea <hora> <qué hago>   tarea diaria, por ejemplo: /tarea 8 dame una idea de proyecto
@@ -475,6 +484,8 @@ const AYUDA = `Comandos:
   /repasa             guardo ya lo importante de esta conversación
   /nuevo              chat nuevo (antes guardo lo importante de este)
   /estado             cuánto sé y cuánto hemos hablado hoy
+  /configuracion      tokens que gastó cada mente hoy, límites gratis, PIN y teléfonos
+  /pensamientos       lo que pensé antes de cada respuesta, mi diario y lo que estudié
   /version            mi número de versión y qué cambió en cada actualización
   /exportar           bajo todas las conversaciones (sirven para entrenarme)
   /limpiar            limpio la pantalla
@@ -531,6 +542,8 @@ async function comando(t) {
   if (cmd === 'proyectos' || cmd === 'carpeta') return HOST ? abrir('') : decir('La carpeta «Proyectos de Bod» está en la computadora. Aquí en el teléfono te dejo ver o descargar cada archivo.');
   if (cmd === 'telefono' || cmd === 'teléfono' || cmd === 'movil' || cmd === 'móvil' || cmd === 'celular') return conectarTelefono();
   if (cmd === 'instalar') return instalarApp();
+  if (['configuracion', 'configuración', 'config', 'ajustes', 'tokens', 'consumo'].includes(cmd)) return verConfiguracion();
+  if (['pensamientos', 'pensamiento', 'piensa', 'pensar'].includes(cmd)) return verPensamientos();
   if (cmd === 'pin') {
     if (ES_MOVIL) return decir('El PIN se pone desde la laptop.', 'err');
     if (/^(borrar|quitar)$/i.test(arg)) { try { await apiJson('/pin', null, 'DELETE'); decir('Quité el PIN. Ahora los teléfonos solo se conectan con /telefono.', 'ok'); } catch (e) { decir(mensajeError(e), 'err'); } return; }
@@ -581,10 +594,10 @@ async function comando(t) {
   if (cmd === 'mente' || cmd === 'mentes') {
     const n = { chatgpt: 'openai', gpt: 'openai' }[arg.toLowerCase()] || arg.toLowerCase();
     if (LAPTOP.includes(n)) { if (!(await cualesLaptop()).includes(n)) return decir(NOMBRE_MENTE[n] + ' solo funciona en el programa de la laptop (y tiene que estar instalado).', 'err'); estado.mente = n; guardar(); return decir('Listo: ' + NOMBRE_MENTE[n] + ' piensa primero, aquí en la laptop. /mente auto para volver a las de internet.', 'ok'); }
-    if (['deepseek', 'gemini', 'cloudflare', 'openai'].includes(n)) { estado.mente = n; guardar(); return decir('Listo: ' + n + ' piensa primero (si falla, ayudan las otras). /mente auto para repartir el trabajo.', 'ok'); }
+    if (['deepseek', 'gemini', 'cloudflare', 'openai', 'groq', 'openrouter'].includes(n)) { estado.mente = n; guardar(); return decir('Listo: ' + n + ' piensa primero (si falla, ayudan las otras). /mente auto para repartir el trabajo.', 'ok'); }
     if (n === 'auto' || n === 'todas') { estado.mente = ''; guardar(); return decir('Listo: cada mente hace lo que mejor sabe. DeepSeek programa y crea, Gemini conversa y explica, Cloudflare ayuda si alguna falla.', 'ok'); }
     try { const j = await apiJson('/estado'); const m = j.mentes || {};
-      decir('Mis mentes:\n  cloudflare  ' + (m.cloudflare ? 'conectada (gratis)' : '—') + '\n  gemini      ' + (m.gemini ? 'conectada (gratis)' : 'sin conectar') + '\n  deepseek    ' + (m.deepseek ? 'conectada (de pago, muy barata)' : 'sin conectar') + '\n  chatgpt     ' + (m.openai ? 'conectada (de pago)' : 'sin conectar') + (await cualesLaptop()).map(n => '\n  ' + n.padEnd(12) + 'en la laptop (' + NOMBRE_MENTE[n] + ')').join('') + '\nAhora: ' + (estado.mente ? estado.mente + ' primero' : 'auto: DeepSeek programa y crea, Gemini conversa y explica, Cloudflare de respaldo') + '.\nCambiar: /mente auto | deepseek | chatgpt | gemini | cloudflare' + (HOST ? ' | antigravity | hermes' : ''));
+      decir('Mis mentes:\n  cloudflare  ' + (m.cloudflare ? 'conectada (gratis)' : '—') + '\n  gemini      ' + (m.gemini ? 'conectada (gratis)' : 'sin conectar') + '\n  deepseek    ' + (m.deepseek ? 'conectada (de pago, muy barata)' : 'sin conectar') + '\n  chatgpt     ' + (m.openai ? 'conectada (de pago)' : 'sin conectar') + '\n  groq        ' + (m.groq ? 'conectada (gratis, muy rápida)' : 'sin conectar') + '\n  openrouter  ' + (m.openrouter ? 'conectada (gratis)' : 'sin conectar') + (await cualesLaptop()).map(n => '\n  ' + n.padEnd(12) + 'en la laptop (' + NOMBRE_MENTE[n] + ')').join('') + '\nAhora: ' + (estado.mente ? estado.mente + ' primero' : 'auto: DeepSeek programa y crea, Gemini conversa y explica, Cloudflare de respaldo') + '.\nCambiar: /mente auto | deepseek | chatgpt | gemini | groq | openrouter | cloudflare' + (HOST ? ' | antigravity | hermes' : ''));
     } catch (e) { decir(mensajeError(e), 'err'); } return;
   }
   if (cmd === 'github') {
@@ -699,6 +712,48 @@ setInterval(sincronizar, 15000);
 function mostrarDiario(d) {
   const fecha = new Date(d.creado * 1000).toLocaleDateString('es-DO', { weekday: 'long', day: 'numeric', month: 'long' });
   decir(fecha + ': ' + d.texto + (d.metas && d.metas.length ? '\nMis metas: ' + d.metas.join(' · ') : ''), 'diario');
+}
+/* ---------- Configuración: tokens de cada mente y estado de Bod ---------- */
+const miles = n => Math.round(n || 0).toLocaleString('es-DO');
+const barra = (v, max, ancho = 14) => { const f = Math.max(0, Math.min(ancho, Math.round(ancho * v / max))); return '█'.repeat(f) + '░'.repeat(ancho - f); };
+async function verConfiguracion() {
+  try {
+    const j = await apiJson('/configuracion');
+    const hoy = Object.fromEntries(j.hoy.map(x => [x.mente, x]));
+    const nombres = { gemini: 'Gemini', cloudflare: 'Cloudflare', openrouter: 'OpenRouter', groq: 'Groq', openai: 'ChatGPT', deepseek: 'DeepSeek', laptop: 'Laptop' };
+    const orden = ['gemini', 'openrouter', 'groq', 'cloudflare', 'openai', 'deepseek', 'laptop'].filter(m => j.conectadas[m] || hoy[m] || m === 'laptop' && HOST);
+    const total = j.hoy.reduce((a, x) => a + x.entrada + x.salida, 0), maxT = Math.max(1, ...j.hoy.map(x => x.entrada + x.salida));
+    let t = 'CONFIGURACIÓN\n\n';
+    t += '  Versión       ' + j.version + '\n  Este aparato  ' + (ES_MOVIL ? nombreAparato() : 'laptop (programa Bod)') + '\n';
+    t += '  Mente         ' + (estado.mente || 'auto (cada una lo suyo)') + '   → cambiar: /mente\n';
+    t += '  Bot           ' + (estado.bot || 'ninguno (hablas con Bod)') + '\n';
+    t += '  PIN           ' + (j.pin ? 'puesto ✓' : 'sin PIN   → /pin en la laptop') + '\n  Teléfonos     ' + j.telefonos + ' conectado(s)   → /dispositivos\n\n';
+    t += 'TOKENS DE HOY (aprox.: 1 token ≈ 4 letras)   total: ' + miles(total) + '\n\n';
+    for (const m of orden) {
+      const x = hoy[m] || { peticiones: 0, entrada: 0, salida: 0, fallos: 0 }, tk = x.entrada + x.salida;
+      let lim = j.limites[m] || '';
+      if (m === 'openrouter') lim += '  ·  usadas hoy ' + x.peticiones + ' de 50  ' + barra(x.peticiones, 50, 10) + (j.openrouter ? (j.openrouter.gastado ? '  ·  gastado US$' + j.openrouter.gastado : '  ·  US$0 gastado ✓') : '');
+      if (m === 'cloudflare' && j.cloudflareSinCupo) lim += '  ·  SIN CUPO hoy';
+      t += '  ' + (nombres[m] || m).padEnd(11) + barra(tk, maxT) + '  ' + miles(tk).padStart(7) + ' tokens · ' + x.peticiones + ' resp.' + (x.fallos ? ' · ' + x.fallos + ' fallo(s)' : '') + (j.conectadas[m] === false ? ' · sin conectar' : '') + '\n' + '  ' + ' '.repeat(11) + lim + '\n';
+    }
+    if (j.semana.length) {
+      const maxS = Math.max(1, ...j.semana.map(d => d.tokens));
+      t += '\nÚLTIMOS 7 DÍAS\n' + j.semana.map(d => '  ' + new Date(d.dia * 86400000 + 12 * 3600000).toLocaleDateString('es-DO', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).padEnd(9) + barra(d.tokens, maxS) + '  ' + miles(d.tokens) + ' tokens').join('\n') + '\n';
+    }
+    t += '\nLas mentes gratis no cobran: si una llega a su límite, paso a otra. Los tokens se cuentan desde la versión 3.4.';
+    decir(t);
+  } catch (e) { decir(mensajeError(e), 'err'); }
+}
+/* ---------- Pensamientos de Bod ---------- */
+async function verPensamientos() {
+  try {
+    const j = await apiJson('/pensamientos');
+    if (!j.pensamientos.length) return decir('Todavía no tengo pensamientos guardados. Desde ahora, antes de cada respuesta anoto qué entendí y qué voy a hacer.');
+    decir('MIS PENSAMIENTOS (lo más nuevo arriba)\n\n' + j.pensamientos.map(p => {
+      const f = new Date(p.creado * 1000).toLocaleString('es-DO', { weekday: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      return (p.tipo === 'diario' ? '📓 ' : '💭 ') + f + (p.modelo ? '  · ' + String(p.modelo).split('/').pop() : '') + (p.tipo === 'diario' ? '  · mi diario' : '') + '\n   ' + p.texto;
+    }).join('\n\n'), 'diario');
+  } catch (e) { decir(mensajeError(e), 'err'); }
 }
 async function avisosTareas() {
   try { const j = await apiJson('/avisos'); if (!j.avisos.length) return;

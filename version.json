@@ -1,11 +1,29 @@
 {
-  "version": "3.2",
-  "nombre": "PIN fácil",
+  "version": "3.4",
+  "nombre": "Tokens y pensamientos",
   "fecha": "2026-12-20",
   "novedades": [
-    "/pin solo (o «crea un pin») inventa un PIN seguro y te lo muestra"
+    "Configuración (/configuracion o botón config): tokens que gastó cada mente hoy y en la semana, con su límite gratis",
+    "Pensamientos (/pensamientos o botón pensar): antes de cada respuesta anoto qué entendí y qué voy a hacer; también mi diario"
   ],
   "historial": [
+    {
+      "version": "3.3",
+      "nombre": "OpenRouter: mentes gratis de las mejores",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Nueva mente gratis: OpenRouter (GLM 5.3, NVIDIA Nemotron, Gemma 4), solo modelos gratis",
+        "/mente openrouter para que piense primero"
+      ]
+    },
+    {
+      "version": "3.2",
+      "nombre": "PIN fácil",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "/pin solo (o «crea un pin») inventa un PIN seguro y te lo muestra"
+      ]
+    },
     {
       "version": "3.1",
       "nombre": "Conectar el teléfono más fácil",

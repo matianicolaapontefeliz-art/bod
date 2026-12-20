@@ -44,7 +44,7 @@ footer{color:var(--gris);font-size:14px;padding-bottom:40px;padding-top:10px}
   <h1>Cómo funciona <span>Asistente Bod</span></h1>
   <p>Bod vive en la nube: su cerebro, su memoria y la conversación están en un servidor de Cloudflare. La laptop y el iPhone son las dos puertas para hablarle; la laptop además le da manos (carpetas, comandos) y dos ayudantes más.</p>
   <nav aria-label="Secciones">
-    <a href="#mapa">Mapa general</a><a href="#mensaje">Camino de un mensaje</a><a href="#mentes">Las mentes</a><a href="#aprende">Cómo aprende</a><a href="#apagada">Laptop apagada</a><a href="#version">Actualizarse solo</a>
+    <a href="#mapa">Mapa general</a><a href="#mensaje">Camino de un mensaje</a><a href="#mentes">Las mentes</a><a href="#aprende">Cómo aprende</a><a href="#tokens">Tokens</a><a href="#pensamientos">Pensamientos</a><a href="#apagada">Laptop apagada</a><a href="#version">Actualizarse solo</a>
   </nav>
 </header>
 <main>
@@ -71,7 +71,7 @@ footer{color:var(--gris);font-size:14px;padding-bottom:40px;padding-top:10px}
     <p class="sub">Si una falla o se queda sin cupo, pasa a la siguiente sin que lo notes. Con /mente eliges cuál piensa primero.</p>
     <figure>
       <div class="mermaid" data-src="mentes">cargando…</div>
-      <figcaption>Gemini y Cloudflare son gratis. DeepSeek y ChatGPT son de pago (ChatGPT ya tiene clave, pero sin saldo todavía). Antigravity y Hermes solo están en la laptop.</figcaption>
+      <figcaption>Gratis: Gemini, OpenRouter (solo modelos :free), Groq (falta su clave) y Cloudflare. Con * las de pago: ChatGPT (sin saldo) y DeepSeek (sin clave); si no tienen saldo, Bod las salta. Antigravity y Hermes solo están en la laptop.</figcaption>
     </figure>
   </section>
 
@@ -81,6 +81,29 @@ footer{color:var(--gris);font-size:14px;padding-bottom:40px;padding-top:10px}
     <figure>
       <div class="mermaid" data-src="aprende">cargando…</div>
       <figcaption>Las habilidades son guías de cómo hacer algo; las que nacen del trabajo se crean solas después de un trabajo de varios pasos.</figcaption>
+    </figure>
+  </section>
+
+  <section id="tokens">
+    <h2>Tokens: cada respuesta deja anotado cuánto gastó cada mente</h2>
+    <p class="sub">Un token es un pedacito de texto (más o menos 4 letras). Cada mente gratis tiene un límite por día; Bod cuenta lo que entra (tu pregunta + lo que recuerda) y lo que sale (la respuesta).</p>
+    <figure>
+      <div class="mermaid" data-src="tokens">cargando…</div>
+      <figcaption>En configuración (/configuracion o el botón config) ves los tokens de hoy de cada mente, su límite gratis, los fallos y los últimos 7 días. OpenRouter además confirma en vivo que llevas US$0 gastado.</figcaption>
+    </figure>
+    <div class="claves">
+      <div class="clave"><b>Entrada</b><p>Tu mensaje, la charla reciente, lo que Bod recuerda y sus instrucciones. Suele ser lo que más tokens gasta (unos 1.500 por pregunta).</p></div>
+      <div class="clave"><b>Salida</b><p>Lo que Bod responde. Una frase son unos 30 tokens; una página web completa, varios miles.</p></div>
+      <div class="clave"><b>Fallos</b><p>Veces que una mente no pudo (ocupada, sin cupo o sin saldo). No cuestan nada: Bod pasa a la siguiente.</p></div>
+    </div>
+  </section>
+
+  <section id="pensamientos">
+    <h2>Pensamientos: lo que Bod piensa antes de responder</h2>
+    <p class="sub">Antes de cada respuesta, la mente escribe una o dos frases con lo que entendió y cómo va a responder. Ese pedazo no se muestra en el chat: se guarda aparte.</p>
+    <figure>
+      <div class="mermaid" data-src="pensamientos">cargando…</div>
+      <figcaption>En pensamientos (/pensamientos o el botón pensar) ves los últimos 40 pensamientos con la hora y la mente que los tuvo, junto con su diario de cada noche.</figcaption>
     </figure>
   </section>
 
@@ -108,7 +131,7 @@ footer{color:var(--gris);font-size:14px;padding-bottom:40px;padding-top:10px}
     <details><summary>Ver el código</summary><pre id="codigo"></pre></details>
   </section>
 </main>
-<footer>Asistente Bod 3.2 · mapa hecho a partir del código del repo bod.</footer>
+<footer>Asistente Bod 3.4 · mapa hecho a partir del código del repo bod.</footer>
 
 <script id="src-mapa" type="text/plain">
 flowchart TB
@@ -167,8 +190,8 @@ sequenceDiagram
 <script id="src-mentes" type="text/plain">
 flowchart TB
   Q["Tu mensaje"] --> TIPO{"¿Qué tipo de tarea?"}
-  TIPO -- "programar o crear" --> P1["DeepSeek"] --> P2["ChatGPT"] --> P3["Gemini"] --> P4["Cloudflare"]
-  TIPO -- "conversar o explicar" --> G1["Gemini"] --> G2["Cloudflare"] --> G3["ChatGPT"] --> G4["DeepSeek"]
+  TIPO -- "programar o crear" --> P1["DeepSeek*"] --> P2["ChatGPT*"] --> P3["OpenRouter<br/>GLM 5.3 · Nemotron"] --> P5["Groq"] --> P3b["Gemini"] --> P4["Cloudflare"]
+  TIPO -- "conversar o explicar" --> G1["Gemini"] --> G1b["Groq"] --> G2["OpenRouter"] --> G2b["Cloudflare"] --> G3["ChatGPT*"] --> G4["DeepSeek*"]
   P4 & G4 -- "si todas fallan y estás en la laptop" --> LAP["Antigravity → Hermes"]
 </script>
 
@@ -183,9 +206,35 @@ flowchart LR
   H --> R
 </script>
 
+<script id="src-tokens" type="text/plain">
+flowchart TB
+  P["Tu pregunta"] --> S["Servidor de Bod"]
+  S -- "cuenta la entrada<br/>(pregunta + recuerdos)" --> M["La mente que responde"]
+  M -- "respuesta" --> S
+  S -- "cuenta la salida" --> C[("Tabla de consumo<br/>día · mente · tokens · fallos")]
+  M -. "si falla o no tiene cupo" .-> F["anota un fallo y<br/>pasa a la siguiente mente"]
+  F --> C
+  C --> CFG["⚙ Configuración<br/>tokens de hoy · límites · 7 días"]
+  OR["OpenRouter"] -- "confirma US$0 gastado" --> CFG
+</script>
+
+<script id="src-pensamientos" type="text/plain">
+sequenceDiagram
+  participant Tu as Tú
+  participant S as Servidor de Bod
+  participant M as Mente
+  participant P as Pensamientos
+  Tu->>S: «¿qué es CSS?»
+  S->>M: instrucciones + «empieza con tu pensamiento»
+  M-->>S: <pensamiento>Entendí que quiere una definición corta…</pensamiento> CSS es…
+  S->>P: guarda «Entendí que quiere una definición corta…»
+  S-->>Tu: solo la respuesta: «CSS es…»
+  Note over P: también entran el diario y el estudio de cada noche
+</script>
+
 <script id="src-version" type="text/plain">
 flowchart LR
-  Y["Publico una versión nueva"] --> S["Servidor dice: versión 3.2"]
+  Y["Publico una versión nueva"] --> S["Servidor dice: versión 3.4"]
   S --> T{"Cada aparato pregunta<br/>al abrir y cada 5 min"}
   T -- "iPhone" --> TR["se recarga solo"]
   T -- "Laptop" --> LB["baja el chat nuevo,<br/>lo revisa y se recarga"]
@@ -194,7 +243,7 @@ flowchart LR
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.0.0/mermaid.min.js"></script>
 <script>
 {
-  const fuentes = ['mapa', 'mensaje', 'mentes', 'aprende', 'version'];
+  const fuentes = ['mapa', 'mensaje', 'mentes', 'aprende', 'tokens', 'pensamientos', 'version'];
   const texto = id => document.getElementById('src-' + id).textContent.trim();
   document.getElementById('codigo').textContent = fuentes.map(f => '%% ' + f + '\n' + texto(f)).join('\n\n');
   document.getElementById('copiar').addEventListener('click', async e => {
