@@ -51,6 +51,11 @@ Además guarda todas las conversaciones: con suficientes, se puede **entrenar un
   - **tareas programadas** cada día a una hora (`/tarea 8 …`), que corre el servidor cada hora aunque Bod esté cerrado;
   - **buscar en conversaciones viejas** (`/historial`), **`/otra`** y **`/deshacer`**.
 
+## Teléfono y laptop unidos, y se actualiza solo
+
+- La conversación es la misma en todos los aparatos: el servidor recuerda cuál es la conversación actual (`/sincronizar`) y cada aparato trae lo nuevo al abrirse, al volver a la app y cada 15 segundos.
+- Actualización automática: cada aparato compara su versión con la del servidor (`GET /`). El teléfono se recarga; el programa de la laptop baja `chat.html`, `version.json` y `qrcode.js` de `/escritorio/` (lo revisa antes de cambiar nada) y se recarga. Los cambios del programa en C# (Bod.exe) todavía necesitan `construir.ps1`.
+
 ## Mentes en la laptop: Google Antigravity y Hermes Agent
 
 Solo en el programa de la laptop. Bod arma lo que sabe (memorias, conversación) y se lo pregunta a:

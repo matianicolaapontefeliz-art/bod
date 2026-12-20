@@ -31,6 +31,7 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS habilidades (nombre TEXT PRIMARY KEY, descripcion TEXT NOT NULL, texto TEXT NOT NULL, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS dispositivos (id INTEGER PRIMARY KEY AUTOINCREMENT, huella TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL DEFAULT '', creado INTEGER NOT NULL, ultimo INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS vinculos (huella TEXT PRIMARY KEY, vence INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS bots (nombre TEXT PRIMARY KEY, titulo TEXT NOT NULL, instrucciones TEXT NOT NULL, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS tareas (id INTEGER PRIMARY KEY AUTOINCREMENT, hora INTEGER NOT NULL, instruccion TEXT NOT NULL, ultimo_dia INTEGER NOT NULL DEFAULT 0, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS avisos (id INTEGER PRIMARY KEY AUTOINCREMENT, tarea INTEGER, titulo TEXT NOT NULL, texto TEXT NOT NULL, creado INTEGER NOT NULL, visto INTEGER NOT NULL DEFAULT 0)`,
@@ -530,6 +531,7 @@ async function chat(req, env, ctx, h) {
   if (uso && uso.mensajes >= TOPE_DIA) return json({ error: 'Por hoy ya hablamos mucho. Mañana seguimos.' }, 429, h);
   if (!b.reintento) await env.DB.batch([
     env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, creado) VALUES (?1, ?2, ?3, ?4)').bind(chatId, 'yo', pregunta, ahora()),
+    env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('chat_actual', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(chatId), /* la conversación sigue en el otro aparato */
     env.DB.prepare('INSERT INTO uso (dia, mensajes) VALUES (?1, 1) ON CONFLICT(dia) DO UPDATE SET mensajes = mensajes + 1').bind(dia),
   ]);
   const historial = (Array.isArray(b.historial) ? b.historial : []).slice(-12).map(m => ({ role: m.rol === 'yo' ? 'user' : 'assistant', content: texto(m.texto, 3000) })).filter(m => m.content);
@@ -735,6 +737,21 @@ async function rutas(req, env, ctx) {
   if (url.pathname.startsWith('/github/')) return github(url, req, env, h);
   if (url.pathname.startsWith('/web/') && req.method === 'POST') return web(url, req, env, h);
   if (url.pathname === '/imagen' && req.method === 'POST') return imagen(req, env, h);
+  /* Sincronizar: el teléfono y la laptop ven la misma conversación */
+  if (url.pathname === '/sincronizar' && req.method === 'GET') {
+    const fila = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'chat_actual'").first();
+    const actual = fila ? fila.valor : '', pedido = texto(url.searchParams.get('chat'), 60), desde = +url.searchParams.get('desde') || 0;
+    if (!actual) return json({ actual: '', mensajes: [] }, 200, h);
+    const rs = actual === pedido
+      ? await env.DB.prepare('SELECT id, rol, texto, modelo, creado FROM mensajes WHERE chat = ?1 AND id > ?2 ORDER BY id LIMIT 60').bind(actual, desde).all()
+      : await env.DB.prepare('SELECT * FROM (SELECT id, rol, texto, modelo, creado FROM mensajes WHERE chat = ?1 ORDER BY id DESC LIMIT 60) ORDER BY id').bind(actual).all();
+    return json({ actual, mensajes: rs.results || [] }, 200, h);
+  }
+  if (url.pathname === '/sincronizar' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({})); const c = texto(b.chat, 60); if (!c) return json({ error: 'Falta el chat.' }, 400, h);
+    await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('chat_actual', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(c).run();
+    return json({ ok: true }, 200, h);
+  }
   if (url.pathname === '/respuesta' && req.method === 'POST') {
     const b = await req.json().catch(() => ({})); const t = texto(b.texto, 20000), c = texto(b.chat, 60);
     if (!t || !c) return json({ error: 'Falta la respuesta.' }, 400, h);

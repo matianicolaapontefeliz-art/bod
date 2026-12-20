@@ -107,6 +107,7 @@ namespace Bod
             // La configuración (servidor y clave) se le pasa al chat antes de que cargue
             string config = File.Exists(rutaConfig) ? File.ReadAllText(rutaConfig).Trim() : "{}";
             if (!config.StartsWith("{")) config = "{}";
+            try { var c = js.Deserialize<Dictionary<string, object>>(config); servidor = (c.ContainsKey("servidor") ? c["servidor"] as string : "") ?? ""; } catch { servidor = ""; }
             await w.AddScriptToExecuteOnDocumentCreatedAsync("if (location.hostname === '" + SITIO + "') { window.BOD_CONFIG = " + config + "; window.BOD_CARPETA = " + js.Serialize(carpeta) + "; }");
 
             // Mensajes del chat: guardar archivos en su carpeta o abrirlos
@@ -156,6 +157,18 @@ namespace Bod
                             }, TaskScheduler.FromCurrentSynchronizationContext());
                             return;
                         }
+                    }
+                    else if (tipo == "actualizar")
+                    {
+                        // Bajar el chat nuevo del servidor de Bod (solo de ahí) y quedarse con él
+                        object idMsg = resp["id"];
+                        Task.Factory.StartNew(() => Actualizar()).ContinueWith(t =>
+                        {
+                            var fin = new Dictionary<string, object>();
+                            fin["id"] = idMsg; fin["ok"] = t.Result == null; if (t.Result != null) fin["error"] = t.Result;
+                            w.PostWebMessageAsJson(js.Serialize(fin));
+                        }, TaskScheduler.FromCurrentSynchronizationContext());
+                        return;
                     }
                     else if (tipo == "mentes")
                     {
@@ -278,6 +291,32 @@ namespace Bod
                 res.Add(r);
             }
             return res;
+        }
+
+        string servidor = "";
+        // Devuelve null si salió bien, o el error
+        string Actualizar()
+        {
+            try
+            {
+                if (!servidor.StartsWith("https://")) return "No sé cuál es mi servidor.";
+                System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
+                string baseUrl = servidor.TrimEnd('/') + "/escritorio/", dir = AppDomain.CurrentDomain.BaseDirectory;
+                var nuevos = new Dictionary<string, byte[]>();
+                using (var wc = new System.Net.WebClient())
+                {
+                    wc.Headers.Add("Cache-Control", "no-cache");
+                    foreach (var f in new[] { "chat.html", "version.json", "qrcode.js" }) nuevos[f] = wc.DownloadData(baseUrl + f + "?t=" + DateTime.UtcNow.Ticks);
+                }
+                // Revisar que lo bajado sea de verdad el chat de Bod antes de cambiar nada
+                string html = Encoding.UTF8.GetString(nuevos["chat.html"]);
+                var ver = js.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(nuevos["version.json"]).TrimStart('\uFEFF'));
+                if (html.Length < 20000 || !html.Contains("Asistente Bod") || !ver.ContainsKey("version")) return "Lo que bajé no parece el chat de Bod.";
+                foreach (var f in nuevos) { string tmp = Path.Combine(dir, f.Key + ".nuevo"); File.WriteAllBytes(tmp, f.Value); }
+                foreach (var f in nuevos.Keys) { string dst = Path.Combine(dir, f); if (File.Exists(dst)) File.Delete(dst); File.Move(dst + ".nuevo", dst); }
+                return null;
+            }
+            catch (Exception ex) { return ex.Message; }
         }
 
         // Agentes de la laptop: programa y argumentos ({q} = la pregunta). Corren en la carpeta de Bod, sin poder cambiar archivos.

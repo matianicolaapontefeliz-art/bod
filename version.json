@@ -1,13 +1,24 @@
 {
-  "version": "2.9",
-  "nombre": "Antigravity y Hermes en la laptop",
+  "version": "3.0",
+  "nombre": "Teléfono y laptop unidos",
   "fecha": "2026-12-20",
   "novedades": [
-    "Google Antigravity es una de mis mentes en la laptop (/mente antigravity)",
-    "Si mis mentes de internet fallan, en la laptop le pregunto a Antigravity o a Hermes Agent",
-    "Cuando algo me cuesta, puedo consultar a Antigravity o a Hermes y usar su respuesta"
+    "El teléfono y la laptop ven la misma conversación: sigues donde lo dejaste",
+    "Me actualizo solo en todos tus aparatos cuando hay una versión nueva",
+    "En el teléfono: botón enviar, barra con nuevo / mente / ayuda, y aviso claro si falta conectar",
+    "Se arregló el error que no dejaba enviar mensajes en el iPhone"
   ],
   "historial": [
+    {
+      "version": "2.9",
+      "nombre": "Antigravity y Hermes en la laptop",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Google Antigravity es una de mis mentes en la laptop (/mente antigravity)",
+        "Si mis mentes de internet fallan, en la laptop le pregunto a Antigravity o a Hermes Agent",
+        "Cuando algo me cuesta, puedo consultar a Antigravity o a Hermes y usar su respuesta"
+      ]
+    },
     {
       "version": "2.8",
       "nombre": "Bots e ideas de Hermes Agent",
