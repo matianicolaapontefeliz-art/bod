@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "docs/mapa-bod.html"
+        ],
+        "createdAt": "2026-12-20T16:11:05.871Z",
+        "reason": "El usuario pidió explícitamente que la animación muestre el paso actual con una luz verde; el resplandor es esa luz"
+      }
+    ]
+  }
+}
