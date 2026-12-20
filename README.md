@@ -35,6 +35,17 @@ Además guarda todas las conversaciones: con suficientes, se puede **entrenar un
   (documentación de MDN o Wikipedia). Al abrir Bod te cuenta lo que estudió.
 - **No es consciente**: tiene iniciativa, metas y diario, pero es un programa. Se le pidió que sea honesto con eso.
 
+## En el teléfono
+
+Bod también se instala en el teléfono como una app (Android y iPhone):
+
+1. En la computadora, en Bod, escribe `/telefono`: sale un **código QR** y un enlace.
+2. Escanéalo con la cámara del teléfono (o mándate el enlace por WhatsApp). Sirve **una sola vez** y vence en 10 minutos.
+3. Android: «Instalar app». iPhone (Safari): Compartir → «Agregar a pantalla de inicio».
+
+La app vive en `https://asistente-bod.<tu-cuenta>.workers.dev/app/` (la arma `servidor/preparar.mjs` con el mismo `chat.html`).
+Cada teléfono recibe su **propia llave** (la clave maestra nunca sale de la computadora); `/dispositivos` los muestra y `/dispositivos quitar <n>` desconecta uno.
+
 ## Habilidades (skills)
 
 Guías de programación que Bod usa cuando el tema lo pide (las elige solo; debajo de la respuesta dice cuál usó):
@@ -78,6 +89,8 @@ Teclas: `Enter` envía, `Shift+Enter` nueva línea, `Esc` para de responder, `�
 | `Bod.cs` | el programa de Windows (una ventana con el motor de Edge, WebView2) |
 | `servidor/worker.js` | el servidor en Cloudflare: cerebro, memoria y aprendizaje |
 | `servidor/wrangler.toml` | la configuración del servidor (modelos de IA, base de datos D1) |
+| `movil/` | la app para teléfono: manifiesto, íconos y modo sin conexión |
+| `vendor/qrcode.js` | genera el código QR (MIT, Kazuhiko Arase) |
 | `construir.ps1` | arma `Bod.exe` y lo instala con acceso directo en el escritorio |
 | `habilidades/` | las skills de programación (oficiales de Anthropic) |
 | `iconos/` | el logo de Bod en blanco y negro (`bod.svg`, `bod-negro.svg` para fondos blancos) |

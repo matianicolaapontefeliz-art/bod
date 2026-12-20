@@ -32,3 +32,10 @@ fallthrough = true
 # Estudio diario: 07:00 UTC = 3:00 a. m. en República Dominicana
 [triggers]
 crons = ["0 7 * * *"]
+
+# La versión para teléfono (app instalable) se sirve en /app/ — la arma preparar.mjs antes de publicar
+[build]
+command = "node preparar.mjs"
+
+[assets]
+directory = "./publico"

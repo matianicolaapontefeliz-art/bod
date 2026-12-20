@@ -1,12 +1,22 @@
 {
-  "version": "2.3",
-  "nombre": "Mente de respaldo (Gemini)",
+  "version": "2.4",
+  "nombre": "Bod en el teléfono",
   "fecha": "2026-12-20",
   "novedades": [
-    "Cuando se acaba la IA gratis de Cloudflare, ahora respondo con Google Gemini (gratis): ya no me quedo callado",
-    "Debajo de la respuesta dice qué mente usé (por ejemplo: gemini/gemini-4-helium)"
+    "Me puedes instalar en el teléfono como una app: escribe /telefono en la computadora y escanea el código QR",
+    "Cada teléfono tiene su propia llave; con /dispositivos ves cuáles están conectados y puedes quitar uno",
+    "En el teléfono, los archivos que creo se pueden ver o descargar"
   ],
   "historial": [
+    {
+      "version": "2.3",
+      "nombre": "Mente de respaldo (Gemini)",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Cuando se acaba la IA gratis de Cloudflare, ahora respondo con Google Gemini (gratis): ya no me quedo callado",
+        "Debajo de la respuesta dice qué mente usé (por ejemplo: gemini/gemini-4-helium)"
+      ]
+    },
     {
       "version": "2.2",
       "nombre": "Número de versión y español",

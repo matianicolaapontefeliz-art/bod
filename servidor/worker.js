@@ -17,7 +17,7 @@ import VERSION from '../version.json';
 
 const MODELOS_INICIALES = '@cf/qwen/qwen3.8-27b,@cf/openai/gpt-oss-120b,@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/zai-org/glm-4.7-flash';
 const MODELO_REFLEXION = '@cf/zai-org/glm-4.7-flash';
-const ORIGENES = ['https://bod.local', 'http://localhost:8790'];
+const ORIGENES = ['https://bod.local', 'http://localhost:8790', 'https://asistente-bod.whatsapp-servidor.workers.dev'];
 const MAX_TEXTO = 8000, MAX_MEMORIAS_EN_PROMPT = 10, TOPE_DIA = 300;
 
 const ESQUEMA = [
@@ -29,6 +29,8 @@ const ESQUEMA = [
   `CREATE INDEX IF NOT EXISTS mensajes_chat ON mensajes(chat, id)`,
   `CREATE TABLE IF NOT EXISTS uso (dia INTEGER PRIMARY KEY, mensajes INTEGER NOT NULL DEFAULT 0, sin_ia INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS habilidades (nombre TEXT PRIMARY KEY, descripcion TEXT NOT NULL, texto TEXT NOT NULL, creado INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS dispositivos (id INTEGER PRIMARY KEY AUTOINCREMENT, huella TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL DEFAULT '', creado INTEGER NOT NULL, ultimo INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS vinculos (huella TEXT PRIMARY KEY, vence INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS diario (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL, metas TEXT NOT NULL DEFAULT '[]', tema TEXT DEFAULT '', fuente TEXT DEFAULT '', creado INTEGER NOT NULL)`,
 ];
 let esquemaListo = false;
@@ -54,6 +56,21 @@ function igual(a, b) {
   if (x.length !== y.length) return false;
   let r = 0; for (let i = 0; i < x.length; i++) r |= x[i] ^ y[i];
   return r === 0;
+}
+
+/* ---------- Teléfonos: se conectan con un código de un solo uso ---------- */
+const azar = n => { const b = crypto.getRandomValues(new Uint8Array(n)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+async function huella(t) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))); return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+async function usarVinculo(req, env, h) {
+  await prepararBase(env.DB);
+  const b = await req.json().catch(() => ({}));
+  const codigo = texto(b.codigo, 100); if (codigo.length < 16) return json({ error: 'Código no válido.' }, 400, h);
+  const hv = await huella('vinculo:' + codigo);
+  const fila = await env.DB.prepare('DELETE FROM vinculos WHERE huella = ?1 RETURNING vence').bind(hv).first(); /* un solo uso */
+  if (!fila || fila.vence < ahora()) return json({ error: 'Ese enlace ya se usó o venció. En la computadora escribe /telefono para sacar otro.' }, 401, h);
+  const token = azar(32);
+  await env.DB.prepare('INSERT INTO dispositivos (huella, nombre, creado, ultimo) VALUES (?1, ?2, ?3, ?3)').bind(await huella('disp:' + token), texto(b.nombre, 80) || 'Teléfono', ahora()).run();
+  return json({ clave: token }, 200, h);
 }
 
 /* ---------- Memoria ---------- */
@@ -274,7 +291,7 @@ async function chat(req, env, ctx, h) {
   const guardar = (t, modelo) => t && ctx.waitUntil(env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(chatId, 'bod', texto(t, 20000), modelo, ahora()).run());
   const usadas = memorias.map(m => m.id);
   try {
-    const r = await pensar(env, messages, { stream: b.flujo !== false, max: autonomo ? 6000 : 3000 });
+    const r = await pensar(env, messages, { stream: b.flujo !== false, max: autonomo ? 12000 : 8000 });
     if (r.flujo) {
       const salida = normalizarFlujo(r.flujo, t => guardar(t, r.modelo));
       return new Response(salida, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Bod-Modelo': r.modelo, 'X-Bod-Memorias': usadas.join(','), 'X-Bod-Habilidad': habilidad ? habilidad.nombre : '', 'Access-Control-Expose-Headers': 'X-Bod-Modelo, X-Bod-Memorias, X-Bod-Habilidad', ...h } });
@@ -416,9 +433,31 @@ async function rutas(req, env, ctx) {
   const url = new URL(req.url), h = cors(req.headers.get('Origin'));
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
   if (url.pathname === '/' && req.method === 'GET') return json({ nombre: 'Asistente Bod', version: VERSION.version, ok: true }, 200, h);
+  if (url.pathname === '/vincular/usar' && req.method === 'POST') return usarVinculo(req, env, h);
   const clave = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!env.CLAVE_BOD || !clave || !igual(clave, env.CLAVE_BOD)) return json({ error: 'Clave incorrecta.' }, 401, h);
+  if (!env.CLAVE_BOD || !clave) return json({ error: 'Clave incorrecta.' }, 401, h);
   await prepararBase(env.DB);
+  /* La computadora usa la clave maestra; cada teléfono, su propia clave (se puede quitar con /dispositivos) */
+  const maestra = igual(clave, env.CLAVE_BOD);
+  if (!maestra) {
+    const d = await env.DB.prepare('SELECT id FROM dispositivos WHERE huella = ?1').bind(await huella('disp:' + clave)).first();
+    if (!d) return json({ error: 'Este teléfono ya no está conectado. En la computadora escribe /telefono para conectarlo otra vez.', desconectado: true }, 401, h);
+    ctx.waitUntil(env.DB.prepare('UPDATE dispositivos SET ultimo = ?1 WHERE id = ?2').bind(ahora(), d.id).run());
+  }
+  if (url.pathname === '/vincular' && req.method === 'POST') {
+    if (!maestra) return json({ error: 'Solo la computadora puede conectar teléfonos.' }, 403, h);
+    const codigo = azar(18), vence = ahora() + 600;
+    await env.DB.batch([env.DB.prepare('DELETE FROM vinculos WHERE vence < ?1').bind(ahora()), env.DB.prepare('INSERT INTO vinculos (huella, vence) VALUES (?1, ?2)').bind(await huella('vinculo:' + codigo), vence)]);
+    return json({ enlace: url.origin + '/app/#v=' + codigo, vence: vence * 1000 }, 200, h);
+  }
+  if (url.pathname === '/dispositivos' && req.method === 'GET') {
+    return json({ dispositivos: (await env.DB.prepare('SELECT id, nombre, creado, ultimo FROM dispositivos ORDER BY id').all()).results || [] }, 200, h);
+  }
+  const quitar = url.pathname.match(/^\/dispositivos\/(\d+)$/);
+  if (quitar && req.method === 'DELETE') {
+    if (!maestra) return json({ error: 'Solo la computadora puede quitar teléfonos.' }, 403, h);
+    return json({ borrado: (await env.DB.prepare('DELETE FROM dispositivos WHERE id = ?1').bind(+quitar[1]).run()).meta.changes }, 200, h);
+  }
 
   if (url.pathname === '/chat' && req.method === 'POST') return chat(req, env, ctx, h);
   if (url.pathname === '/reflexionar' && req.method === 'POST') return reflexionar(req, env, h);

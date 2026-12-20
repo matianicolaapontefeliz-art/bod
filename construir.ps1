@@ -36,7 +36,7 @@ Set-Content (Join-Path $obra 'Version.cs') "[assembly: System.Reflection.Assembl
   /r:"$salida\Microsoft.Web.WebView2.Core.dll" /r:"$salida\Microsoft.Web.WebView2.WinForms.dll" `
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll "$origen\Bod.cs" "$obra\Version.cs"
 if ($LASTEXITCODE) { throw 'No se pudo armar Bod.exe' }
-Copy-Item "$origen\chat.html", "$origen\version.json" $salida -Force
+Copy-Item "$origen\chat.html", "$origen\version.json", "$origen\vendor\qrcode.js" $salida -Force
 
 Write-Host '3/4  Instalando en' $destino
 Get-Process Bod -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$destino*" } | Stop-Process -Force

@@ -2,14 +2,21 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0c0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Bod">
 <title>Asistente Bod</title>
+<script>/* En el teléfono: app instalable (en la computadora no hace falta) */
+if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="iconos/apple-180.png"><link rel="icon" href="iconos/favicon-32.png">');</script>
 <style>
   :root { --fondo: #0c0c0c; --texto: #d4d4d4; --blanco: #f5f5f5; --gris: #7a7a7a; --linea: #262626; --verde: #7fbf7f; --rojo: #e06c6c; --amarillo: #e5c07b; --azul: #7fb2e5;
     --letra: 'Cascadia Mono', 'Cascadia Code', Consolas, 'Lucida Console', 'Courier New', monospace; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--fondo); color: var(--texto); font: 14.5px/1.55 var(--letra); }
-  body { display: flex; flex-direction: column; }
+  body { display: flex; flex-direction: column; height: 100dvh; }
   ::selection { background: #3a3a3a; color: #fff; }
   ::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { background: #333; } ::-webkit-scrollbar-track { background: transparent; }
   #lista { flex: 1; overflow-y: auto; padding: 14px 22px 8px; }
@@ -35,6 +42,14 @@
   #caja::placeholder { color: var(--gris); }
   #estado { color: var(--gris); font-size: 12px; padding: 0 22px 6px; display: flex; justify-content: space-between; }
   #archivos { display: none; }
+  .qr { display: inline-block; background: #fff; margin: 0 0 10px; line-height: 0; } .qr svg { display: block; }
+  @media (max-width: 640px) {
+    html, body { font-size: 14px; }
+    #lista { padding: 10px 12px 6px; } .banner { font-size: 10px; }
+    #pie { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); } #estado { display: none; }
+    #caja { font-size: 16px; } /* 16px: así el iPhone no hace zoom al escribir */
+    .acc button { font-size: 15px; padding: 4px 0; }
+  }
   .acc { margin: -6px 0 12px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
   .acc button { background: none; border: 0; padding: 0; color: var(--amarillo); font: 13px var(--letra); cursor: pointer; }
   .acc button::before { content: '['; color: var(--gris); } .acc button::after { content: ']'; color: var(--gris); }
@@ -50,7 +65,8 @@
 <script>
 /* Asistente Bod: el chat. Habla con su servidor (Cloudflare) que tiene el cerebro y la memoria. */
 'use strict';
-const CFG = window.BOD_CONFIG || {};
+const ES_MOVIL = !window.BOD_CONFIG; /* sin el programa de escritorio = teléfono (o navegador) */
+const CFG = window.BOD_CONFIG || (() => { try { return JSON.parse(localStorage.getItem('bod-movil')) || {}; } catch (e) { return {}; } })();
 const $ = s => document.querySelector(s);
 const lista = $('#lista'), caja = $('#caja');
 const GUARDADO = 'bod-chat-v1';
@@ -78,8 +94,22 @@ function botones(lista) {
 }
 const abrir = ruta => alPrograma({ tipo: 'abrir', ruta: ruta || '' }).then(r => { if (!r.ok) decir('No pude abrir: ' + r.error, 'err'); });
 /* Guarda los archivos que Bod escribió en su respuesta. Devuelve los que quedaron. */
+/* En el teléfono no hay carpeta: los archivos se ven o se descargan */
+function archivosEnTelefono(lista) {
+  const l = decir('Creé ' + lista.length + ' archivo(s): ' + lista.map(a => a.ruta).join(', ') + '. En el teléfono puedes verlos o descargarlos (en la computadora se guardan solos en «Proyectos de Bod»).', 'ok');
+  const bs = [];
+  for (const a of lista) {
+    const nombre = a.ruta.split('/').pop(), html = /\.html?$/i.test(nombre);
+    const url = URL.createObjectURL(new Blob([a.contenido], { type: (html ? 'text/html' : 'text/plain') + ';charset=utf-8' }));
+    if (html) bs.push(['ver ' + nombre, () => open(url, '_blank')]);
+    bs.push(['descargar ' + nombre, () => { const x = document.createElement('a'); x.href = url; x.download = nombre; x.click(); }]);
+  }
+  l.after(botones(bs));
+  return lista.map(a => ({ ruta: a.ruta, ok: true }));
+}
 async function guardarArchivos(texto, abrirSiNuevo = true) {
   const lista = archivosDe(texto); if (!lista.length) return [];
+  if (!HOST) return archivosEnTelefono(lista);
   const r = await alPrograma({ tipo: 'guardar', archivos: lista });
   if (!r.ok) { decir(r.error, 'err'); return []; }
   const bien = r.archivos.filter(a => a.ok), mal = r.archivos.filter(a => !a.ok);
@@ -135,7 +165,7 @@ function pintarTodo() {
   for (const m of estado.msgs) m.de === 'yo' ? linea('yo', esc(m.texto)) : linea(m.de === 'bod' ? 'bod' : m.de, m.de === 'bod' ? formatear(m.texto) : esc(m.texto), m.meta);
   if (!estado.msgs.length) decir(saludo() + ' ¿Qué vamos a aprender o crear hoy?', 'bod');
 }
-function saludo() { const h = new Date().getHours(); return h < 12 ? '¡Buenos días, Matías!' : h < 19 ? '¡Buenas tardes, Matías!' : '¡Buenas noches, Matías!'; }
+function saludo() { const h = new Date().getHours(); return h < 5 ? '¡Buenas noches, Matías!' : h < 12 ? '¡Buenos días, Matías!' : h < 19 ? '¡Buenas tardes, Matías!' : '¡Buenas noches, Matías!'; }
 
 /* ---------- Servidor ---------- */
 async function api(ruta, datos, metodo) {
@@ -149,7 +179,8 @@ async function apiJson(ruta, datos, metodo) {
   return j;
 }
 function mensajeError(e) {
-  if (e.datos && e.datos.vuelve) return e.message + ' Vuelve a las ' + new Date(e.datos.vuelve).toLocaleTimeString('es-DO', { hour: 'numeric', minute: '2-digit' }) + ' (hora de esta computadora). Mientras tanto puedo aprender: usa /aprende o /leer.';
+  if (e.datos && e.datos.desconectado && ES_MOVIL) { localStorage.removeItem('bod-movil'); delete CFG.clave; }
+  if (e.datos && e.datos.vuelve) return e.message + ' Vuelve a las ' + new Date(e.datos.vuelve).toLocaleTimeString('es-DO', { hour: 'numeric', minute: '2-digit' }) + ' (tu hora). Mientras tanto puedo aprender: usa /aprende o /leer.';
   if (/Failed to fetch|NetworkError/i.test(e.message)) return 'No me pude conectar. Revisa el internet.';
   return e.message;
 }
@@ -204,7 +235,7 @@ async function crearSolo(meta, pasos = 5) {
   }
   const html = [...new Set(hechos)].find(r => /(^|\/)index\.html?$/i.test(r)) || hechos.find(r => /\.html?$/i.test(r));
   decir('Terminé el trabajo solo' + (html ? ': te abro ' + html + '.' : '.'), 'ok');
-  if (html) abrir(html);
+  if (html && HOST) abrir(html);
 }
 
 /* Repasar la conversación y guardar lo que vale la pena recordar */
@@ -240,6 +271,9 @@ const AYUDA = `Comandos:
   /version            mi número de versión y qué cambió en cada actualización
   /exportar           bajo todas las conversaciones (sirven para entrenarme)
   /limpiar            limpio la pantalla
+  /telefono           te doy un código QR y un enlace para instalarme en el teléfono
+  /dispositivos       teléfonos conectados (y /dispositivos quitar <número>)
+  /instalar           instalarme como app (en el teléfono)
   /salir              cierro Bod
 Todo lo demás es una conversación normal. Si me pides crear algo, guardo los archivos solo en mi carpeta.
 Cada día estudio por mi cuenta a las 3 de la mañana, aunque no me hables.`;
@@ -286,7 +320,18 @@ async function comando(t) {
     try { const j = await apiJson('/memoria/' + id, null, 'DELETE'); decir(j.borrado ? 'Olvidé el recuerdo #' + id + '.' : 'No tenía el recuerdo #' + id + '.', j.borrado ? 'ok' : 'err'); } catch (e) { decir(mensajeError(e), 'err'); } return;
   }
   if (cmd === 'crea' || cmd === 'crear' || cmd === 'haz') return arg ? crearSolo(arg) : decir('Dime qué creo: /crea una calculadora bonita', 'err');
-  if (cmd === 'proyectos' || cmd === 'carpeta') return abrir('');
+  if (cmd === 'proyectos' || cmd === 'carpeta') return HOST ? abrir('') : decir('La carpeta «Proyectos de Bod» está en la computadora. Aquí en el teléfono te dejo ver o descargar cada archivo.');
+  if (cmd === 'telefono' || cmd === 'teléfono' || cmd === 'movil' || cmd === 'móvil' || cmd === 'celular') return conectarTelefono();
+  if (cmd === 'instalar') return instalarApp();
+  if (cmd === 'dispositivos' || cmd === 'telefonos' || cmd === 'teléfonos') {
+    const q = arg.match(/^quitar\s+(\d+)$/i);
+    try {
+      if (q) { const j = await apiJson('/dispositivos/' + q[1], null, 'DELETE'); return decir(j.borrado ? 'Listo: ese teléfono ya no puede hablar conmigo.' : 'No encontré ese número.', j.borrado ? 'ok' : 'err'); }
+      const j = await apiJson('/dispositivos'); if (!j.dispositivos.length) return decir('No hay teléfonos conectados. Escribe /telefono para conectar uno.');
+      const f = t => t ? new Date(t * 1000).toLocaleString('es-DO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—';
+      decir('Teléfonos conectados:\n' + j.dispositivos.map(d => '  #' + d.id + '  ' + d.nombre.padEnd(18) + ' conectado ' + f(d.creado) + ' · última vez ' + f(d.ultimo)).join('\n') + '\nPara desconectar uno: /dispositivos quitar <número>');
+    } catch (e) { decir(mensajeError(e), 'err'); } return;
+  }
   if (cmd === 'habilidades' || cmd === 'skills') {
     try { const j = await apiJson('/habilidades'); decir('Mis habilidades' + (estado.habilidad ? ' (ahora uso siempre: ' + estado.habilidad + ')' : ' (elijo sola la que haga falta)') + ':\n' + j.habilidades.map(x => '  ' + x.nombre.padEnd(22) + (x.propia ? '[mía] ' : '') + x.titulo).join('\n') + '\nPara usar una siempre: /habilidad <nombre>   ·   para volver a elegir yo: /habilidad auto'); }
     catch (e) { decir(mensajeError(e), 'err'); } return;
@@ -300,7 +345,7 @@ async function comando(t) {
   }
   if (cmd === 'estudia' || cmd === 'estudiar') {
     decir('Estudiando por mi cuenta… (elijo yo el tema)'); ocupado = true; ponerEstado('estudiando…');
-    try { const j = await apiJson('/estudiar'); mostrarDiario(j); estado.vistoDiario = j.id; guardar(); } catch (e) { decir(mensajeError(e), 'err'); }
+    try { const j = await apiJson('/estudiar', {}); mostrarDiario(j); estado.vistoDiario = j.id; guardar(); } catch (e) { decir(mensajeError(e), 'err'); }
     finally { ocupado = false; ponerEstado(); } return;
   }
   if (cmd === 'diario') {
@@ -315,7 +360,7 @@ async function comando(t) {
   }
   if (cmd === 'estado') {
     try { const j = await apiJson('/estado'); const tipos = Object.fromEntries((j.porTipo || []).map(x => [x.tipo, x.n]));
-      decir(`Versión ${VER.version} (servidor ${j.version || '?'}).\nSé ${j.memorias} cosas: ${tipos['enseñado'] || 0} que me enseñaste, ${tipos['conversación'] || 0} que aprendí conversando y ${tipos['documento'] || 0} pedazos de documentos.\nTengo ${j.habilidades} habilidades y ${j.dias} día(s) en mi diario.\nHemos hablado ${j.mensajes} mensajes en ${j.chats} conversaciones. Hoy: ${j.hoy.mensajes} de ${j.tope}${j.hoy.sin_ia ? ' (hoy se acabó la IA gratis)' : ''}.\nCerebro: ${j.modelos[0].split('/').pop()} (gratis de Cloudflare).`);
+      decir(`Versión ${VER.version} (servidor ${j.version || '?'}).\nSé ${j.memorias} cosas: ${tipos['enseñado'] || 0} que me enseñaste, ${tipos['conversación'] || 0} que aprendí conversando y ${tipos['documento'] || 0} pedazos de documentos.\nTengo ${j.habilidades} habilidades y ${j.dias} día(s) en mi diario.\nHemos hablado ${j.mensajes} mensajes en ${j.chats} conversaciones. Hoy: ${j.hoy.mensajes} de ${j.tope}${j.hoy.sin_ia ? (j.respaldo && j.respaldo.length ? ' (Cloudflare se acabó por hoy: respondo con Gemini)' : ' (hoy se acabó la IA gratis)') : ''}.\nCerebro: ${j.modelos[0].split('/').pop()} (gratis de Cloudflare)${j.respaldo && j.respaldo.length ? ' · respaldo: ' + j.respaldo[0].split('/').pop() + ' (Google, gratis)' : ''}.`);
     } catch (e) { decir(mensajeError(e), 'err'); } return;
   }
   if (cmd === 'exportar') {
@@ -342,7 +387,7 @@ caja.addEventListener('keydown', e => {
   if (ens) { linea('yo', esc(t)); estado.msgs.push({ de: 'yo', texto: t, t: Date.now() }); return aprender(ens[1].trim()); }
   conversar(t);
 });
-addEventListener('click', () => { if (!getSelection().toString()) caja.focus(); });
+addEventListener('click', () => { if (!ES_MOVIL && !getSelection().toString()) caja.focus(); }); /* en el teléfono no: abriría el teclado a cada toque */
 addEventListener('beforeunload', () => { if (estado.desdeRepaso >= 2) { try { api('/reflexionar', { chat: estado.chat }); } catch (e) {} } });
 
 function mostrarDiario(d) {
@@ -361,8 +406,54 @@ async function cargarVersion() {
     estado.version = VER.version; guardar();
   }
 }
-pintarTodo(); ponerEstado(); caja.focus(); cargarVersion().then(novedadesDiario);
-if (!CFG.servidor) decir('Falta la configuración del servidor. Vuelve a correr construir.ps1.', 'err');
+/* ---------- Teléfono: conectar, instalar ---------- */
+async function conectarTelefono() {
+  if (ES_MOVIL) return decir('Ya estás en el teléfono. Para instalarme como app escribe /instalar.');
+  try {
+    const j = await apiJson('/vincular', {});
+    if (!window.qrcode) await new Promise((ok, mal) => { const sc = document.createElement('script'); sc.src = 'qrcode.js'; sc.onload = ok; sc.onerror = mal; document.head.appendChild(sc); });
+    const qr = qrcode(0, 'M'); qr.addData(j.enlace); qr.make();
+    const l = decir('Escanea este código con la cámara del teléfono. Sirve UNA sola vez y vence en 10 minutos:', 'ok');
+    const caja_ = document.createElement('div'); caja_.className = 'qr'; caja_.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 3, alt: 'Código QR para conectar el teléfono' }); l.after(caja_);
+    caja_.after(botones([['copiar enlace', () => { navigator.clipboard.writeText(j.enlace); decir('Enlace copiado. Pégatelo en WhatsApp y ábrelo en el teléfono (antes de 10 minutos).', 'ok'); }]]));
+    decir('Cuando se abra en el teléfono:\n  • Android (Chrome): toca «Instalar app», o el menú ⋮ → «Instalar aplicación».\n  • iPhone (Safari): toca Compartir □↑ → «Agregar a pantalla de inicio».\nAsí te queda el ícono de Bod como una app más. Para ver o quitar teléfonos: /dispositivos');
+    abajo();
+  } catch (e) { decir(mensajeError(e), 'err'); }
+}
+let pedidoInstalar = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; });
+const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+async function instalarApp() {
+  if (!ES_MOVIL) return decir('Aquí ya estoy instalado como programa. Para el teléfono escribe /telefono.');
+  if (instalado()) return decir('Ya estoy instalado como app en este teléfono.', 'ok');
+  if (pedidoInstalar) { pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice; pedidoInstalar = null; return decir(r.outcome === 'accepted' ? '¡Listo! Ya tienes el ícono de Bod en tu teléfono.' : 'No me instalé. Cuando quieras, escribe /instalar.', r.outcome === 'accepted' ? 'ok' : 'sis'); }
+  decir(/iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'En iPhone: abre esta página en Safari, toca Compartir □↑ y luego «Agregar a pantalla de inicio».' : 'En Android: toca el menú ⋮ de Chrome y luego «Instalar aplicación» o «Agregar a pantalla principal».');
+}
+function nombreAparato() {
+  const u = navigator.userAgent;
+  if (/iPhone/i.test(u)) return 'iPhone'; if (/iPad/i.test(u)) return 'iPad';
+  const m = u.match(/Android[^;)]*;\s*([^;)]+?)\s*(Build|\))/i); if (m && !/^(K|wv)$/.test(m[1])) return m[1].slice(0, 40);
+  return /Android/i.test(u) ? 'Teléfono Android' : 'Navegador';
+}
+async function vincularSiHaceFalta() {
+  const m = ES_MOVIL && location.hash.match(/[#&]v=([\w-]{16,})/); if (!m) return;
+  history.replaceState(null, '', location.pathname); /* el código no se queda en la dirección */
+  try {
+    const r = await fetch(location.origin + '/vincular/usar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo: m[1], nombre: nombreAparato() }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No pude conectar este teléfono.');
+    CFG.servidor = location.origin; CFG.clave = j.clave; localStorage.setItem('bod-movil', JSON.stringify({ servidor: CFG.servidor, clave: CFG.clave }));
+    decir('¡Listo! Este teléfono quedó conectado a Bod.' + (instalado() ? '' : ' Para tenerme como app, escribe /instalar.'), 'ok');
+  } catch (e) { decir(mensajeError(e), 'err'); }
+}
+if (ES_MOVIL && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+if (ES_MOVIL && innerWidth < 640) caja.placeholder = 'Escríbele a Bod…';
+pintarTodo(); ponerEstado(); if (!ES_MOVIL) caja.focus();
+(async () => {
+  await cargarVersion(); await vincularSiHaceFalta();
+  if (!CFG.servidor || !CFG.clave) return decir(ES_MOVIL ? 'Este teléfono todavía no está conectado. En la computadora abre Asistente Bod y escribe /telefono: te sale un código QR para escanear con la cámara del teléfono.' : 'Falta la configuración del servidor. Vuelve a correr construir.ps1.', 'err');
+  novedadesDiario();
+})();
 </script>
 </body>
 </html>

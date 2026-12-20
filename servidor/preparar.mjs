@@ -1,0 +1,14 @@
+// Arma la versión para teléfono en servidor/publico/app/ (se corre sola con «npx wrangler deploy»).
+// Usa el mismo chat que el programa de escritorio (chat.html).
+import fs from 'fs';
+import path from 'path';
+const raiz = path.resolve(import.meta.dirname, '..'), destino = path.join(import.meta.dirname, 'publico', 'app');
+fs.rmSync(path.join(import.meta.dirname, 'publico'), { recursive: true, force: true });
+fs.mkdirSync(path.join(destino, 'iconos'), { recursive: true });
+const version = JSON.parse(fs.readFileSync(path.join(raiz, 'version.json'), 'utf8')).version;
+fs.copyFileSync(path.join(raiz, 'chat.html'), path.join(destino, 'index.html'));
+fs.copyFileSync(path.join(raiz, 'version.json'), path.join(destino, 'version.json'));
+fs.copyFileSync(path.join(raiz, 'movil', 'manifest.webmanifest'), path.join(destino, 'manifest.webmanifest'));
+fs.writeFileSync(path.join(destino, 'sw.js'), fs.readFileSync(path.join(raiz, 'movil', 'sw.js'), 'utf8').replace('__VERSION__', version));
+for (const f of fs.readdirSync(path.join(raiz, 'movil', 'iconos'))) fs.copyFileSync(path.join(raiz, 'movil', 'iconos', f), path.join(destino, 'iconos', f));
+console.log('App para teléfono lista (versión ' + version + ')');

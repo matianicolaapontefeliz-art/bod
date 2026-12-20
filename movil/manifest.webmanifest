@@ -1,0 +1,17 @@
+{
+  "name": "Asistente Bod",
+  "short_name": "Bod",
+  "description": "Asistente Bod: aprende contigo cada día",
+  "lang": "es",
+  "id": "/app/",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#0c0c0c",
+  "theme_color": "#0c0c0c",
+  "icons": [
+    { "src": "iconos/bod-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "iconos/bod-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "iconos/bod-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

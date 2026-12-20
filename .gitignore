@@ -3,3 +3,4 @@ dist/
 anterior (modo web)/
 *.log
 .env
+servidor/publico/
