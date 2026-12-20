@@ -68,8 +68,14 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
     #barra button { background: none; border: 0; color: var(--amarillo); font: 14px var(--letra); padding: 4px 0; -webkit-tap-highlight-color: transparent; }
     .bod pre { font-size: 12.5px; }
     .m { -webkit-user-select: text; user-select: text; }
-    .acc button { font-size: 15px; padding: 4px 0; }
+    .acc button { font-size: 15px; padding: 8px 0; }
+    #barra button { padding: 8px 2px; min-width: 36px; } #barra .btns { gap: 10px; }
+    #enviar { min-height: 40px; min-width: 64px; }
+    .diario, .sis { font-size: 12.5px; } /* tablas de config y charlas: que quepan sin cortarse */
+    html, body { overscroll-behavior: none; } #lista { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+    .m, #barra, #pie { -webkit-text-size-adjust: 100%; }
   }
+  @media (prefers-reduced-motion: reduce) { .cursor::after { animation: none; } }
   .foto { display: block; max-width: min(100%, 420px); border: 1px solid var(--linea); margin: 0 0 8px; }
   .acc { margin: -6px 0 12px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
   .acc button { background: none; border: 0; padding: 0; color: var(--amarillo); font: 13px var(--letra); cursor: pointer; }
@@ -79,7 +85,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 </style>
 </head>
 <body>
-<div id="barra"><span><b>bod</b> <span id="barraEst">v…</span></span><span class="btns"><button type="button" data-cmd="/nuevo">nuevo</button><button type="button" data-cmd="/pensamientos" aria-label="Pensamientos">pensar</button><button type="button" data-cmd="/configuracion" aria-label="Configuración">config</button><button type="button" data-cmd="/ayuda">ayuda</button></span></div>
+<div id="barra"><span><b>bod</b> <span id="barraEst">v…</span></span><span class="btns"><button type="button" data-cmd="/nuevo">nuevo</button><button type="button" data-cmd="/pensamientos" aria-label="Pensamientos">pensar</button><button type="button" data-cmd="/charlas" aria-label="Charlas con Luz">luz</button><button type="button" data-cmd="/configuracion" aria-label="Configuración">config</button><button type="button" data-cmd="/ayuda">ayuda</button></span></div>
 <div id="lista" role="log" aria-live="polite"></div>
 <div id="conectar" role="form" aria-label="Conectar este teléfono"><b>Conectar este teléfono</b><p>Escribe el código de 8 letras que te da la laptop con /telefono, o tu PIN de Bod (funciona aunque la laptop esté apagada).</p><div class="fila"><input id="codigoConexion" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH o PIN" aria-label="Código o PIN"><button type="button" id="botonConectar">Conectar</button></div><div class="msj" id="msjConexion"></div></div>
 <div id="pie"><textarea id="caja" rows="1" placeholder="Escríbele a Bod… (/ayuda para ver los comandos)" autocomplete="off" spellcheck="false" aria-label="Mensaje para Bod"></textarea><button id="enviar" type="button" aria-label="Enviar">enviar</button></div>
@@ -326,7 +332,11 @@ function formatear(t) {
 }
 window.copiar = b => { navigator.clipboard.writeText(b.parentElement.querySelector('code').textContent); b.textContent = 'copiado'; setTimeout(() => b.textContent = 'copiar', 1200); };
 
-function abajo() { lista.scrollTop = lista.scrollHeight; }
+let pegado = true; /* si subiste a leer, no te bajo de golpe */
+lista.addEventListener('scroll', () => { pegado = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 80; }, { passive: true });
+function abajo(forzar) { if (forzar || pegado) { lista.scrollTop = lista.scrollHeight; pegado = true; } }
+let pintando = 0; /* al escribir en vivo, pinta como mucho una vez por cuadro: menos batería y sin tirones */
+function pintarLuego(d, t) { if (pintando) cancelAnimationFrame(pintando); pintando = requestAnimationFrame(() => { pintando = 0; d.innerHTML = formatear(t); abajo(); }); }
 function linea(clase, html, meta) {
   const d = document.createElement('div'); d.className = 'm ' + clase; d.innerHTML = html; lista.appendChild(d);
   if (meta) { const x = document.createElement('div'); x.className = 'meta'; x.textContent = meta; lista.appendChild(x); }
@@ -390,7 +400,7 @@ async function conversar(texto, op = {}) {
       for (;;) {
         const { value, done } = await lector.read(); if (done) break;
         resto += dec.decode(value, { stream: true }); const ls = resto.split('\n'); resto = ls.pop();
-        for (const l of ls) { if (!l.startsWith('data:')) continue; try { const j = JSON.parse(l.slice(5)); if (j.t) { todo += j.t; d.innerHTML = formatear(todo); abajo(); } } catch (e) {} }
+        for (const l of ls) { if (!l.startsWith('data:')) continue; try { const j = JSON.parse(l.slice(5)); if (j.t) { todo += j.t; pintarLuego(d, todo); } } catch (e) {} }
       }
     } else { const j = await r.json(); todo = j.texto || ''; modelo = j.modelo || modelo; memorias = (j.memorias || []).join(','); habil = j.habilidad || habil; d.innerHTML = formatear(todo); }
     if (!todo.trim()) throw new Error('vacío');
@@ -402,6 +412,7 @@ async function conversar(texto, op = {}) {
       todo = ''; await deLaptop(hay);
     }
     if (!todo.trim()) throw new Error('Bod no respondió nada. Intenta otra vez.');
+    if (pintando) { cancelAnimationFrame(pintando); pintando = 0; }
     const sp = separarPensamiento(todo); todo = sp.texto || todo; d.innerHTML = formatear(todo);
     const meta = [estado.bot ? 'bot: ' + estado.bot : '', modelo.split('/').pop(), habil ? 'habilidad: ' + habil : '', memorias ? 'usé ' + memorias.split(',').length + ' recuerdo(s)' : ''].filter(Boolean).join(' · ');
     estado.msgs.push({ de: 'bod', texto: todo, t: Date.now(), meta }); guardar();
@@ -485,7 +496,9 @@ const AYUDA = `Comandos:
   /nuevo              chat nuevo (antes guardo lo importante de este)
   /estado             cuánto sé y cuánto hemos hablado hoy
   /configuracion      tokens que gastó cada mente hoy, límites gratis, PIN y teléfonos
-  /pensamientos       lo que pensé antes de cada respuesta, mi diario y lo que estudié
+  /pensamientos       lo que pensé antes de cada respuesta, mis decisiones y mi diario
+  /luz [hablar|estudiar tema]  me voy un rato con Luz, mi amiga y maestra (si no dices, decido yo)
+  /charlas            mis últimas charlas con Luz y lo que aprendí
   /version            mi número de versión y qué cambió en cada actualización
   /exportar           bajo todas las conversaciones (sirven para entrenarme)
   /limpiar            limpio la pantalla
@@ -544,6 +557,8 @@ async function comando(t) {
   if (cmd === 'instalar') return instalarApp();
   if (['configuracion', 'configuración', 'config', 'ajustes', 'tokens', 'consumo'].includes(cmd)) return verConfiguracion();
   if (['pensamientos', 'pensamiento', 'piensa', 'pensar'].includes(cmd)) return verPensamientos();
+  if (['luz', 'amiga', 'maestra'].includes(cmd)) return charlaLuz(arg);
+  if (['charlas', 'charla'].includes(cmd)) return verCharlas();
   if (cmd === 'pin') {
     if (ES_MOVIL) return decir('El PIN se pone desde la laptop.', 'err');
     if (/^(borrar|quitar)$/i.test(arg)) { try { await apiJson('/pin', null, 'DELETE'); decir('Quité el PIN. Ahora los teléfonos solo se conectan con /telefono.', 'ok'); } catch (e) { decir(mensajeError(e), 'err'); } return; }
@@ -657,6 +672,10 @@ function ponerEstado(t) {
   const be = $('#barraEst'); if (be) be.textContent = t || ((VER.version ? 'v' + VER.version : '') + (CFG.clave ? '' : ' · sin conectar')); $('#estIzq').textContent = t || (ocupado ? '' : 'Enter envía · Shift+Enter nueva línea · Esc para parar'); $('#estDer').textContent = 'Asistente Bod' + (VER.version ? ' v' + VER.version : ''); }
 function ajustar() { caja.style.height = 'auto'; caja.style.height = Math.min(caja.scrollHeight, innerHeight * 0.4) + 'px'; }
 caja.addEventListener('input', ajustar);
+if (ES_MOVIL && window.visualViewport) { /* iPhone: que el teclado no tape lo que escribes */
+  const alto = () => { document.body.style.height = visualViewport.height + 'px'; window.scrollTo(0, 0); abajo(true); };
+  visualViewport.addEventListener('resize', alto); caja.addEventListener('focus', () => setTimeout(alto, 300));
+}
 caja.addEventListener('keydown', e => {
   if (e.key === 'Escape' && parar) { parar(); return; }
   if (e.key === 'ArrowUp' && !caja.value.includes('\n') && caja.selectionStart === 0 && historialEntradas.length) { e.preventDefault(); posHist = Math.min(historialEntradas.length - 1, posHist + 1); caja.value = historialEntradas[historialEntradas.length - 1 - posHist]; return; }
@@ -707,7 +726,7 @@ async function sincronizar() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sincronizar(); });
 addEventListener('focus', () => sincronizar());
-setInterval(sincronizar, 15000);
+setInterval(() => { if (!document.hidden) sincronizar(); }, 15000); /* con la pantalla apagada no gasta batería ni datos */
 
 function mostrarDiario(d) {
   const fecha = new Date(d.creado * 1000).toLocaleDateString('es-DO', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -751,8 +770,36 @@ async function verPensamientos() {
     if (!j.pensamientos.length) return decir('Todavía no tengo pensamientos guardados. Desde ahora, antes de cada respuesta anoto qué entendí y qué voy a hacer.');
     decir('MIS PENSAMIENTOS (lo más nuevo arriba)\n\n' + j.pensamientos.map(p => {
       const f = new Date(p.creado * 1000).toLocaleString('es-DO', { weekday: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-      return (p.tipo === 'diario' ? '📓 ' : '💭 ') + f + (p.modelo ? '  · ' + String(p.modelo).split('/').pop() : '') + (p.tipo === 'diario' ? '  · mi diario' : '') + '\n   ' + p.texto;
+      return (p.tipo === 'diario' ? '📓 ' : p.tipo === 'luz' ? '🌟 ' : '💭 ') + f + (p.modelo ? '  · ' + String(p.modelo).split('/').pop() : '') + (p.tipo === 'diario' ? '  · mi diario' : '') + '\n   ' + p.texto;
     }).join('\n\n'), 'diario');
+  } catch (e) { decir(mensajeError(e), 'err'); }
+}
+/* ---------- Luz: la amiga y maestra de Bod ---------- */
+function pintarCharla(c, titulo) {
+  let t = titulo + '\n\n';
+  if (c.pensamiento || c.razon) t += '💭 Pensé: ' + [c.pensamiento, c.razon && 'Decidí ' + (c.modo === 'estudiar' ? 'estudiar «' + c.tema + '»' : 'conversar') + '. Por qué: ' + c.razon].filter(Boolean).join(' ') + '\n\n';
+  t += c.mensajes.map(m => (m.de === 'luz' ? 'Luz> ' : 'Bod> ') + m.texto).join('\n\n');
+  if (c.aprendido && c.aprendido.length) t += '\n\nLO QUE APRENDÍ (ya lo guardé en mi memoria):\n' + c.aprendido.map(a => '  • ' + a).join('\n');
+  if (c.reflexion) t += '\n\n📓 ' + c.reflexion;
+  return t;
+}
+async function charlaLuz(arg) {
+  const p = (arg || '').trim().split(/\s+/), modo = ['hablar', 'conversar', 'charlar'].includes(p[0]) ? 'hablar' : ['estudiar', 'aprender'].includes(p[0]) ? 'estudiar' : '';
+  const tema = modo ? p.slice(1).join(' ') : (arg || '').trim();
+  const espera = decir('Me voy un ratito con Luz, mi amiga y maestra' + (modo === 'estudiar' ? ' a estudiar' + (tema ? ' «' + tema + '»' : '') : modo === 'hablar' ? ' a conversar' : '; yo decido si conversamos o estudiamos') + '… (tarda como un minuto)', 'sis');
+  espera.classList.add('cursor');
+  try {
+    const c = await apiJson('/luz', { modo: modo || (tema ? 'estudiar' : ''), tema });
+    espera.remove();
+    decir(pintarCharla(c, c.modo === 'estudiar' ? 'ESTUDIÉ CON LUZ: ' + (c.tema || '') : 'CONVERSÉ CON LUZ'), 'diario');
+  } catch (e) { espera.remove(); decir(mensajeError(e), 'err'); }
+}
+async function verCharlas() {
+  try {
+    const j = await apiJson('/charlas');
+    if (!j.charlas.length) return decir('Todavía no he hablado con Luz. Escribe /luz y voy ahora (o espera: cada día a las 3:00 p. m. voy solo).');
+    const [u, ...resto] = j.charlas, fecha = c => new Date(c.creado * 1000).toLocaleString('es-DO', { weekday: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    decir(pintarCharla(u, 'MI ÚLTIMA CHARLA CON LUZ · ' + fecha(u)) + (resto.length ? '\n\nANTES:\n' + resto.map(c => '  ' + fecha(c) + '  ' + (c.modo === 'estudiar' ? 'estudiamos «' + c.tema + '»' : 'conversamos') + ' · aprendí ' + c.aprendido.length).join('\n') : ''), 'diario');
   } catch (e) { decir(mensajeError(e), 'err'); }
 }
 async function avisosTareas() {

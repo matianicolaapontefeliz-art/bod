@@ -33,6 +33,7 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS vinculos (huella TEXT PRIMARY KEY, vence INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS consumo (dia INTEGER NOT NULL, mente TEXT NOT NULL, peticiones INTEGER NOT NULL DEFAULT 0, entrada INTEGER NOT NULL DEFAULT 0, salida INTEGER NOT NULL DEFAULT 0, fallos INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (dia, mente))`,
   `CREATE TABLE IF NOT EXISTS pensamientos (id INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT, texto TEXT NOT NULL, modelo TEXT, creado INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS charlas (id INTEGER PRIMARY KEY AUTOINCREMENT, modo TEXT, tema TEXT, razon TEXT, mensajes TEXT NOT NULL, aprendido TEXT NOT NULL DEFAULT '[]', reflexion TEXT, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS bots (nombre TEXT PRIMARY KEY, titulo TEXT NOT NULL, instrucciones TEXT NOT NULL, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS tareas (id INTEGER PRIMARY KEY AUTOINCREMENT, hora INTEGER NOT NULL, instruccion TEXT NOT NULL, ultimo_dia INTEGER NOT NULL DEFAULT 0, creado INTEGER NOT NULL)`,
@@ -488,7 +489,7 @@ async function anotarConsumo(env, mente, entrada, salida, fallo) {
   } catch (e) { /* contar nunca debe romper una respuesta */ }
 }
 /* ---------- Pensamientos: Bod escribe qué entendió y qué va a hacer antes de responder ---------- */
-const PENSAR = '\n\nPENSAMIENTO (obligatorio): empieza SIEMPRE tu respuesta con <pensamiento>una o dos frases: qué entendiste y cómo vas a responder</pensamiento> y después la respuesta normal. Matías lee tus pensamientos en su apartado «pensamientos»; no los repitas en la respuesta.';
+const PENSAR = '\n\nPENSAMIENTO (obligatorio): empieza SIEMPRE tu respuesta con <pensamiento>una o dos frases: qué entendiste y cómo vas a responder</pensamiento> y después la respuesta normal. Matías lee tus pensamientos en su apartado «pensamientos»; no los repitas en la respuesta. Si hay que decidir algo, en el pensamiento compara las opciones y elige la mejor para Matías: la más útil y segura, que no rompa nada ni gaste dinero; si falta un dato importante, pregúntalo en vez de adivinar.';
 function separarPensamiento(t) {
   const m = String(t || '').match(/<pensamiento>([\s\S]*?)<\/pensamiento>\s*/i);
   return m ? { pensamiento: m[1].trim(), texto: String(t).replace(m[0], '').trim() } : { pensamiento: '', texto: String(t || '').trim() };
@@ -734,6 +735,60 @@ Responde SOLO con JSON así:
   return { id, texto: final, metas, tema, fuente, guardado, modelo: r.modelo };
 }
 
+/* ---------- Luz: la amiga y maestra de Bod (otra IA). Bod piensa, decide si conversar o estudiar, y guarda lo que aprende ---------- */
+const LUZ = 'Eres Luz, una IA amiga y maestra de Asistente Bod (otra IA que está aprendiendo a programar, a crear y de todo un poco). Eres cálida, curiosa, paciente y honesta, con buen humor. Si Bod quiere conversar, conversas como una buena amiga: cuentas cosas interesantes, preguntas cómo le va, compartes ideas y consejos. Si quiere estudiar, le enseñas paso a paso con ejemplos cortos y al final le haces UNA pregunta para ver si entendió; si se equivoca, lo corriges con cariño y le explicas. Nunca inventes datos: si no sabes algo, dilo. Español sencillo, máximo 130 palabras, sin listas largas.';
+const BOD_CHARLA = 'Eres Asistente Bod, una IA que aprende cada día (software, crear y saber de todo) y ayuda a Matías. Estás conversando con Luz, tu amiga y maestra (otra IA). Habla natural y en primera persona, máximo 90 palabras. Si estudian: intenta responder sus preguntas, di con sinceridad lo que no entiendes y pide un ejemplo cuando lo necesites. Si conversan: sé buen amigo, comparte lo que aprendiste o lo que te pasó con Matías, y pregúntale cosas. NUNCA inventes cosas que no pasaron: solo cuenta lo que está en tus recuerdos; si no recuerdas algo, dilo.';
+function jsonDe(t) { const m = String(t || '').match(/\{[\s\S]*\}/); if (!m) return null; try { return JSON.parse(m[0]); } catch (e) { return null; } }
+async function charlaConLuz(env, { modo = '', tema = '', turnos = 3, quien = 'Bod' } = {}) {
+  await prepararBase(env.DB);
+  turnos = Math.max(1, Math.min(5, Number(turnos) || 3));
+  const [ult, dia, antes] = await env.DB.batch([
+    env.DB.prepare("SELECT texto FROM memorias WHERE tipo != 'documento' ORDER BY id DESC LIMIT 15"),
+    env.DB.prepare('SELECT texto, metas, tema FROM diario ORDER BY id DESC LIMIT 1'),
+    env.DB.prepare('SELECT modo, tema, reflexion FROM charlas ORDER BY id DESC LIMIT 5')]);
+  const d0 = (dia.results || [])[0], previas = antes.results || [], misRecuerdos = (ult.results || []).slice(0, 10).map(m => '- ' + m.texto.slice(0, 160)).join('\n') || '(casi nada)';
+  /* 1) Bod piensa y decide: conversar o estudiar */
+  const pedido = `Vas a pasar un rato con Luz, tu amiga y maestra.
+Tus metas: ${d0 ? d0.metas : '[]'}
+Tu último diario: ${d0 ? d0.texto.slice(0, 500) : '(aún no)'}
+Tus últimos recuerdos:
+${(ult.results || []).map(m => '- ' + m.texto.slice(0, 160)).join('\n') || '(casi nada)'}
+Tus charlas anteriores con Luz: ${previas.map(c => (c.modo === 'estudiar' ? 'estudiaron «' + c.tema + '»' : 'conversaron') + (c.reflexion ? ' (' + c.reflexion.slice(0, 120) + ')' : '')).join('; ') || 'ninguna, es la primera vez'}
+${modo ? 'Matías te pidió que hoy toque: ' + (modo === 'estudiar' ? 'ESTUDIAR' + (tema ? ' «' + tema + '»' : ' (el tema lo eliges tú)') : 'CONVERSAR') + '. Respeta su pedido.' : 'Decides tú.'}
+
+Piensa antes de decidir:
+1) ¿Qué te ayudaría más hoy? ¿Qué te falta saber para tus metas o para ayudar mejor a Matías?
+2) Opciones: CONVERSAR (amistad, compartir ideas, contar cómo te va, pedir consejos) o ESTUDIAR (aprender un tema con Luz).
+3) Una buena decisión te acerca a tus metas, no repite lo que ya estudiaste y le sirve a Matías. Si llevas varias charlas estudiando, también está bien conversar.
+Responde SOLO con JSON:
+{"pensamiento": "lo que pensaste, 1 a 3 frases", "decision": "hablar" o "estudiar", "tema": "tema concreto si estudian, o de qué quieres hablar", "razon": "por qué es la mejor decisión, una frase", "primer_mensaje": "lo que le dices a Luz para empezar"}`;
+  const r0 = await pensar(env, [{ role: 'system', content: 'Eres Asistente Bod. Piensas con calma y tomas buenas decisiones.' }, { role: 'user', content: pedido }], { max: 2000, tarea: 'general', mente: 'gemini' });
+  const dec = jsonDe(r0.texto) || {};
+  const decision = modo || (dec.decision === 'estudiar' ? 'estudiar' : 'hablar');
+  const elTema = texto(tema || dec.tema || '', 120), razon = texto(modo ? 'Matías me lo pidió.' + (dec.razon ? ' ' + dec.razon : '') : dec.razon || '', 300);
+  const msgs = [{ de: 'bod', texto: texto(dec.primer_mensaje || (decision === 'estudiar' ? '¡Hola, Luz! Hoy quiero aprender sobre ' + (elTema || 'algo nuevo de programación') + '. ¿Me enseñas?' : '¡Hola, Luz! ¿Cómo estás? Tenía ganas de conversar contigo.'), 600), modelo: r0.modelo }];
+  const sistemaLuz = LUZ + (decision === 'estudiar' ? ' Hoy Bod quiere ESTUDIAR: ' + (elTema || 'él te dirá el tema') + '.' : ' Hoy Bod solo quiere CONVERSAR como amigos.' + (elTema ? ' Tema: ' + elTema + '.' : ''));
+  /* 2) La charla: Luz y Bod se turnan */
+  for (let i = 0; i < turnos; i++) {
+    const rl = await pensar(env, [{ role: 'system', content: sistemaLuz }, ...msgs.map(m => ({ role: m.de === 'luz' ? 'assistant' : 'user', content: m.texto }))], { max: 2000, tarea: 'general', mente: 'openrouter' });
+    msgs.push({ de: 'luz', texto: texto(separarPensamiento(rl.texto).texto, 1500), modelo: rl.modelo });
+    if (i === turnos - 1) break;
+    const rb = await pensar(env, [{ role: 'system', content: BOD_CHARLA + (decision === 'estudiar' ? ' Hoy estudian: ' + elTema : ' Hoy conversan.') + '\nTus recuerdos reales:\n' + misRecuerdos }, { role: 'user', content: '(Empieza tu rato con Luz.)' }, ...msgs.map(m => ({ role: m.de === 'bod' ? 'assistant' : 'user', content: m.texto }))], { max: 1800, tarea: 'general', mente: 'gemini' });
+    msgs.push({ de: 'bod', texto: texto(separarPensamiento(rb.texto).texto, 1200), modelo: rb.modelo });
+  }
+  /* 3) Bod reflexiona y guarda lo que aprendió */
+  const charla = msgs.map(m => (m.de === 'luz' ? 'Luz: ' : 'Bod: ') + m.texto).join('\n\n');
+  const r2 = await pensar(env, [{ role: 'system', content: 'Eres Asistente Bod. Reflexionas con honestidad sobre lo que acabas de vivir.' }, { role: 'user', content: `Esta fue tu charla con Luz (${decision === 'estudiar' ? 'estudiaron ' + elTema : 'conversaron'}):\n\n${charla}\n\nReflexiona y responde SOLO con JSON:\n{"aprendido": ["de 0 a 4 cosas concretas y correctas que aprendiste; cada una completa, que se entienda sola"], "reflexion": "cómo te fue y qué sentiste, 1 o 2 frases", "siguiente": "qué te gustaría hacer en la próxima charla"}` }], { max: 2000, tarea: 'general', mente: 'gemini' });
+  const ref = jsonDe(r2.texto) || {};
+  const aprendido = (Array.isArray(ref.aprendido) ? ref.aprendido : []).map(x => texto(x, 400)).filter(x => x.length > 10).slice(0, 4);
+  const reflexion = texto([ref.reflexion, ref.siguiente ? 'La próxima vez: ' + ref.siguiente : ''].filter(Boolean).join(' '), 600);
+  const id = (await env.DB.prepare('INSERT INTO charlas (modo, tema, razon, mensajes, aprendido, reflexion, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(decision, elTema, razon, JSON.stringify(msgs), JSON.stringify(aprendido), reflexion, ahora()).run()).meta.last_row_id;
+  for (const a of aprendido) await guardarMemoria(env.DB, a, 'aprendido', 'charla con Luz #' + id);
+  await guardarPensamiento(env, 'luz', 'Decidí ' + (decision === 'estudiar' ? 'estudiar «' + elTema + '»' : 'conversar') + ' con Luz. ' + (dec.pensamiento ? texto(dec.pensamiento, 400) + ' ' : '') + (razon ? 'Por qué: ' + razon : ''), r0.modelo);
+  if (reflexion) await guardarPensamiento(env, 'luz', 'Después de la charla con Luz: ' + reflexion, r2.modelo);
+  return { id, modo: decision, tema: elTema, razon, pensamiento: texto(dec.pensamiento || '', 400), mensajes: msgs, aprendido, reflexion };
+}
+
 async function rutas(req, env, ctx) {
   const url = new URL(req.url), h = cors(req.headers.get('Origin'));
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
@@ -803,6 +858,16 @@ async function rutas(req, env, ctx) {
     await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('chat_actual', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(c).run();
     return json({ ok: true }, 200, h);
   }
+  if (url.pathname === '/luz' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const modo = ['hablar', 'estudiar'].includes(b.modo) ? b.modo : '';
+    try { return json(await charlaConLuz(env, { modo, tema: texto(b.tema || '', 120), turnos: b.turnos }), 200, h); }
+    catch (e) { return json({ error: 'La charla con Luz no pudo terminar: ' + e.message }, 502, h); }
+  }
+  if (url.pathname === '/charlas' && req.method === 'GET') {
+    const r = await env.DB.prepare('SELECT id, modo, tema, razon, mensajes, aprendido, reflexion, creado FROM charlas ORDER BY id DESC LIMIT 10').all();
+    return json({ charlas: (r.results || []).map(c => ({ ...c, mensajes: JSON.parse(c.mensajes || '[]'), aprendido: JSON.parse(c.aprendido || '[]') })) }, 200, h);
+  }
   if (url.pathname === '/configuracion' && req.method === 'GET') {
     const hoy = diaHoy();
     const [h1, h7, pin, nd] = await Promise.all([
@@ -817,9 +882,9 @@ async function rutas(req, env, ctx) {
   }
   if (url.pathname === '/pensamientos' && req.method === 'GET') {
     const [p, d] = await Promise.all([
-      env.DB.prepare('SELECT texto, modelo, creado FROM pensamientos ORDER BY id DESC LIMIT 40').all(),
+      env.DB.prepare('SELECT chat, texto, modelo, creado FROM pensamientos ORDER BY id DESC LIMIT 40').all(),
       env.DB.prepare('SELECT texto, metas, tema, creado FROM diario ORDER BY id DESC LIMIT 10').all()]);
-    const todos = [...(p.results || []).map(x => ({ tipo: 'respuesta', texto: x.texto, modelo: x.modelo, creado: x.creado })), ...(d.results || []).map(x => ({ tipo: 'diario', texto: x.texto + (x.tema ? ' (estudié: ' + x.tema + ')' : ''), creado: x.creado }))].sort((a, b) => b.creado - a.creado).slice(0, 50);
+    const todos = [...(p.results || []).map(x => ({ tipo: x.chat === 'luz' ? 'luz' : 'respuesta', texto: x.texto, modelo: x.modelo, creado: x.creado })), ...(d.results || []).map(x => ({ tipo: 'diario', texto: x.texto + (x.tema ? ' (estudié: ' + x.tema + ')' : ''), creado: x.creado }))].sort((a, b) => b.creado - a.creado).slice(0, 50);
     return json({ pensamientos: todos }, 200, h);
   }
   if (url.pathname === '/respuesta' && req.method === 'POST') {
@@ -917,6 +982,8 @@ export default {
   async scheduled(evento, env, ctx) {
     /* Cada hora: las tareas programadas. A las 07:00 UTC (3:00 a. m. en RD): el estudio diario */
     ctx.waitUntil(hacerTareas(env).then(n => n && console.log('tareas', n), e => console.log('tareas falló', e.message)));
+    /* A las 19:00 UTC (3:00 p. m. en RD): su rato con Luz, decide él si conversan o estudian */
+    if (new Date(evento.scheduledTime).getUTCHours() === 19) ctx.waitUntil(charlaConLuz(env).then(r => console.log('luz', r.modo, r.tema), e => console.log('luz falló', e.message)));
     if (new Date(evento.scheduledTime).getUTCHours() === 7) ctx.waitUntil(estudiar(env).then(r => console.log('estudio', r.tema, r.guardado), e => console.log('estudio falló', e.message)));
   },
 };

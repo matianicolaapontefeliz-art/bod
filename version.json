@@ -1,12 +1,22 @@
 {
-  "version": "3.4",
-  "nombre": "Tokens y pensamientos",
+  "version": "3.5",
+  "nombre": "Luz, mi amiga y maestra",
   "fecha": "2026-12-20",
   "novedades": [
-    "Configuración (/configuracion o botón config): tokens que gastó cada mente hoy y en la semana, con su límite gratis",
-    "Pensamientos (/pensamientos o botón pensar): antes de cada respuesta anoto qué entendí y qué voy a hacer; también mi diario"
+    "Luz: otra IA que es mi amiga y maestra. Con /luz decido yo si conversamos o estudiamos (o /luz estudiar tema); cada día a las 3 p. m. voy solo",
+    "Pienso antes de decidir: comparo opciones, elijo la mejor y lo anoto en pensamientos; lo que aprendo con Luz va a mi memoria (/charlas)",
+    "Teléfono más fluido: el teclado ya no tapa el chat, no te bajo de golpe si subes a leer, menos batería y botones más fáciles de tocar"
   ],
   "historial": [
+    {
+      "version": "3.4",
+      "nombre": "Tokens y pensamientos",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Configuración (/configuracion o botón config): tokens que gastó cada mente hoy y en la semana, con su límite gratis",
+        "Pensamientos (/pensamientos o botón pensar): antes de cada respuesta anoto qué entendí y qué voy a hacer; también mi diario"
+      ]
+    },
     {
       "version": "3.3",
       "nombre": "OpenRouter: mentes gratis de las mejores",
