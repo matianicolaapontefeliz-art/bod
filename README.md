@@ -26,10 +26,36 @@ El «cerebro» es un modelo de IA (gratis, de Cloudflare). Ese modelo no cambia 
 Antes de cada respuesta busca en su memoria lo que tiene que ver con la pregunta y lo usa.
 Además guarda todas las conversaciones: con suficientes, se puede **entrenar un modelo** con ellas (`/exportar` las baja en formato JSONL).
 
+## Crea cosas y decide solo
+
+- **Carpeta propia**: cuando le pides crear algo, Bod guarda los archivos él solo en `Documentos\Proyectos de Bod` y te abre la página nueva.
+  Solo puede escribir **dentro de esa carpeta** y nunca programas (`.exe`, `.bat`, `.ps1`…). No ejecuta nada.
+- **Modo autónomo**: `/crea <idea>` y Bod decide el plan, el diseño y los archivos, y trabaja solo hasta 5 pasos (Esc lo para).
+- **Estudia solo**: cada día a las 3:00 a. m. (hora de RD) escribe su diario, se pone metas y estudia un tema que él elige
+  (documentación de MDN o Wikipedia). Al abrir Bod te cuenta lo que estudió.
+- **No es consciente**: tiene iniciativa, metas y diario, pero es un programa. Se le pidió que sea honesto con eso.
+
+## Habilidades (skills)
+
+Guías de programación que Bod usa cuando el tema lo pide (las elige solo; debajo de la respuesta dice cuál usó):
+
+| Habilidad | Para qué |
+|---|---|
+| `frontend-design` | páginas y apps web con buen diseño |
+| `web-artifacts-builder` | apps web grandes con React, Tailwind y shadcn/ui |
+| `mcp-builder` | crear conectores MCP |
+| `skill-creator` | crear habilidades nuevas: si Bod escribe `habilidades/<nombre>/SKILL.md` en su carpeta, se instala sola |
+
+Las cuatro son las skills oficiales y gratuitas de Anthropic ([anthropics/skills](https://github.com/anthropics/skills)), con licencia Apache 2.0 (ver `LICENSE.txt` en cada carpeta de `habilidades/`).
+
 ## Comandos
 
 | Comando | Qué hace |
 |---|---|
+| `/crea <idea>` | trabaja solo: decide el plan y crea los archivos por pasos |
+| `/proyectos` | abre la carpeta «Proyectos de Bod» |
+| `/habilidades` · `/habilidad <nombre\|auto\|ninguna>` | ver las skills · usar una siempre |
+| `/estudia` · `/diario` | estudiar algo ahora · ver su diario y sus metas |
 | `/aprende <algo>` | le enseñas algo y lo guarda para siempre |
 | `/leer` · `/leer carpeta` · `/leer <url>` | lee archivos, un proyecto completo o una página web |
 | `/memoria [tema]` | lo que sabe (todo, o sobre un tema) |
@@ -51,6 +77,7 @@ Teclas: `Enter` envía, `Shift+Enter` nueva línea, `Esc` para de responder, `�
 | `servidor/worker.js` | el servidor en Cloudflare: cerebro, memoria y aprendizaje |
 | `servidor/wrangler.toml` | la configuración del servidor (modelos de IA, base de datos D1) |
 | `construir.ps1` | arma `Bod.exe` y lo instala con acceso directo en el escritorio |
+| `habilidades/` | las skills de programación (oficiales de Anthropic) |
 | `iconos/` | el logo de Bod en blanco y negro (`bod.svg`, `bod-negro.svg` para fondos blancos) |
 
 ## Instalar

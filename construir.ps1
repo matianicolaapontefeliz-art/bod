@@ -31,7 +31,7 @@ Write-Host '2/4  Armando Bod.exe...'
 $salida = Join-Path $obra 'salida'
 & $csc /nologo /target:winexe /platform:x64 /optimize+ /out:"$salida\Bod.exe" /win32icon:"$origen\iconos\icono.ico" `
   /r:"$salida\Microsoft.Web.WebView2.Core.dll" /r:"$salida\Microsoft.Web.WebView2.WinForms.dll" `
-  /r:System.Windows.Forms.dll /r:System.Drawing.dll "$origen\Bod.cs"
+  /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll "$origen\Bod.cs"
 if ($LASTEXITCODE) { throw 'No se pudo armar Bod.exe' }
 Copy-Item "$origen\chat.html" $salida -Force
 

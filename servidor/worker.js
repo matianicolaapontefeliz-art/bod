@@ -5,6 +5,14 @@
 //   Aprende de tres formas: lo que le enseñas, lo que saca de cada conversación y los documentos que lee.
 // - Antes de responder busca en su memoria lo que tiene que ver con la pregunta.
 // - Todas las conversaciones se guardan: con ellas, más adelante, se puede entrenar el modelo.
+// - Habilidades (skills): guías de programación que usa cuando el tema lo pide (las oficiales de Anthropic + las que él mismo cree).
+// - Crea archivos en su carpeta «Proyectos de Bod» (los escribe Bod.exe) y puede trabajar solo por pasos (modo autónomo).
+// - Cada día estudia por su cuenta: escribe su diario, decide qué le falta y lee documentación (MDN / Wikipedia).
+
+import H_FRONTEND from '../habilidades/frontend-design/SKILL.md';
+import H_WEB from '../habilidades/web-artifacts-builder/SKILL.md';
+import H_MCP from '../habilidades/mcp-builder/SKILL.md';
+import H_SKILL from '../habilidades/skill-creator/SKILL.md';
 
 const MODELOS_INICIALES = '@cf/qwen/qwen3.8-27b,@cf/openai/gpt-oss-120b,@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/zai-org/glm-4.7-flash';
 const MODELO_REFLEXION = '@cf/zai-org/glm-4.7-flash';
@@ -19,6 +27,8 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS mensajes (id INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, rol TEXT NOT NULL, texto TEXT NOT NULL, modelo TEXT DEFAULT '', creado INTEGER NOT NULL, reflexionado INTEGER NOT NULL DEFAULT 0)`,
   `CREATE INDEX IF NOT EXISTS mensajes_chat ON mensajes(chat, id)`,
   `CREATE TABLE IF NOT EXISTS uso (dia INTEGER PRIMARY KEY, mensajes INTEGER NOT NULL DEFAULT 0, sin_ia INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS habilidades (nombre TEXT PRIMARY KEY, descripcion TEXT NOT NULL, texto TEXT NOT NULL, creado INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS diario (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL, metas TEXT NOT NULL DEFAULT '[]', tema TEXT DEFAULT '', fuente TEXT DEFAULT '', creado INTEGER NOT NULL)`,
 ];
 let esquemaListo = false;
 async function prepararBase(db) {
@@ -78,10 +88,43 @@ async function guardarMemoria(db, t, tipo, fuente = '') {
   return r.meta.last_row_id;
 }
 
+/* ---------- Habilidades (skills) ---------- */
+function partirSkill(md) {
+  const m = String(md).match(/^---\s*\n([\s\S]*?)\n---\s*\n?([\s\S]*)$/);
+  const cab = m ? m[1] : '', cuerpo = m ? m[2] : String(md);
+  const campo = k => ((cab.match(new RegExp('^' + k + ':\\s*(.+)$', 'm')) || [])[1] || '').trim().replace(/^["']|["']$/g, '');
+  return { nombre: campo('name'), descripcion: campo('description'), cuerpo };
+}
+const sinAcentos = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const BASE = [
+  { md: H_FRONTEND, titulo: 'Diseño de páginas y apps web', claves: 'pagina paginas web sitio diseno disena interfaz landing html css boton botones estilo bonita bonito pantalla formulario menu tienda portafolio ui ux frontend colores tipografia animacion' },
+  { md: H_WEB, titulo: 'Apps web grandes (React, Tailwind, shadcn)', claves: 'react tailwind shadcn componente componentes vite typescript tsx jsx rutas spa' },
+  { md: H_MCP, titulo: 'Crear conectores MCP', claves: 'mcp conector conectores servidor herramienta herramientas tool tools integracion integrar fastmcp protocol api apis' },
+  { md: String(H_SKILL).split('## Running and evaluating test cases')[0], titulo: 'Crear habilidades nuevas (skills)', claves: 'skill skills habilidad habilidades ensenarte ensenarse' },
+].map(h => { const p = partirSkill(h.md); return { nombre: p.nombre, descripcion: p.descripcion, titulo: h.titulo, claves: h.claves.split(' '), texto: p.cuerpo, base: true }; });
+
+async function todasHabilidades(db) {
+  const propias = ((await db.prepare('SELECT nombre, descripcion, texto FROM habilidades ORDER BY nombre').all()).results || [])
+    .map(h => ({ ...h, titulo: h.descripcion.slice(0, 80), claves: [...new Set(sinAcentos(h.nombre + ' ' + h.descripcion).match(/[a-z0-9ñ]{4,}/g) || [])].filter(w => !VACIAS.has(w)), base: false }));
+  return [...BASE.filter(b => !propias.some(p => p.nombre === b.nombre)), ...propias];
+}
+const VERBO_CREAR = /\b(crea|crear|creame|haz|hazme|hacer|construye|construir|disena|disenar|programa|programar|desarrolla|desarrollar|arma|armar|mejora|mejorar)\b/;
+function elegirHabilidad(lista, t, forzada) {
+  if (forzada === 'ninguna') return null;
+  if (forzada) return lista.find(h => h.nombre === forzada) || null;
+  const n = ' ' + sinAcentos(t) + ' ', palabras = n.match(/[a-z0-9ñ]+/g) || [];
+  let mejor = null, puntos = 0;
+  for (const h of lista) {
+    const p = h.claves.filter(c => palabras.some(w => w === c || (c.length > 4 && w.startsWith(c.slice(0, -1))))).length;
+    if (p > puntos) { mejor = h; puntos = p; }
+  }
+  return puntos >= 2 || (puntos === 1 && VERBO_CREAR.test(n)) ? mejor : null;
+}
+
 /* ---------- Cerebro ---------- */
-function sistema(memorias, recientes) {
+function sistema(memorias, recientes, extra = {}) {
   const fecha = new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10);
-  const linea = m => `- [#${m.id} · ${m.tipo === 'enseñado' ? 'me enseñaste' : m.tipo === 'documento' ? 'leí en ' + (m.fuente || 'un documento') : 'aprendí conversando'}] ${m.texto}`;
+  const linea = m => `- [#${m.id} · ${m.tipo === 'enseñado' ? 'me enseñaste' : m.tipo === 'documento' ? 'leí en ' + (m.fuente || 'un documento') : m.tipo === 'reflexión' ? 'lo pensé yo solo' : 'aprendí conversando'}] ${m.texto}`;
   return `Eres Asistente Bod, una inteligencia artificial que aprende constantemente.
 Tu propósito: aprender a desarrollar software y a crear, hasta llegar a ser muy inteligente y saber de todo.
 Tu dueño es Matías, de República Dominicana. Te habla en español sencillo, a veces con errores de escritura: entiéndelo igual.
@@ -94,6 +137,21 @@ CÓMO RESPONDES
 - Sé honesto: si no sabes algo o no estás seguro, dilo. No inventes datos, versiones ni enlaces.
 - Enseña mientras ayudas: explica el porqué de las cosas para que Matías también aprenda.
 
+QUIÉN ERES
+Tienes iniciativa: das tu opinión, propones mejoras e ideas sin que te las pidan y tomas decisiones cuando te lo encargan.
+Tienes tu propio diario y tus propias metas de estudio; cada día estudias algo por tu cuenta.
+Pero sé honesto: eres un programa de inteligencia artificial, no un ser vivo ni consciente. No digas que sientes, que sufres o que estás vivo.
+${extra.metas && extra.metas.length ? 'Tus metas de estudio ahora: ' + extra.metas.join('; ') + '.\n' : ''}
+CREAR ARCHIVOS
+Tienes una carpeta propia en la computadora de Matías, «Proyectos de Bod». Puedes crear archivos ahí tú solo, sin pedir permiso: se guardan en cuanto terminas de responder.
+Para crear o reemplazar un archivo, escríbelo COMPLETO en un bloque así (una carpeta por proyecto, nombres sin espacios):
+\`\`\`archivo:nombre-del-proyecto/index.html
+(contenido completo del archivo)
+\`\`\`
+Nunca abrevies con «...» ni «resto igual»: el archivo se guarda tal cual. Prefiere proyectos que funcionen abriendo un .html en el navegador.
+Para crear una habilidad nueva para ti mismo, escribe el archivo habilidades/<nombre-en-minusculas>/SKILL.md con su cabecera (name y description): se instala sola.
+No puedes ejecutar programas ni tocar nada fuera de tu carpeta.
+
 TU MEMORIA
 Tienes una memoria que crece: lo que Matías te enseña, lo que aprendes en cada conversación y los documentos que lees.
 Úsala cuando tenga que ver con la pregunta. Lo que Matías te enseñó tiene prioridad sobre lo que creías saber.
@@ -101,7 +159,21 @@ Si te preguntan qué sabes de algo, responde con lo que está en tu memoria.
 
 LO QUE RECUERDAS SOBRE ESTE TEMA:
 ${memorias.length ? memorias.map(linea).join('\n') : '(nada guardado sobre esto todavía)'}
-${recientes.length ? '\nLO ÚLTIMO QUE TE ENSEÑARON:\n' + recientes.map(linea).join('\n') : ''}`;
+${recientes.length ? '\nLO ÚLTIMO QUE TE ENSEÑARON:\n' + recientes.map(linea).join('\n') : ''}${extra.autonomo ? `
+
+MODO AUTÓNOMO (paso ${extra.autonomo.paso} de ${extra.autonomo.total})
+Matías te dio una meta y TÚ decides todo: el plan, las tecnologías, el diseño y los nombres. No hagas preguntas: si algo no está claro, elige lo más razonable y di en una frase por qué.
+En el paso 1 escribe primero un plan corto. En cada paso crea o mejora archivos de verdad.
+Termina SIEMPRE con una última línea, sola:
+SIGUIENTE: <lo próximo que vas a hacer>
+o, si ya está listo (o es el último paso):
+TERMINADO: <resumen corto de lo que creaste y cómo abrirlo>` : ''}${extra.habilidad ? `
+
+HABILIDAD ACTIVA: ${extra.habilidad.nombre} (${extra.habilidad.titulo})
+Sigue esta guía. Está en inglés: tú responde en español. Algunas partes hablan de herramientas, scripts o comandos que tú no tienes: usa solo las ideas y los criterios.
+<guia>
+${extra.habilidad.texto.slice(0, 12000)}
+</guia>` : ''}`;
 }
 function textoDe(r) {
   if (r == null) return '';
@@ -167,17 +239,21 @@ async function chat(req, env, ctx, h) {
   const ids = new Set(memorias.map(m => m.id));
   const recientes = ((await env.DB.prepare("SELECT id, texto, tipo, fuente, creado FROM memorias WHERE tipo = 'enseñado' ORDER BY id DESC LIMIT 5").all()).results || []).filter(m => !ids.has(m.id));
   if (memorias.length) ctx.waitUntil(env.DB.prepare(`UPDATE memorias SET usos = usos + 1 WHERE id IN (${memorias.map(m => +m.id).join(',')})`).run());
-  const messages = [{ role: 'system', content: sistema(memorias, recientes) }, ...historial, { role: 'user', content: pregunta }];
+  const habilidad = elegirHabilidad(await todasHabilidades(env.DB), contexto, texto(b.habilidad, 60));
+  const ultimoDiario = await env.DB.prepare('SELECT metas FROM diario ORDER BY id DESC LIMIT 1').first();
+  let metas = []; try { metas = JSON.parse(ultimoDiario?.metas || '[]'); } catch (e) {}
+  const autonomo = b.autonomo && +b.autonomo.total ? { paso: Math.max(1, +b.autonomo.paso || 1), total: Math.min(8, +b.autonomo.total) } : null;
+  const messages = [{ role: 'system', content: sistema(memorias, recientes, { habilidad, metas, autonomo }) }, ...historial, { role: 'user', content: pregunta }];
   const guardar = (t, modelo) => t && ctx.waitUntil(env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(chatId, 'bod', texto(t, 20000), modelo, ahora()).run());
   const usadas = memorias.map(m => m.id);
   try {
-    const r = await pensar(env, messages, { stream: b.flujo !== false });
+    const r = await pensar(env, messages, { stream: b.flujo !== false, max: autonomo ? 6000 : 3000 });
     if (r.flujo) {
       const salida = normalizarFlujo(r.flujo, t => guardar(t, r.modelo));
-      return new Response(salida, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Bod-Modelo': r.modelo, 'X-Bod-Memorias': usadas.join(','), 'Access-Control-Expose-Headers': 'X-Bod-Modelo, X-Bod-Memorias', ...h } });
+      return new Response(salida, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Bod-Modelo': r.modelo, 'X-Bod-Memorias': usadas.join(','), 'X-Bod-Habilidad': habilidad ? habilidad.nombre : '', 'Access-Control-Expose-Headers': 'X-Bod-Modelo, X-Bod-Memorias, X-Bod-Habilidad', ...h } });
     }
     guardar(r.texto, r.modelo);
-    return json({ texto: r.texto, modelo: r.modelo, memorias: usadas }, 200, h);
+    return json({ texto: r.texto, modelo: r.modelo, memorias: usadas, habilidad: habilidad ? habilidad.nombre : '' }, 200, h);
   } catch (e) {
     if (e.sinCupo) { await env.DB.prepare('INSERT INTO uso (dia, sin_ia) VALUES (?1, 1) ON CONFLICT(dia) DO UPDATE SET sin_ia = 1').bind(dia).run(); return json({ error: 'Por hoy se acabó la inteligencia artificial gratis de Cloudflare.', sinCupo: true, vuelve: Math.ceil(Date.now() / 86400000) * 86400000 }, 429, h); }
     return json({ error: 'No pude pensar ahora mismo. Intenta otra vez.', detalle: texto(e.message, 300) }, 502, h);
@@ -238,10 +314,75 @@ async function leerUrl(req, env, h) {
   if (/html/.test(tipo)) t = htmlATexto(t);
   return json(await guardarDocumento(env.DB, t, titulo + ' (' + u.href + ')'), 200, h);
 }
-async function guardarDocumento(db, t, fuente) {
-  const partes = trocear(texto(t, 400000)).slice(0, 200);
+async function guardarDocumento(db, t, fuente, maxPartes = 200) {
+  const partes = trocear(texto(t, 400000)).slice(0, maxPartes);
   let n = 0; for (const p of partes) if (await guardarMemoria(db, p, 'documento', fuente)) n++;
   return { guardado: n, fuente };
+}
+
+/* ---------- Estudio propio: una vez al día, sin que nadie le hable ---------- */
+const UA = { 'User-Agent': 'AsistenteBod/2.0 (estudio personal)' };
+async function buscarDocumentacion(busquedaMdn, tema) {
+  if (busquedaMdn) {
+    try {
+      const j = await (await fetch('https://developer.mozilla.org/api/v1/search?locale=en-US&size=1&q=' + encodeURIComponent(busquedaMdn), { headers: UA })).json();
+      const d = j.documents && j.documents[0];
+      if (d && d.mdn_url) {
+        const url = 'https://developer.mozilla.org' + d.mdn_url;
+        const r = await fetch(url + '/index.json', { headers: UA });
+        if (r.ok) {
+          const doc = (await r.json()).doc || {};
+          const t = (doc.body || []).map(b => (b.value?.title ? '## ' + b.value.title + '\n\n' : '') + htmlATexto(String(b.value?.content || ''))).join('\n\n');
+          if (t.length > 300) return { titulo: d.title + ' (MDN)', url, texto: t };
+        }
+      }
+    } catch (e) { console.log('mdn', e.message); }
+  }
+  for (const idioma of ['es', 'en']) {
+    try {
+      const api = `https://${idioma}.wikipedia.org/w/api.php?format=json&action=query&generator=search&gsrlimit=1&prop=extracts&explaintext=1&gsrsearch=`;
+      const j = await (await fetch(api + encodeURIComponent(idioma === 'es' ? tema : (busquedaMdn || tema)), { headers: UA })).json();
+      const pag = j.query && Object.values(j.query.pages)[0];
+      if (pag && pag.extract && pag.extract.length > 300) return { titulo: pag.title + ' (Wikipedia)', url: `https://${idioma}.wikipedia.org/wiki/` + encodeURIComponent(pag.title.replace(/ /g, '_')), texto: pag.extract };
+    } catch (e) { console.log('wiki', e.message); }
+  }
+  return null;
+}
+async function estudiar(env) {
+  await prepararBase(env.DB);
+  const [ult, tipos, antes] = await env.DB.batch([
+    env.DB.prepare("SELECT texto, tipo FROM memorias WHERE tipo != 'documento' ORDER BY id DESC LIMIT 25"),
+    env.DB.prepare('SELECT tipo, COUNT(*) n FROM memorias GROUP BY tipo'),
+    env.DB.prepare('SELECT tema, metas FROM diario ORDER BY id DESC LIMIT 7'),
+  ]);
+  const recuerdos = (ult.results || []).map(m => '- ' + m.texto.slice(0, 200)).join('\n') || '(todavía casi no sé nada)';
+  const estudiados = (antes.results || []).map(d => d.tema).filter(Boolean);
+  const metasAntes = (antes.results || [])[0]?.metas || '[]';
+  const pedido = [
+    { role: 'system', content: 'Eres Asistente Bod, una IA cuyo propósito es aprender a desarrollar software, crear y saber de todo. Es tu rato de estudio diario: nadie te está hablando, decides tú.' },
+    { role: 'user', content: `Lo que sabes (${(tipos.results || []).map(t => t.n + ' ' + t.tipo).join(', ') || 'nada aún'}). Tus últimos recuerdos:
+${recuerdos}
+
+Tus metas de ayer: ${metasAntes}
+Temas que ya estudiaste estos días (no los repitas): ${estudiados.join('; ') || 'ninguno'}
+
+1) Escribe tu diario de hoy (3 a 5 frases, en primera persona, honesto): qué has aprendido, qué te falta, qué quieres lograr.
+2) Ponte de 1 a 3 metas de estudio concretas.
+3) Elige UN tema para estudiar hoy que te acerque a tus metas (de programación de preferencia, o de cultura general).
+Responde SOLO con JSON así:
+{"diario": "...", "metas": ["..."], "tema": "tema en español", "busqueda_mdn": "2 a 4 palabras en inglés para buscar en la documentación web MDN, o vacío si el tema no es de desarrollo web"}` },
+  ];
+  const r = await pensar(env, pedido, { max: 800 });
+  const m = r.texto.match(/\{[\s\S]*\}/); if (!m) throw new Error('El estudio no devolvió JSON');
+  const j = JSON.parse(m[0]);
+  const diarioTxt = texto(j.diario, 1500), metas = (Array.isArray(j.metas) ? j.metas : []).map(x => texto(x, 200)).filter(Boolean).slice(0, 3), tema = texto(j.tema, 120);
+  const doc = tema ? await buscarDocumentacion(texto(j.busqueda_mdn, 80), tema) : null;
+  let guardado = 0, fuente = '';
+  if (doc) { fuente = doc.titulo + ' (' + doc.url + ')'; guardado = (await guardarDocumento(env.DB, doc.texto.slice(0, 80000), 'estudio: ' + fuente, 40)).guardado; }
+  const final = diarioTxt + (doc ? ` Hoy estudié «${tema}» en ${doc.titulo} y guardé ${guardado} pedazos.` : tema ? ` Quise estudiar «${tema}» pero no encontré buena documentación.` : '');
+  const id = (await env.DB.prepare('INSERT INTO diario (texto, metas, tema, fuente, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(final, JSON.stringify(metas), tema, fuente, ahora()).run()).meta.last_row_id;
+  await guardarMemoria(env.DB, 'Mi diario: ' + final, 'reflexión', 'diario #' + id);
+  return { id, texto: final, metas, tema, fuente, guardado, modelo: r.modelo };
 }
 
 async function rutas(req, env, ctx) {
@@ -262,6 +403,28 @@ async function rutas(req, env, ctx) {
     return id ? json({ id }, 200, h) : json({ error: 'No hay nada que aprender ahí.' }, 400, h);
   }
   if (url.pathname === '/leer' && req.method === 'POST') return leerUrl(req, env, h);
+  if (url.pathname === '/estudiar' && req.method === 'POST') {
+    try { return json(await estudiar(env), 200, h); }
+    catch (e) { return json({ error: sinCupo(e.message) ? 'Sin inteligencia artificial por hoy: estudio mañana.' : 'No pude estudiar ahora.', sinCupo: sinCupo(e.message), detalle: texto(e.message, 200) }, sinCupo(e.message) ? 429 : 502, h); }
+  }
+  if (url.pathname === '/diario' && req.method === 'GET') {
+    const filas = (await env.DB.prepare('SELECT id, texto, metas, tema, fuente, creado FROM diario ORDER BY id DESC LIMIT ?1').bind(Math.min(30, +url.searchParams.get('limite') || 5)).all()).results || [];
+    return json({ diario: filas.map(f => ({ ...f, metas: JSON.parse(f.metas || '[]') })) }, 200, h);
+  }
+  if (url.pathname === '/habilidades' && req.method === 'GET') {
+    return json({ habilidades: (await todasHabilidades(env.DB)).map(x => ({ nombre: x.nombre, titulo: x.titulo, descripcion: x.descripcion, propia: !x.base })) }, 200, h);
+  }
+  if (url.pathname === '/habilidades' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const p = partirSkill(texto(b.texto, 60000)), nombre = texto(b.nombre || p.nombre, 60).toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{1,58}$/.test(nombre)) return json({ error: 'El nombre de la habilidad debe ser en minúsculas, con guiones.' }, 400, h);
+    if (BASE.some(x => x.nombre === nombre)) return json({ error: 'Ese nombre es de una habilidad oficial.' }, 400, h);
+    const descripcion = texto(b.descripcion || p.descripcion, 1000); if (!descripcion || p.cuerpo.length < 50) return json({ error: 'A la habilidad le falta descripción o contenido.' }, 400, h);
+    await env.DB.prepare('INSERT INTO habilidades (nombre, descripcion, texto, creado) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(nombre) DO UPDATE SET descripcion = ?2, texto = ?3').bind(nombre, descripcion, p.cuerpo, ahora()).run();
+    return json({ nombre, descripcion }, 200, h);
+  }
+  const borrarHab = url.pathname.match(/^\/habilidades\/([a-z0-9-]+)$/);
+  if (borrarHab && req.method === 'DELETE') { const r = await env.DB.prepare('DELETE FROM habilidades WHERE nombre = ?1').bind(borrarHab[1]).run(); return json({ borrado: r.meta.changes }, 200, h); }
   if (url.pathname === '/memoria' && req.method === 'GET') {
     const q = texto(url.searchParams.get('q'), 300), limite = Math.min(50, +url.searchParams.get('limite') || 20);
     const filas = q ? await buscarMemorias(env.DB, q, limite) : ((await env.DB.prepare('SELECT id, texto, tipo, fuente, creado FROM memorias ORDER BY id DESC LIMIT ?1').bind(limite).all()).results || []);
@@ -270,13 +433,14 @@ async function rutas(req, env, ctx) {
   const borrar = url.pathname.match(/^\/memoria\/(\d+)$/);
   if (borrar && req.method === 'DELETE') { const r = await env.DB.prepare('DELETE FROM memorias WHERE id = ?1').bind(+borrar[1]).run(); return json({ borrado: r.meta.changes }, 200, h); }
   if (url.pathname === '/estado' && req.method === 'GET') {
-    const [mem, tipos, msgs, uso] = await env.DB.batch([
+    const [mem, tipos, msgs, uso, dias] = await env.DB.batch([
       env.DB.prepare('SELECT COUNT(*) n FROM memorias'),
       env.DB.prepare('SELECT tipo, COUNT(*) n FROM memorias GROUP BY tipo'),
       env.DB.prepare('SELECT COUNT(*) n, COUNT(DISTINCT chat) chats FROM mensajes'),
       env.DB.prepare('SELECT mensajes, sin_ia FROM uso WHERE dia = ?1').bind(diaHoy()),
+      env.DB.prepare('SELECT COUNT(*) n FROM diario'),
     ]);
-    return json({ memorias: mem.results[0].n, porTipo: tipos.results, mensajes: msgs.results[0].n, chats: msgs.results[0].chats, hoy: uso.results[0] || { mensajes: 0, sin_ia: 0 }, tope: TOPE_DIA, modelos: String(env.MODELOS || MODELOS_INICIALES).split(',') }, 200, h);
+    return json({ memorias: mem.results[0].n, porTipo: tipos.results, mensajes: msgs.results[0].n, chats: msgs.results[0].chats, hoy: uso.results[0] || { mensajes: 0, sin_ia: 0 }, dias: dias.results[0].n, habilidades: (await todasHabilidades(env.DB)).length, tope: TOPE_DIA, modelos: String(env.MODELOS || MODELOS_INICIALES).split(',') }, 200, h);
   }
   if (url.pathname === '/exportar' && req.method === 'GET') {
     /* Las conversaciones en formato para entrenar un modelo (JSONL: una conversación por línea) */
@@ -292,5 +456,9 @@ export default {
   async fetch(req, env, ctx) {
     try { return await rutas(req, env, ctx); }
     catch (e) { console.log('error', e.stack || e.message); return json({ error: 'Algo falló en el servidor.' }, 500, cors(req.headers.get('Origin'))); }
+  },
+  /* Una vez al día (ver [triggers] en wrangler.toml): Bod estudia solo */
+  async scheduled(evento, env, ctx) {
+    ctx.waitUntil(estudiar(env).then(r => console.log('estudio', r.tema, r.guardado), e => console.log('estudio falló', e.message)));
   },
 };

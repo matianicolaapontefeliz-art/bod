@@ -20,3 +20,13 @@ MODELOS = "@cf/qwen/qwen3.8-27b,@cf/openai/gpt-oss-120b,@cf/meta/llama-3.3-70b-i
 
 [observability]
 enabled = true
+
+# Las habilidades (skills) se meten en el servidor como texto
+[[rules]]
+type = "Text"
+globs = ["**/*.md"]
+fallthrough = true
+
+# Estudio diario: 07:00 UTC = 3:00 a. m. en República Dominicana
+[triggers]
+crons = ["0 7 * * *"]
