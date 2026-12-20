@@ -1,21 +1,32 @@
 {
-  "version": "3.12.1",
-  "nombre": "Diseño nuevo, ojos, manos libres y Google",
+  "version": "3.13",
+  "nombre": "Más rápido y más listo",
   "fecha": "2026-12-20",
   "novedades": [
-    "Diseño nuevo, como el chat de Claude (con mis colores): tus mensajes en burbujas, mis respuestas con letra de lectura, menú lateral (☰) y caja para escribir con + 🎤 y ↑, igual en la laptop y en el iPhone",
-    "Bienvenida en 3D cada vez que me abres: mi cubo llega girando y se escribe «Bienvenido, Matías» (tócala para saltarla)",
-    "Mis respuestas vienen mejor ordenadas: títulos, listas, tablas, citas, enlaces y código en tarjetas con «copiar»; debajo de cada una: Copiar y Otra respuesta",
-    "Conversación nueva con saludo grande e ideas para empezar",
-    "Hago lo que me pides sin preguntar: carpetas, archivos, leer y comandos en la laptop, desde la laptop o desde el iPhone",
-    "Solo un comando que borra, descarga o cambia el sistema te pide permiso en la ventana de Windows",
-    "Tengo ojos: dime «mira mi pantalla» o escribe /pantalla (con una pregunta si quieres) y te digo qué hay en la laptop; también desde el iPhone",
-    "Nunca te digo que algo ya se hizo hasta que me llega el resultado",
-    "Google: con /google conectar inicias sesión con tu cuenta y puedo leer tu Gmail y dejarte borradores (nunca envío), ver y crear eventos en Calendar, buscar y leer en Drive y buscar en YouTube",
-    "Clima y noticias sin cuenta: /clima Santo Domingo o /noticias tema, o pregúntamelo",
-    "Noticias desde Bing Noticias (Google Noticias dejó de responder)"
+    "Pienso más rápido: ahora pregunto primero a Groq (responde en ~1 segundo; antes Gemini tardaba 2 a 5)",
+    "Si una mente falla o tarda más de 25 segundos, la aparto un rato y paso enseguida a la siguiente, sin hacerte esperar",
+    "Pienso mejor: entiendo, planeo, lo hago completo y lo reviso antes de entregarlo; para programar uso razonamiento más profundo",
+    "Pedidos de varios pasos de una sola vez, como en la terminal: «crea una carpeta y dentro una página web» → creo la carpeta, todos los archivos y te muestro la página funcionando"
   ],
   "historial": [
+    {
+      "version": "3.12.1",
+      "nombre": "Diseño nuevo, ojos, manos libres y Google",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Diseño nuevo, como el chat de Claude (con mis colores): tus mensajes en burbujas, mis respuestas con letra de lectura, menú lateral (☰) y caja para escribir con + 🎤 y ↑, igual en la laptop y en el iPhone",
+        "Bienvenida en 3D cada vez que me abres: mi cubo llega girando y se escribe «Bienvenido, Matías» (tócala para saltarla)",
+        "Mis respuestas vienen mejor ordenadas: títulos, listas, tablas, citas, enlaces y código en tarjetas con «copiar»; debajo de cada una: Copiar y Otra respuesta",
+        "Conversación nueva con saludo grande e ideas para empezar",
+        "Hago lo que me pides sin preguntar: carpetas, archivos, leer y comandos en la laptop, desde la laptop o desde el iPhone",
+        "Solo un comando que borra, descarga o cambia el sistema te pide permiso en la ventana de Windows",
+        "Tengo ojos: dime «mira mi pantalla» o escribe /pantalla (con una pregunta si quieres) y te digo qué hay en la laptop; también desde el iPhone",
+        "Nunca te digo que algo ya se hizo hasta que me llega el resultado",
+        "Google: con /google conectar inicias sesión con tu cuenta y puedo leer tu Gmail y dejarte borradores (nunca envío), ver y crear eventos en Calendar, buscar y leer en Drive y buscar en YouTube",
+        "Clima y noticias sin cuenta: /clima Santo Domingo o /noticias tema, o pregúntamelo",
+        "Noticias desde Bing Noticias (Google Noticias dejó de responder)"
+      ]
+    },
     {
       "version": "3.11",
       "nombre": "Te escucho",

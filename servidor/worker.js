@@ -408,7 +408,7 @@ function textoHerramientas(pc, conGithub) {
   let t = '';
   if (!pc) t += `
 LA LAPTOP DESDE EL TELÉFONO (encargos)
-Matías te escribe desde el teléfono, pero igual puedes hacer cosas en su laptop: escribe los mismos bloques (${F}carpeta:RUTA, ${F}archivo:RUTA, ${F}leer:RUTA, ${F}comando:CARPETA, ${F}pantalla:) SIEMPRE con ruta completa (C:\\Users\\matia\\...). Quedan ENCARGADOS y la laptop los hace SOLA, sin preguntar, en cuanto esté prendida con Bod abierto (si está prendida, en menos de un minuto); el resultado llega a este chat. Solo un comando que borra, descarga o cambia el sistema pide permiso en la ventana de Windows de la laptop. Con ${F}pantalla: miras la pantalla de la laptop. NUNCA digas que algo ya se hizo hasta que llegue el resultado. Rutas útiles: escritorio C:\\Users\\matia\\OneDrive\\Desktop · tu carpeta C:\\Users\\matia\\OneDrive\\Documentos\\Proyectos de Bod.
+Matías te escribe desde el teléfono, pero igual puedes hacer cosas en su laptop: escribe los mismos bloques (${F}carpeta:RUTA, ${F}archivo:RUTA, ${F}leer:RUTA, ${F}comando:CARPETA, ${F}pantalla:) SIEMPRE con ruta completa (C:\\Users\\matia\\...). Quedan ENCARGADOS y la laptop los hace SOLA, sin preguntar, en cuanto esté prendida con Bod abierto (si está prendida, en menos de un minuto); el resultado llega a este chat. Solo un comando que borra, descarga o cambia el sistema pide permiso en la ventana de Windows de la laptop. Con ${F}pantalla: miras la pantalla de la laptop. NUNCA digas que algo ya se hizo hasta que llegue el resultado. Pedidos de varios pasos («crea una carpeta y dentro una página web»): TODO en una sola respuesta: el bloque carpeta y enseguida cada archivo completo dentro (si no dijo dónde: C:\\Users\\matia\\OneDrive\\Desktop\\<nombre>). La página también se le muestra funcionando aquí en el chat. Rutas útiles: escritorio C:\\Users\\matia\\OneDrive\\Desktop · tu carpeta C:\\Users\\matia\\OneDrive\\Documentos\\Proyectos de Bod.
 `;
   if (pc) t += `
 ACCESO A LA LAPTOP
@@ -430,6 +430,7 @@ ${F}
 - Rutas útiles: escritorio C:\\Users\\matia\\OneDrive\\Desktop · documentos C:\\Users\\matia\\OneDrive\\Documentos.
 - Después de tus acciones te llega un mensaje «RESULTADOS DE TUS ACCIONES»: léelo y sigue (corrige errores) hasta terminar. Cuando ya no necesites más acciones, responde sin bloques.
 - Antes de las acciones explica en una frase qué vas a hacer. Nunca borres ni formatees nada si Matías no lo pidió claramente.
+- PEDIDOS DE VARIOS PASOS («crea una carpeta y dentro una página web»): hazlo TODO en UNA sola respuesta, como un programador en la terminal: primero el bloque carpeta y enseguida cada archivo COMPLETO dentro de ella (index.html con su CSS y JS, y los demás que hagan falta). No preguntes ni esperes entre pasos. Si no dijo dónde, usa el Escritorio: C:\\Users\\matia\\OneDrive\\Desktop\\<nombre-sin-espacios>. La página se le muestra funcionando dentro del chat.
 `;
   else t += '\nLos archivos con ruta corta (sin C:\\) se le muestran en el teléfono para ver o descargar.\n';
   t += `
@@ -628,7 +629,7 @@ async function anotarConsumo(env, mente, entrada, salida, fallo) {
   } catch (e) { /* contar nunca debe romper una respuesta */ }
 }
 /* ---------- Pensamientos: Bod escribe qué entendió y qué va a hacer antes de responder ---------- */
-const PENSAR = '\n\nPENSAMIENTO (obligatorio): empieza SIEMPRE tu respuesta con <pensamiento>una o dos frases: qué entendiste y cómo vas a responder</pensamiento> y después la respuesta normal. Matías lee tus pensamientos en su apartado «pensamientos»; no los repitas en la respuesta. Si hay que decidir algo, en el pensamiento compara las opciones y elige la mejor para Matías: la más útil y segura, que no rompa nada ni gaste dinero; si falta un dato importante, pregúntalo en vez de adivinar.';
+const PENSAR = '\n\nPENSAMIENTO (obligatorio): empieza SIEMPRE tu respuesta con <pensamiento>una o dos frases: qué entendiste y cómo vas a responder</pensamiento> y después la respuesta normal. Matías lee tus pensamientos en su apartado «pensamientos»; no los repitas en la respuesta. Si hay que decidir algo, en el pensamiento compara las opciones y elige la mejor para Matías: la más útil y segura, que no rompa nada ni gaste dinero; si falta un dato importante, pregúntalo en vez de adivinar; si es un detalle pequeño (nombre de carpeta, colores, dónde guardar), decide tú algo razonable y sigue.\n\nCÓMO PENSAR BIEN (para pedidos difíciles o de crear algo)\n1. Entiende qué quiere de verdad Matías y qué sería un resultado EXCELENTE, no solo aceptable.\n2. Planea los pasos en tu pensamiento antes de escribir (qué archivos, qué partes, en qué orden).\n3. Hazlo completo y de una vez: todo el código entero, sin «…» ni «aquí va tu código».\n4. Revisa antes de terminar: ¿funciona?, ¿faltan casos (vacío, errores, teléfono)?, ¿es lo que pidió? Si encuentras un fallo, corrígelo en la misma respuesta.\n5. Cuando no sepas algo con seguridad, dilo o búscalo (web:buscar) en vez de inventarlo.';
 function separarPensamiento(t) {
   const m = String(t || '').match(/<pensamiento>([\s\S]*?)<\/pensamiento>\s*/i);
   return m ? { pensamiento: m[1].trim(), texto: String(t).replace(m[0], '').trim() } : { pensamiento: '', texto: String(t || '').trim() };
@@ -648,28 +649,44 @@ function proveedores(env) {
   return {
     gemini: env.GEMINI_CLAVE && { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', clave: env.GEMINI_CLAVE, modelos: lista(env.GEMINI_MODELOS), extra: { reasoning_effort: 'low' }, maxTope: 16000 },
     openai: env.OPENAI_CLAVE && { url: 'https://api.openai.com/v1/chat/completions', clave: env.OPENAI_CLAVE, modelos: lista(env.OPENAI_MODELOS), extra: {}, maxTope: 16000, maxNuevo: true },
-    groq: env.GROQ_CLAVE && { url: 'https://api.groq.com/openai/v1/chat/completions', clave: env.GROQ_CLAVE, modelos: lista(env.GROQ_MODELOS), extra: {}, maxTope: 8000 },
+    /* Groq: la más rápida (≈1 s). gpt-oss piensa por dentro: «medium» para programar, «low» para conversar; Qwen sin mostrar lo que piensa */
+    groq: env.GROQ_CLAVE && { url: 'https://api.groq.com/openai/v1/chat/completions', clave: env.GROQ_CLAVE, modelos: lista(env.GROQ_MODELOS), extra: {}, maxTope: 8000,
+      extraModelo: (m, tarea) => /gpt-oss/.test(m) ? { reasoning_effort: tarea === 'codigo' ? 'medium' : 'low' } : /qwen/.test(m) ? { reasoning_format: 'hidden' } : {} },
     openrouter: env.OPENROUTER_CLAVE && { url: 'https://openrouter.ai/api/v1/chat/completions', clave: env.OPENROUTER_CLAVE, modelos: lista(env.OPENROUTER_MODELOS).filter(m => m.endsWith(':free')) /* solo modelos gratis: nunca gasta saldo */, extra: {}, maxTope: 8000, cabeceras: { 'HTTP-Referer': 'https://asistente-bod.whatsapp-servidor.workers.dev', 'X-Title': 'Asistente Bod' } },
     deepseek: env.DEEPSEEK_CLAVE && { url: 'https://api.deepseek.com/chat/completions', clave: env.DEEPSEEK_CLAVE, modelos: lista(env.DEEPSEEK_MODELOS || 'deepseek-chat'), extra: {}, maxTope: 8000 },
   };
 }
-async function pensarProveedor(nombre, p, messages, { stream, max }) {
+/* Mentes que fallan se apartan un rato (sin cupo o sin saldo: 30 min; caídas o lentas: 3 min) para no perder tiempo probándolas en cada mensaje */
+const enfriadas = new Map();
+const enfriar = (clave, error) => enfriadas.set(clave, Date.now() + (/\b(401|402|403|429)\b|quota|insufficient|saldo|rate.?limit|no está configurado/i.test(error) ? 30 : 3) * 60000);
+const fria = clave => (enfriadas.get(clave) || 0) > Date.now();
+async function pensarProveedor(nombre, p, messages, { stream, max, tarea }) {
   let ultimo = nombre + ' no está configurado';
-  for (const modelo of p.modelos) {
+  const modelos = p.modelos.filter(m => !fria(nombre + '/' + m));
+  if (!modelos.length) throw new Error(nombre + ': todas sus mentes están descansando (fallaron hace poco)');
+  for (const modelo of modelos) {
+    /* Límite de espera: si no empieza a responder en 25 s (60 s si no es en vivo), paso a la siguiente */
+    const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), stream ? 25000 : 60000);
     try {
-      const r = await fetch(p.url, { method: 'POST', headers: { Authorization: 'Bearer ' + p.clave, 'Content-Type': 'application/json', ...(p.cabeceras || {}) },
-        body: JSON.stringify({ model: modelo, messages, ...(p.maxNuevo ? { max_completion_tokens: Math.min(max, p.maxTope) } : { max_tokens: Math.min(max, p.maxTope), temperature: 0.4 }), stream, ...p.extra }) });
+      const r = await fetch(p.url, { method: 'POST', signal: corte.signal, headers: { Authorization: 'Bearer ' + p.clave, 'Content-Type': 'application/json', ...(p.cabeceras || {}) },
+        body: JSON.stringify({ model: modelo, messages, ...(p.maxNuevo ? { max_completion_tokens: Math.min(max, p.maxTope) } : { max_tokens: Math.min(max, p.maxTope), temperature: 0.4 }), stream, ...p.extra, ...(p.extraModelo ? p.extraModelo(modelo, tarea) : {}) }) });
       if (!r.ok) throw new Error(nombre + ' ' + r.status + ': ' + (await r.text()).slice(0, 200));
+      clearTimeout(reloj);
       if (stream) return { modelo: nombre + '/' + modelo, flujo: r.body };
       const t = textoDe(await r.json()); if (!t.trim()) throw new Error('respuesta vacía');
       return { modelo: nombre + '/' + modelo, texto: t };
-    } catch (e) { ultimo = e.message || String(e); console.log(nombre, modelo, ultimo); }
+    } catch (e) {
+      clearTimeout(reloj);
+      ultimo = e.name === 'AbortError' ? nombre + '/' + modelo + ': tardó demasiado' : (e.message || String(e));
+      enfriar(nombre + '/' + modelo, ultimo); console.log(nombre, modelo, ultimo);
+    }
   }
   throw new Error(ultimo);
 }
 /* Reparto del trabajo: cada mente hace lo que mejor sabe.
    Programar y crear → DeepSeek; conversar, explicar y español → Gemini; Cloudflare de respaldo (y para lo rápido). */
-const ORDEN = { codigo: ['deepseek', 'openai', 'openrouter', 'groq', 'gemini', 'cloudflare'], general: ['gemini', 'groq', 'openrouter', 'cloudflare', 'openai', 'deepseek'], rapido: ['groq', 'cloudflare', 'gemini', 'openrouter', 'openai', 'deepseek'] };
+/* Medido el 20-dic: Groq ≈1 s, Gemini Flash Lite ≈2 s, Gemini grandes 3–5 s, OpenRouter gratis lento. Groq va primero en todo. */
+const ORDEN = { codigo: ['groq', 'deepseek', 'gemini', 'openrouter', 'openai', 'cloudflare'], general: ['groq', 'gemini', 'openrouter', 'cloudflare', 'openai', 'deepseek'], rapido: ['groq', 'gemini', 'cloudflare', 'openrouter', 'openai', 'deepseek'] };
 const ES_CODIGO = /\b(codigo|programa|programar|programacion|funcion|javascript|typescript|python|html|css|react|node|api|error|bug|script|app|aplicacion|pagina|web|servidor|base de datos|sql|github|repositorio|instala|comando|archivo|carpeta|crea|creame|hazme|construye|desarrolla|logo|animacion|3d)\b/;
 function tareaDe(t, habilidad, autonomo) {
   if (autonomo || (habilidad && habilidad.nombre !== 'espanol')) return 'codigo';
@@ -682,7 +699,7 @@ async function pensar(env, messages, { stream = false, max = 2048, tarea = 'rapi
   for (const nombre of orden) {
     const entrada = tokensDe(messages.map(m => m.content).join(' '));
     const listo = async r => { r.entrada = entrada; if (!r.flujo) await anotarConsumo(env, menteDe(r.modelo), entrada, tokensDe(r.texto)); return r; };
-    if (nombre !== 'cloudflare') { const p = ps[nombre]; if (!p || !p.modelos.length) continue; try { return await listo(await pensarProveedor(nombre, p, messages, { stream, max })); } catch (e) { ultimo = e.message; await anotarConsumo(env, nombre, 0, 0, true); continue; } }
+    if (nombre !== 'cloudflare') { const p = ps[nombre]; if (!p || !p.modelos.length) continue; try { return await listo(await pensarProveedor(nombre, p, messages, { stream, max, tarea })); } catch (e) { ultimo = e.message; await anotarConsumo(env, nombre, 0, 0, true); continue; } }
     try { return await listo(await pensarCloudflare(env, messages, { stream, max })); } catch (e) { ultimo = e.message; await anotarConsumo(env, 'cloudflare', 0, 0, true); if (e.sinCupo) ultimo = 'daily free allocation (4006)'; }
   }
   const err = new Error(ultimo || 'ningún modelo respondió'); err.sinCupo = sinCupo(ultimo); throw err;
