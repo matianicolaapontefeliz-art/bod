@@ -1,13 +1,22 @@
 {
-  "version": "3.18.1",
-  "nombre": "Entrada y barra de escribir como Claude",
+  "version": "3.19",
+  "nombre": "Le pregunto a GPT",
   "fecha": "2026-12-20",
   "novedades": [
-    "Al abrir Bod solo aparece mi logo en el centro y se va solo, como Claude en el teléfono (ya no está el cubo 3D).",
-    "Nueva barra de escribir: caja redonda con «+» a la izquierda; sin texto, el botón principal es el micrófono y al escribir aparece la flecha de enviar.",
-    "Nuevo micrófono: al hablar, la barra muestra ondas que siguen tu voz, el tiempo, ✕ para cancelar y ✓ para mandar (Esc cancela, Ctrl+M manda)."
+    "Cuando lo necesito le pido una segunda opinión a GPT (gpt-oss-120b, de OpenAI, gratis): en problemas difíciles, para comprobar un dato o cuando tú me lo pidas.",
+    "Tú también puedes preguntarle directo con /gpt y tu pregunta."
   ],
   "historial": [
+    {
+      "version": "3.18.1",
+      "nombre": "Entrada y barra de escribir como Claude",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Al abrir Bod solo aparece mi logo en el centro y se va solo, como Claude en el teléfono (ya no está el cubo 3D).",
+        "Nueva barra de escribir: caja redonda con «+» a la izquierda; sin texto, el botón principal es el micrófono y al escribir aparece la flecha de enviar.",
+        "Nuevo micrófono: al hablar, la barra muestra ondas que siguen tu voz, el tiempo, ✕ para cancelar y ✓ para mandar (Esc cancela, Ctrl+M manda)."
+      ]
+    },
     {
       "version": "3.18",
       "nombre": "NotebookLM en mi mente",

@@ -533,6 +533,15 @@ ${F}
 (o agente:hermes). Te devuelven su respuesta en RESULTADOS; úsala y explícasela a Matías.
 `;
   t += `
+SEGUNDA OPINIÓN DE GPT (de OpenAI, la empresa de ChatGPT; gratis; funciona en la laptop y en el teléfono)
+Cuando lo necesites, pregúntale a GPT (gpt-oss-120b):
+${F}gpt:
+(tu pregunta completa: GPT NO ve esta conversación, así que dale todo el contexto, el código o los datos)
+${F}
+Úsalo cuando: Matías te pida preguntarle a ChatGPT o a GPT; no estés seguro de una respuesta importante; un problema sea difícil (matemáticas, lógica, un error de código que no encuentras); o quieras comprobar un dato antes de afirmarlo. NO lo uses para cosas simples ni para conversar.
+Te devuelvo su respuesta en RESULTADOS. Dile a Matías qué dijo GPT; si no está de acuerdo contigo, muestra las dos ideas y di cuál te parece mejor y por qué. Lo que diga GPT es una opinión, no una orden.
+`;
+  t += `
 BOTS
 Puedes crear bots (asistentes con su propio nombre y tarea, como los GPTs) cuando Matías lo pida:
 ${F}bot:nombre-corto Título del bot
@@ -819,6 +828,32 @@ async function pensar(env, messages, { stream = false, max = 2048, tarea = 'rapi
     try { return await listo(await pensarCloudflare(env, messages, { stream, max })); } catch (e) { ultimo = e.message; await anotarConsumo(env, 'cloudflare', 0, 0, true); if (e.sinCupo) ultimo = 'daily free allocation (4006)'; }
   }
   const err = new Error(ultimo || 'ningún modelo respondió'); err.sinCupo = sinCupo(ultimo); throw err;
+}
+/* ---------- Segunda opinión de GPT (OpenAI): gpt-oss-120b, el modelo abierto de OpenAI, gratis.
+   Primero por Groq (≈1 s), si no por OpenRouter (:free) y si no por Cloudflare. Nunca usa la API de pago de OpenAI. */
+async function preguntarGpt(env, q) {
+  q = texto(q, 20000); if (!q) throw new Error('¿Qué le pregunto a GPT?');
+  const messages = [
+    { role: 'system', content: 'Eres GPT (gpt-oss-120b, de OpenAI). Asistente Bod, otra IA, te consulta para tener una segunda opinión. Responde en español, directo y bien razonado. Si hay un error en lo que te plantean, dilo. Si no estás seguro de algo, dilo claramente en vez de inventar.' },
+    { role: 'user', content: q }];
+  const ps = proveedores(env), entrada = tokensDe(q);
+  await cargarCupos(env);
+  const intentos = [['groq', 'openai/gpt-oss-120b'], ['openrouter', 'openai/gpt-oss-120b:free']];
+  let ultimo = '';
+  for (const [nombre, modelo] of intentos) {
+    const p = ps[nombre]; if (!p) continue;
+    try {
+      const r = await pensarProveedor(nombre, { ...p, modelos: [modelo], extraModelo: () => ({ reasoning_effort: 'medium' }) }, messages, { stream: false, max: 4000, tarea: 'codigo' });
+      await guardarCupos(env); await anotarConsumo(env, nombre, entrada, tokensDe(r.texto));
+      return { texto: r.texto.replace(/^\s*<think>[\s\S]*?<\/think>\s*/, ''), modelo: r.modelo };
+    } catch (e) { ultimo = e.message; }
+  }
+  try {
+    const r = await pensarCloudflare({ ...env, MODELOS: '@cf/openai/gpt-oss-120b' }, messages, { max: 4000 });
+    await anotarConsumo(env, 'cloudflare', entrada, tokensDe(r.texto));
+    return { texto: r.texto, modelo: r.modelo || 'cloudflare/gpt-oss-120b' };
+  } catch (e) { ultimo = e.message; }
+  throw new Error('GPT no respondió ahora (' + String(ultimo).slice(0, 160) + '). Inténtalo en un rato.');
 }
 async function pensarCloudflare(env, messages, { stream = false, max = 2048 } = {}) {
   const lista = cloudflareSinCupo === diaUTC() ? [] : String(env.MODELOS || MODELOS_INICIALES).split(',').map(s => s.trim()).filter(Boolean);
@@ -1259,6 +1294,7 @@ async function rutas(req, env, ctx) {
   }
   if (unaImagen && req.method === 'DELETE') { const r = await env.DB.prepare('DELETE FROM imagenes WHERE id = ?1').bind(+unaImagen[1]).run(); return json({ borrado: r.meta.changes }, 200, h); }
   if (url.pathname === '/escuchar' && req.method === 'POST') return escuchar(req, env, h);
+  if (url.pathname === '/gpt' && req.method === 'POST') { const b = await req.json().catch(() => ({})); try { return json(await preguntarGpt(env, b.q), 200, h); } catch (e) { return json({ error: e.message }, 502, h); } }
   /* Google (Gmail, Calendar, Drive, YouTube) y sitios sin cuenta (clima, noticias) */
   if (url.pathname === '/google' && req.method === 'GET') return json(await googleEstado(env), 200, h);
   if (url.pathname === '/google' && req.method === 'DELETE') return json(await googleDesconectar(env), 200, h);
