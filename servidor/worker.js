@@ -1414,7 +1414,8 @@ Piensa antes de decidir, paso a paso:
 3) Para cada opción piensa un beneficio y un costo. Una buena decisión te acerca a tus metas, no repite lo que ya dominas y le sirve a Matías. Repasar lo que te salió mal suele ser lo más útil; si llevas muchas charlas estudiando, también está bien conversar.
 Responde SOLO con JSON:
 {"pensamiento": "lo que pensaste, 1 a 3 frases", "opciones": ["opción: beneficio / costo"], "decision": "hablar" o "estudiar", "tema": "tema concreto, o de qué quieres hablar", "razon": "por qué es la mejor, una frase", "confianza": 1 a 5, "primer_mensaje": "lo que le dices a Luz para empezar"}`;
-  const r0 = await pensar(env, [{ role: 'system', content: 'Eres Asistente Bod. Piensas con calma y tomas buenas decisiones.' }, { role: 'user', content: pedido }], op({ max: 2000, tarea: 'fondo', mente: 'gemini' }));
+  /* Clase del curso (ya viene el tema y el material): no hace falta «pensar qué estudiar», se ahorra esa llamada entera */
+  const r0 = modo === 'estudiar' && tema && ejemplo ? { texto: '', modelo: plan ? plan.bod : '' } : await pensar(env, [{ role: 'system', content: 'Eres Asistente Bod. Piensas con calma y tomas buenas decisiones.' }, { role: 'user', content: pedido }], op({ max: 2000, tarea: 'fondo', mente: 'gemini' }));
   const dec = jsonDe(r0.texto) || {};
   const decision = modo || (dec.decision === 'estudiar' ? 'estudiar' : 'hablar');
   const elTema = texto(tema || dec.tema || '', 120), razon = texto(modo ? 'Matías me lo pidió.' + (dec.razon ? ' ' + dec.razon : '') : dec.razon || '', 300);
@@ -1448,7 +1449,7 @@ Responde SOLO con JSON:
     const rl = await pensar(env, [{ role: 'system', content: sistemaLuz }, ...msgs.map(m => ({ role: m.de === 'luz' ? 'assistant' : 'user', content: m.texto }))], op({ max: 2000, tarea: 'fondo', mente: 'openrouter' }));
     msgs.push({ de: 'luz', texto: texto(separarPensamiento(rl.texto).texto, 1500), modelo: rl.modelo });
     if (i === turnos - 1) break;
-    const rb = await pensar(env, [{ role: 'system', content: BOD_CHARLA + (decision === 'estudiar' ? ' Hoy estudian: ' + elTema : ' Hoy conversan.') + conEjemplo + claseBod + '\nTus recuerdos reales (lo que sabes):\n' + misRecuerdos }, { role: 'user', content: '(Empieza tu rato con Luz.)' }, ...msgs.map(m => ({ role: m.de === 'bod' ? 'assistant' : 'user', content: m.texto }))], op({ max: 1800, tarea: 'fondo', mente: 'gemini' }));
+    const rb = await pensar(env, [{ role: 'system', content: BOD_CHARLA + (decision === 'estudiar' ? ' Hoy estudian: ' + elTema : ' Hoy conversan.') + claseBod + '\nTus recuerdos reales (lo que sabes):\n' + misRecuerdos }, { role: 'user', content: '(Empieza tu rato con Luz.)' }, ...msgs.map(m => ({ role: m.de === 'bod' ? 'assistant' : 'user', content: m.texto }))], op({ max: 1800, tarea: 'fondo', mente: 'gemini' }));
     msgs.push({ de: 'bod', texto: texto(separarPensamiento(rb.texto).texto, 1200), modelo: rb.modelo });
   }
   const charla = msgs.map(m => (m.de === 'luz' ? 'Luz: ' : 'Bod: ') + m.texto).join('\n\n');

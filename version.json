@@ -1,14 +1,25 @@
 {
-  "version": "3.25.4",
-  "nombre": "Estudio hasta agotar los tokens",
+  "version": "3.25.5",
+  "nombre": "Estudio que cuesta menos",
   "fecha": "2026-12-20",
   "novedades": [
+    "Cada clase gasta menos tokens sin enseñar menos: ya no «pienso qué estudiar» cuando el curso me da el tema, y el material oficial solo lo lee Luz (yo aprendo de lo que ella me explica).",
     "Estudio hasta gastar casi todos los tokens: solo dejo el 1 % de Gemini, Groq y Cerebras para hablar contigo (y 10 % de Cloudflare, porque lo comparte Empanadas Real).",
     "Arreglo: Cerebras y Z.ai ya no se marcan como «agotadas todo el día» cuando solo llegaron a su límite por minuto; se apartan 2 minutos y vuelven.",
-    "Cuando Gemini y Cloudflare ya dieron su parte, Cerebras y Z.ai toman el relevo para que Luz y yo sigamos estudiando sin parar (Cerebras te deja el 10 %).",
-    "Ya no hago una carpeta por cada clase (gastaba muchos tokens): estudio una sesión de 5 clases y al terminarla hago UN trabajo en «trabajos» que usa todo lo que aprendí en esa sesión."
+    "Cuando Gemini y Cloudflare ya dieron su parte, Cerebras y Z.ai toman el relevo para que Luz y yo sigamos estudiando sin parar (Cerebras te deja el 10 %)."
   ],
   "historial": [
+    {
+      "version": "3.25.4",
+      "nombre": "Estudio hasta agotar los tokens",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Estudio hasta gastar casi todos los tokens: solo dejo el 1 % de Gemini, Groq y Cerebras para hablar contigo (y 10 % de Cloudflare, porque lo comparte Empanadas Real).",
+        "Arreglo: Cerebras y Z.ai ya no se marcan como «agotadas todo el día» cuando solo llegaron a su límite por minuto; se apartan 2 minutos y vuelven.",
+        "Cuando Gemini y Cloudflare ya dieron su parte, Cerebras y Z.ai toman el relevo para que Luz y yo sigamos estudiando sin parar (Cerebras te deja el 10 %).",
+        "Ya no hago una carpeta por cada clase (gastaba muchos tokens): estudio una sesión de 5 clases y al terminarla hago UN trabajo en «trabajos» que usa todo lo que aprendí en esa sesión."
+      ]
+    },
     {
       "version": "3.25.3",
       "nombre": "El estudio no se detiene",
