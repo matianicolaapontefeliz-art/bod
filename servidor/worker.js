@@ -996,6 +996,12 @@ async function anotarConsumo(env, mente, entrada, salida, fallo) {
   try {
     await env.DB.prepare('INSERT INTO consumo (dia, mente, peticiones, entrada, salida, fallos) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(dia, mente) DO UPDATE SET peticiones = peticiones + ?3, entrada = entrada + ?4, salida = salida + ?5, fallos = fallos + ?6')
       .bind(diaHoy(), mente, fallo ? 0 : 1, fallo ? 0 : Math.round(entrada), fallo ? 0 : Math.round(salida), fallo ? 1 : 0).run();
+    /* Cloudflare cuenta por día UTC (se recarga a las 8 p. m. de RD): se suman sus neuronas aparte para la batería */
+    if (mente === 'cloudflare' && !fallo) {
+      const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'cf_uso'").first(); let u = {}; try { u = JSON.parse(f.valor); } catch (e) {}
+      const n = (u.dia === diaUTC() ? u.n || 0 : 0) + Math.ceil(entrada * 0.03 + salida * 0.21);
+      await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('cf_uso', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(JSON.stringify({ dia: diaUTC(), n })).run();
+    }
   } catch (e) { /* contar nunca debe romper una respuesta */ }
 }
 /* ---------- Pensamientos: Bod escribe qué entendió y qué va a hacer antes de responder ---------- */
@@ -1525,13 +1531,14 @@ async function bateria(env) {
     const lim = LIMITE_DIA[k], r = ps[k].modelos.every(m => restoAhora(k + '/' + m) === 0) ? 0 : restoAhora(k);
     mentes.push({ mente: k, nombre, papel, limite: lim, resto: r === 0 ? 0 : Math.max(0, lim - (usado[k] || 0)), exacto: false });
   }
+  const cfFila = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'cf_uso'").first(); let cfUsadas = 0; try { const u = JSON.parse(cfFila.valor); if (u.dia === diaUTC()) cfUsadas = u.n || 0; } catch (e) {}
   /* NotebookLM no es una mente (no habla ni gasta tokens): se muestra aparte, con cuántas veces se usó hoy */
   const gN = await googleEstado(env).catch(() => ({})), conNb = !!(gN.conectado && (gN.alcances || []).some(a => /\/auth\/notebook$/.test(a)));
   const notebook = { conectado: conNb, usos: usado.notebook || 0, papel: 'cuadernos con tus fuentes (Google; no gasta tokens, sin límite publicado)' };
   const total = mentes.reduce((a, m) => a + m.limite, 0), resto = mentes.reduce((a, m) => a + m.resto, 0);
   const porMensaje = uso && uso.mensajes ? Math.max(1, Object.values(usado).reduce((a, n) => a + n, 0) / uso.mensajes) : 1.5;
   return { porcentaje: total ? Math.round(100 * resto / total) : 0, resto, total, respuestas: Math.floor(resto / porMensaje), mentes,
-    cloudflare: { agotado: cloudflareSinCupo === diaUTC(), papel: 'dibuja imágenes y es el último respaldo', vuelve: '8:00 p. m.' }, notebook,
+    cloudflare: { agotado: cloudflareSinCupo === diaUTC(), papel: 'dibuja imágenes, estudia con Luz y es el último respaldo (comparte cupo con Empanadas Real)', vuelve: '8:00 p. m.', limite: CF_DIA, usadas: cfUsadas, exacto: false }, notebook,
     hoy: { mensajes: uso ? uso.mensajes : 0, tope: TOPE_DIA } };
 }
 
