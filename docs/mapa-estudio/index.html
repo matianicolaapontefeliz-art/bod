@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cómo estudia Bod (mapa)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #141414; color: #ececec; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; } p { color: #a8a8a8; margin: 0 0 20px; }
+  .caja { overflow-x: auto; background: #101010; border: 1px solid #2c2c2c; border-radius: 14px; padding: 16px; }
+  .mermaid { min-width: 600px; text-align: center; }
+  details { margin-top: 18px; } summary { cursor: pointer; color: #7fbf7f; }
+  pre { background: #101010; border: 1px solid #2c2c2c; border-radius: 10px; padding: 12px; overflow: auto; font-size: 13px; }
+</style></head>
+<body><main>
+<h1>Cómo estudia Bod</h1>
+<p>Una clase cada vez que termina la anterior, y un trabajo al final de cada sesión de 5 clases.</p>
+<div class="caja"><pre class="mermaid" id="mapa">
+flowchart TD
+  R(["⏱ Cada minuto"]) --> Q{"¿Hay cupo<br/>para estudiar?"}
+  Q -- "no" --> D["😴 Descansa hasta<br/>que se recargue"]
+  Q -- "sí" --> E["🧠 Mentes de estudio<br/>Gemini · Cloudflare 90 %<br/>Cerebras · Z.ai"]
+  E --> T["📚 Siguiente clase<br/>del curso (50)"]
+  T --> M["📖 Material real<br/>MDN o página de internet"]
+  M --> L["🌟 Luz explica<br/>y pone un ejercicio"]
+  L --> B["🤖 Bod lo resuelve"]
+  B --> C["🌟 Luz corrige<br/>y pone nota 1 a 5"]
+  C --> N{"¿Nota 4 o más?"}
+  N -- "sí" --> S["➡️ Pasa a la siguiente"]
+  N -- "no" --> RE["🔁 Repite la clase"]
+  S --> K{"¿Van 5 clases<br/>de la sesión?"}
+  RE --> K
+  K -- "no" --> R
+  K -- "sí" --> G["⚡ Groq escribe UN trabajo<br/>y lo revisa como experto"]
+  G --> F["💻 La laptop crea la carpeta<br/>Documentos/trabajos/Bod trabajo N"]
+  F --> R
+  H["💬 Tú hablas con Bod<br/>Groq responde primero<br/>1 % siempre guardado"] -.-> E
+</pre></div>
+<details><summary>Ver el código Mermaid</summary><pre id="codigo"></pre></details>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.0.0/mermaid.min.js"></script>
+<script>
+  document.getElementById('codigo').textContent = document.getElementById('mapa').textContent.trim();
+  if (window.mermaid) {
+    mermaid.initialize({ startOnLoad: true, securityLevel: 'strict', theme: 'base', themeVariables: { darkMode: true, background: '#141414', primaryColor: '#1d2a1d', primaryTextColor: '#f0f0f0', primaryBorderColor: '#7fbf7f', lineColor: '#9a9a9a', secondaryColor: '#2a2414', tertiaryColor: '#16202b' } });
+  } else document.getElementById('mapa').insertAdjacentText('beforebegin', 'No se pudo cargar Mermaid. Abre «Ver el código».');
+</script></body></html>
