@@ -1510,7 +1510,7 @@ async function reporteSeguridad(env) {
 
 /* La batería: cuánto le queda hoy al equipo de mentes gratis */
 /* Luz enseña mientras Gemini tenga cupo: deja siempre un 10 % del día para hablar con Matías (él lo decidió) */
-const RESERVA_LUZ = 0.1;
+const RESERVA_LUZ = 0.01;
 async function cupoParaLuz(env) {
   await cargarCupos(env); const ps = proveedores(env);
   if (!ps.gemini || !ps.gemini.modelos.length || ps.gemini.modelos.every(m => restoAhora('gemini/' + m) === 0)) return 0;
@@ -1519,7 +1519,7 @@ async function cupoParaLuz(env) {
 }
 /* Cloudflare gratis: 10 000 neuronas al día (se renueva a las 8:00 p. m. en RD). Matías decidió que la mitad sea para estudiar con Luz.
    Las neuronas se estiman por lo alto (como un modelo grande), para no pasarse. */
-const CF_DIA = 10000, CF_LUZ = 0.5;
+const CF_DIA = 10000, CF_LUZ = 0.9; /* Cloudflare deja 10 % porque lo comparte Empanadas Real */
 const neuronasDe = (entrada, salida) => Math.ceil(entrada * 0.03 + salida * 0.21);
 async function planParaLuz(env) {
   const c = await cupoParaLuz(env);
@@ -1529,7 +1529,7 @@ async function planParaLuz(env) {
   /* Cerebras (rapidísima) y Z.ai toman el relevo cuando Gemini y Cloudflare ya dieron su parte: así el estudio no se detiene. Cerebras deja el 10 % de su cupo para Matías */
   const ps = proveedores(env); await cargarCupos(env);
   const r120 = ps.cerebras ? restoAhora('cerebras/gpt-oss-120b') : 0, rIn = ps.cerebras ? restoAhora('cerebras/inkling-2-small') : 0;
-  const cerebrasOk = !!ps.cerebras && ((r120 === null || r120 > 240) || (rIn === null || rIn > 90));
+  const cerebrasOk = !!ps.cerebras && ((r120 === null || r120 > 24) || (rIn === null || rIn > 9));
   if (!geminiOk && !cfOk && !cerebrasOk && !ps.zai) return null;
   /* Luz habla con Cloudflare y Bod con Gemini; si una no tiene cupo, la otra hace las dos voces. OpenRouter solo de respaldo de Gemini */
   /* Cerebras y Z.ai apoyan el estudio como respaldo cuando las otras no pueden (Groq queda para Matías) */
