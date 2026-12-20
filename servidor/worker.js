@@ -509,7 +509,7 @@ ${tipo === 'python' || tipo === 'rust' ? '' : '\n' + CALIDAD_WEB + '\n'}Responde
       if (m2 && m2[0].length >= m[0].length * 0.7) { m[0] = m2[0]; revisada = true; }
     } catch (e) { console.log('revisión falló', e.message); }
   }
-  const carpeta = DOCUMENTOS + '\\Bod trabajo ' + n;
+  const carpeta = DOCUMENTOS + '\\trabajos\\Bod trabajo ' + n;
   const leeme = `# Bod trabajo ${n}\n\n${esWeb ? 'Página web para ' + negocio : tipo === 'app' ? 'App: ' + idea : tipo === 'juego' ? 'Juego 2D: ' + idea : tipo === 'python' ? 'Programa de Python (ya lo ejecuté: mira salida.txt)' : tipo === 'rust' ? 'Programa de Rust (ya lo compilé y ejecuté: mira salida.txt)' : 'Mini proyecto de «' + charla.tema + '»'}.\n\n**Lección con Luz:** ${charla.tema}\n\n**Lo que aprendí:**\n- ${aprendido.join('\n- ') || charla.tema}\n\nLa hizo Bod solo, con ${r.modelo}${revisada ? ', y después la revisó y la mejoró como experto' : ''}, el ${new Date().toLocaleString('es-DO', { timeZone: 'America/Santo_Domingo' })}.\n${tipo === 'python' ? 'Para correrlo otra vez: python programa.py' : tipo === 'rust' ? 'Para correrlo otra vez: cargo run --release' : 'Para verla: doble clic en index.html.'}\n`;
   const acciones = [{ tipo: 'carpeta', ruta: carpeta, contenido: '' }, { tipo: 'archivo', ruta: carpeta + '\\LEEME.md', contenido: leeme }];
   /* Python y Rust: el programa se guarda y SE EJECUTA en la laptop; lo que imprime queda en salida.txt */

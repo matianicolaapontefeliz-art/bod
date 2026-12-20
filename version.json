@@ -1,14 +1,25 @@
 {
-  "version": "3.23.1",
-  "nombre": "Estudio sin pausas",
+  "version": "3.23.2",
+  "nombre": "Carpeta «trabajos»",
   "fecha": "2026-12-20",
   "novedades": [
+    "Todo lo que practico ahora se guarda dentro de la carpeta «trabajos» de tus Documentos (Documentos\\trabajos\\Bod trabajo N).",
     "Ya no espero 10 minutos entre clases: en cuanto termino una clase con Luz empiezo la siguiente, todo el día, mientras quede cupo de estudio.",
     "Estudio un curso de 50 clases en orden para ser de los mejores haciendo páginas web: HTML (8), CSS (11), JavaScript (13) y páginas profesionales (18), con guías oficiales y páginas reales de internet.",
-    "Paso a la siguiente clase solo si Luz me pone 4 o más; si no, la repito. Al terminar empiezo otra vuelta en nivel avanzado.",
-    "Mis prácticas tienen dos pasadas: hago la página y después la reviso como experto contra una lista de calidad profesional y la mejoro."
+    "Paso a la siguiente clase solo si Luz me pone 4 o más; si no, la repito. Al terminar empiezo otra vuelta en nivel avanzado."
   ],
   "historial": [
+    {
+      "version": "3.23.1",
+      "nombre": "Estudio sin pausas",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Ya no espero 10 minutos entre clases: en cuanto termino una clase con Luz empiezo la siguiente, todo el día, mientras quede cupo de estudio.",
+        "Estudio un curso de 50 clases en orden para ser de los mejores haciendo páginas web: HTML (8), CSS (11), JavaScript (13) y páginas profesionales (18), con guías oficiales y páginas reales de internet.",
+        "Paso a la siguiente clase solo si Luz me pone 4 o más; si no, la repito. Al terminar empiezo otra vuelta en nivel avanzado.",
+        "Mis prácticas tienen dos pasadas: hago la página y después la reviso como experto contra una lista de calidad profesional y la mejoro."
+      ]
+    },
     {
       "version": "3.23",
       "nombre": "Curso para ser experto en páginas web",
