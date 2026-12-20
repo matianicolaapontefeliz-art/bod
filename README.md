@@ -45,8 +45,9 @@ Guías de programación que Bod usa cuando el tema lo pide (las elige solo; deba
 | `web-artifacts-builder` | apps web grandes con React, Tailwind y shadcn/ui |
 | `mcp-builder` | crear conectores MCP |
 | `skill-creator` | crear habilidades nuevas: si Bod escribe `habilidades/<nombre>/SKILL.md` en su carpeta, se instala sola |
+| `espanol` | gramática, ortografía y redacción del español (propia de Bod; se instala con `POST /habilidades`) |
 
-Las cuatro son las skills oficiales y gratuitas de Anthropic ([anthropics/skills](https://github.com/anthropics/skills)), con licencia Apache 2.0 (ver `LICENSE.txt` en cada carpeta de `habilidades/`).
+Las cuatro primeras son las skills oficiales y gratuitas de Anthropic ([anthropics/skills](https://github.com/anthropics/skills)), con licencia Apache 2.0 (ver `LICENSE.txt` en cada carpeta de `habilidades/`).
 
 ## Comandos
 
