@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cómo funciona Asistente Bod</title>
+<meta name="claude:search" content="Mapa explicativo de cómo funciona Asistente Bod, un asistente de inteligencia artificial propio. Diagramas estilo Mermaid sobre fondo oscuro tipo terminal: las partes del sistema, el camino de un mensaje, cómo aprende y qué funciona con la laptop apagada. Parecido a un diagrama de arquitectura o un mapa de flujo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Red+Hat+Text:wght@400;600&family=Red+Hat+Display:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c0c0c;--panel:#141414;--ink:#e6e6e6;--gris:#9a9a9a;--linea:#2a2a2a;--verde:#7fbf7f;--ambar:#e5c07b;--azul:#7fb2e5;--rojo:#e06c6c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Red Hat Text',system-ui,sans-serif;overflow-x:clip}
+header,main,footer{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding-top:40px;padding-bottom:12px}
+h1{font:800 clamp(32px,5vw,50px)/1.05 'Red Hat Display',sans-serif;margin:0 0 12px;color:#fff}
+h1 span{color:var(--verde)}
+header p{max-width:68ch;color:var(--gris);margin:0 0 18px;font-size:17px}
+nav{display:flex;gap:8px;flex-wrap:wrap;overflow-x:auto;padding:4px 0 8px}
+nav a{flex:none;color:var(--ambar);text-decoration:none;border:1px solid var(--linea);border-radius:999px;padding:8px 14px;font-size:14px}
+nav a:hover,nav a:focus-visible{border-color:var(--ambar);outline:none}
+section{border-top:1px solid var(--linea);padding:34px 0}
+h2{font:700 clamp(24px,3vw,32px)/1.15 'Red Hat Display',sans-serif;margin:0 0 6px;color:#fff}
+.sub{color:var(--gris);margin:0 0 18px;max-width:70ch}
+figure{margin:0;background:var(--panel);border:1px solid var(--linea);border-radius:12px;padding:18px;overflow-x:auto}
+figure .mermaid{min-width:640px;text-align:center;color:var(--gris);font:14px 'JetBrains Mono',monospace}
+figcaption{color:var(--gris);font-size:14px;margin-top:12px}
+.claves{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:18px}
+.clave{background:var(--panel);border:1px solid var(--linea);border-radius:10px;padding:14px 16px}
+.clave b{display:block;color:#fff;margin-bottom:4px}
+.clave p{margin:0;color:var(--gris);font-size:15px}
+.si{color:var(--verde)}.no{color:var(--ambar)}
+details{margin-top:14px}
+summary{cursor:pointer;color:var(--ambar);font-size:14px;padding:8px 0;min-height:44px;display:flex;align-items:center}
+pre{background:#0a0a0a;border:1px solid var(--linea);border-radius:8px;padding:12px;overflow-x:auto;font:13px/1.5 'JetBrains Mono',monospace;color:#d4d4d4;position:relative}
+.copiar{background:none;border:1px solid var(--linea);color:var(--ambar);border-radius:6px;font:13px 'Red Hat Text',sans-serif;padding:8px 12px;cursor:pointer;min-height:44px}
+.copiar:focus-visible{outline:2px solid var(--ambar)}
+footer{color:var(--gris);font-size:14px;padding-bottom:40px;padding-top:10px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Cómo funciona <span>Asistente Bod</span></h1>
+  <p>Bod vive en la nube: su cerebro, su memoria y la conversación están en un servidor de Cloudflare. La laptop y el iPhone son las dos puertas para hablarle; la laptop además le da manos (carpetas, comandos) y dos ayudantes más.</p>
+  <nav aria-label="Secciones">
+    <a href="#mapa">Mapa general</a><a href="#mensaje">Camino de un mensaje</a><a href="#mentes">Las mentes</a><a href="#aprende">Cómo aprende</a><a href="#apagada">Laptop apagada</a><a href="#version">Actualizarse solo</a>
+  </nav>
+</header>
+<main>
+  <section id="mapa">
+    <h2>El mapa general: todo pasa por el servidor en la nube</h2>
+    <p class="sub">La laptop y el teléfono nunca hablan entre sí directo: los dos hablan con el servidor, y por eso ven la misma conversación.</p>
+    <figure>
+      <div class="mermaid" data-src="mapa">cargando el mapa…</div>
+      <figcaption>Las flechas punteadas son cosas que solo existen cuando la laptop está prendida.</figcaption>
+    </figure>
+  </section>
+
+  <section id="mensaje">
+    <h2>El camino de un mensaje: de tu pregunta a la respuesta</h2>
+    <p class="sub">Cada vez que escribes, el servidor busca lo que Bod recuerda, elige una habilidad y una mente, y la respuesta vuelve en vivo, letra por letra.</p>
+    <figure>
+      <div class="mermaid" data-src="mensaje">cargando…</div>
+      <figcaption>Si la respuesta pide acciones (crear carpetas, buscar en internet, crear imágenes), Bod las hace y le pasa los resultados a la mente para que siga, hasta 8 vueltas.</figcaption>
+    </figure>
+  </section>
+
+  <section id="mentes">
+    <h2>Las mentes: cada una hace lo que mejor sabe</h2>
+    <p class="sub">Si una falla o se queda sin cupo, pasa a la siguiente sin que lo notes. Con /mente eliges cuál piensa primero.</p>
+    <figure>
+      <div class="mermaid" data-src="mentes">cargando…</div>
+      <figcaption>Gemini y Cloudflare son gratis. DeepSeek y ChatGPT son de pago (ChatGPT ya tiene clave, pero sin saldo todavía). Antigravity y Hermes solo están en la laptop.</figcaption>
+    </figure>
+  </section>
+
+  <section id="aprende">
+    <h2>Cómo aprende: cuatro formas de guardar recuerdos</h2>
+    <p class="sub">Todo termina en su memoria (la base de datos D1). Antes de cada respuesta, Bod busca ahí lo que tiene que ver con tu pregunta.</p>
+    <figure>
+      <div class="mermaid" data-src="aprende">cargando…</div>
+      <figcaption>Las habilidades son guías de cómo hacer algo; las que nacen del trabajo se crean solas después de un trabajo de varios pasos.</figcaption>
+    </figure>
+  </section>
+
+  <section id="apagada">
+    <h2>Con la laptop apagada, Bod sigue funcionando en el teléfono</h2>
+    <div class="claves">
+      <div class="clave"><b class="si">Funciona siempre</b><p>Conversar, aprender, buscar en internet, crear imágenes, cambiar código en GitHub, tareas programadas y el estudio diario de las 3:00 a. m.</p></div>
+      <div class="clave"><b class="no">Necesita la laptop prendida</b><p>Crear carpetas y archivos en la laptop, ejecutar comandos (siempre con tu permiso), Antigravity y Hermes.</p></div>
+      <div class="clave"><b>Conectar un teléfono</b><p>Con el código de 8 letras de /telefono (dura 10 minutos) o con tu PIN, que funciona aunque la laptop esté apagada.</p></div>
+    </div>
+  </section>
+
+  <section id="version">
+    <h2>Actualizarse solo: una versión nueva llega a todos los aparatos</h2>
+    <figure>
+      <div class="mermaid" data-src="version">cargando…</div>
+      <figcaption>Cada aparato pregunta al servidor qué versión hay; si es más nueva, el teléfono se recarga y la laptop baja el chat nuevo, lo revisa y se recarga.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>El código de los diagramas</h2>
+    <p class="sub">Es Mermaid: puedes pegarlo en cualquier editor de Mermaid o en un archivo de GitHub dentro de un bloque ```mermaid.</p>
+    <button class="copiar" type="button" id="copiar">Copiar todo el código Mermaid</button>
+    <details><summary>Ver el código</summary><pre id="codigo"></pre></details>
+  </section>
+</main>
+<footer>Asistente Bod 3.2 · mapa hecho a partir del código del repo bod.</footer>
+
+<script id="src-mapa" type="text/plain">
+flowchart TB
+  subgraph TU["Tú"]
+    L["💻 Laptop<br/>programa Bod.exe"]
+    T["📱 iPhone<br/>app de la pantalla de inicio"]
+  end
+  subgraph NUBE["☁️ Servidor de Bod en Cloudflare (siempre prendido)"]
+    W["Cerebro central<br/>(Worker)"]
+    M[("Memoria D1<br/>recuerdos · mensajes<br/>habilidades · bots")]
+    R["Reloj<br/>tareas cada hora<br/>estudio 3:00 a. m."]
+  end
+  subgraph MENTES["Mentes de internet"]
+    G["Gemini (gratis)"]
+    C["Cloudflare AI (gratis)"]
+    D["DeepSeek / ChatGPT<br/>(de pago)"]
+  end
+  subgraph AFUERA["Afuera"]
+    I["🌐 Internet<br/>Wikipedia · MDN · páginas"]
+    GH["⎇ GitHub<br/>tus repositorios"]
+    IM["🖼 Creador de imágenes<br/>logos · fotos · comerciales"]
+  end
+  subgraph LAPTOP["Solo con la laptop prendida"]
+    P["📁 Proyectos de Bod<br/>carpetas y comandos<br/>(con tu permiso)"]
+    AG["Google Antigravity"]
+    HE["Hermes Agent"]
+  end
+  L -- "escribe y sincroniza" --> W
+  T -- "escribe y sincroniza" --> W
+  W <-- "recuerda y guarda" --> M
+  R -- "despierta" --> W
+  W -- "piensa con" --> MENTES
+  W -- "busca, programa y dibuja" --> AFUERA
+  L -. "hace acciones y pregunta" .-> LAPTOP
+</script>
+
+<script id="src-mensaje" type="text/plain">
+sequenceDiagram
+  autonumber
+  actor Tu as Tú
+  participant App as Laptop o iPhone
+  participant S as Servidor de Bod
+  participant Mem as Memoria D1
+  participant Mente as Una mente (Gemini…)
+  Tu->>App: escribes «hazme una página de ventas»
+  App->>S: manda el mensaje y los últimos 12 de la charla
+  S->>Mem: busca recuerdos que tengan que ver
+  Mem-->>S: recuerdos + habilidad que sirve (ej. diseño web)
+  S->>Mente: instrucciones de Bod + recuerdos + tu pregunta
+  Mente-->>App: la respuesta llega letra por letra
+  S->>Mem: guarda la conversación
+  App->>App: guarda archivos y hace acciones (con permiso)
+  App->>S: le pasa los resultados para que siga
+</script>
+
+<script id="src-mentes" type="text/plain">
+flowchart TB
+  Q["Tu mensaje"] --> TIPO{"¿Qué tipo de tarea?"}
+  TIPO -- "programar o crear" --> P1["DeepSeek"] --> P2["ChatGPT"] --> P3["Gemini"] --> P4["Cloudflare"]
+  TIPO -- "conversar o explicar" --> G1["Gemini"] --> G2["Cloudflare"] --> G3["ChatGPT"] --> G4["DeepSeek"]
+  P4 & G4 -- "si todas fallan y estás en la laptop" --> LAP["Antigravity → Hermes"]
+</script>
+
+<script id="src-aprende" type="text/plain">
+flowchart LR
+  A["Tú le enseñas<br/>«aprende que…» · /aprende"] --> M[("Memoria")]
+  B["Repasa la conversación<br/>cada 8 mensajes"] --> M
+  C["Lee documentos y páginas<br/>/leer"] --> M
+  D["Estudia solo cada noche<br/>diario + metas"] --> M
+  E["Trabajo de varios pasos"] --> H["Habilidad nueva<br/>o mejorada"]
+  M --> R["La próxima respuesta<br/>usa lo que recuerda"]
+  H --> R
+</script>
+
+<script id="src-version" type="text/plain">
+flowchart LR
+  Y["Publico una versión nueva"] --> S["Servidor dice: versión 3.2"]
+  S --> T{"Cada aparato pregunta<br/>al abrir y cada 5 min"}
+  T -- "iPhone" --> TR["se recarga solo"]
+  T -- "Laptop" --> LB["baja el chat nuevo,<br/>lo revisa y se recarga"]
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.0.0/mermaid.min.js"></script>
+<script>
+{
+  const fuentes = ['mapa', 'mensaje', 'mentes', 'aprende', 'version'];
+  const texto = id => document.getElementById('src-' + id).textContent.trim();
+  document.getElementById('codigo').textContent = fuentes.map(f => '%% ' + f + '\n' + texto(f)).join('\n\n');
+  document.getElementById('copiar').addEventListener('click', async e => {
+    try { await navigator.clipboard.writeText(document.getElementById('codigo').textContent); e.target.textContent = 'Copiado'; }
+    catch (err) { e.target.textContent = 'No se pudo copiar: ábrelo en «Ver el código»'; }
+  });
+  if (window.mermaid) {
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base', fontFamily: 'Red Hat Text, sans-serif',
+      themeVariables: { darkMode: true, background: '#141414', primaryColor: '#1d2a1d', primaryTextColor: '#f0f0f0', primaryBorderColor: '#7fbf7f',
+        lineColor: '#9a9a9a', secondaryColor: '#2a2414', tertiaryColor: '#16202b', clusterBkg: '#101010', clusterBorder: '#3a3a3a',
+        edgeLabelBackground: '#141414', actorBkg: '#1d2a1d', actorBorder: '#7fbf7f', actorTextColor: '#f0f0f0', signalColor: '#cfcfcf',
+        signalTextColor: '#e6e6e6', noteBkgColor: '#2a2414', noteTextColor: '#f0f0f0', labelBoxBkgColor: '#1d2a1d', sequenceNumberColor: '#0c0c0c', fontSize: '15px' } });
+    document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+      try { const { svg } = await mermaid.render('dib' + i, texto(el.dataset.src)); el.innerHTML = svg; el.querySelector('svg').setAttribute('role', 'img'); }
+      catch (err) { el.textContent = 'No pude dibujar este mapa: ' + err.message; }
+    });
+  } else document.querySelectorAll('.mermaid').forEach(el => { el.textContent = 'No cargó el dibujante de mapas. Abajo está el código.'; });
+}
+</script>
+</body>
+</html>
