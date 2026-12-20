@@ -50,6 +50,29 @@ async function prepararBase(db) {
 }
 
 const ahora = () => Math.floor(Date.now() / 1000);
+
+/* ---------- ¿Está prendida la laptop? ----------
+   Bod.exe habla con el servidor cada 15–30 s (sincronizar y encargos) con la clave maestra, que solo tiene la laptop.
+   Cada vez se anota la hora; si no se oye nada en 3 minutos, la laptop está apagada, dormida o con Bod cerrado. */
+const LAPTOP_SILENCIO = 180;
+function marcarLaptop(env) {
+  const t = ahora();
+  return env.DB.batch([
+    /* si venía de estar apagada, empieza una sesión nueva */
+    env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('laptop_desde', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1 WHERE COALESCE((SELECT CAST(valor AS INTEGER) FROM ajustes WHERE clave = 'laptop_visto'), 0) < ?2").bind(String(t), t - LAPTOP_SILENCIO),
+    env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('laptop_visto', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1 WHERE CAST(valor AS INTEGER) < ?2").bind(String(t), t - 20)]);
+}
+async function estadoLaptop(env) {
+  const r = (await env.DB.prepare("SELECT clave, valor FROM ajustes WHERE clave IN ('laptop_visto', 'laptop_desde')").all()).results || [];
+  const v = k => +((r.find(x => x.clave === k) || {}).valor || 0), visto = v('laptop_visto'), desde = v('laptop_desde');
+  return { prendida: !!visto && ahora() - visto < LAPTOP_SILENCIO, visto, desde };
+}
+const horaDeRD = t => new Date(t * 1000).toLocaleString('es-DO', { timeZone: 'America/Santo_Domingo', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+function hace(seg) { seg = Math.max(0, seg); if (seg < 90) return 'hace un momento'; const m = Math.round(seg / 60); if (m < 60) return 'hace ' + m + ' min'; const h = Math.round(m / 60); if (h < 36) return 'hace ' + h + ' h'; return 'hace ' + Math.round(h / 24) + ' días'; }
+function textoLaptop(l) {
+  if (l.prendida) return 'ESTADO DE LA LAPTOP (dato real, medido ahora): la laptop de Matías está PRENDIDA con Bod abierto (prendida desde ' + horaDeRD(l.desde) + ', ' + hace(ahora() - l.desde) + '). Lo que le encargues se hace en menos de un minuto.';
+  return 'ESTADO DE LA LAPTOP (dato real, medido ahora): la laptop de Matías está APAGADA, dormida o con Bod cerrado' + (l.visto ? ' (la última vez que la vi fue ' + horaDeRD(l.visto) + ', ' + hace(ahora() - l.visto) + ')' : ' (todavía no la he visto)') + '. Lo que le encargues se hará cuando la prenda y abra Bod.';
+}
 const diaHoy = () => Math.floor((Date.now() - 4 * 3600000) / 86400000); /* día de República Dominicana (UTC-4) */
 const texto = (v, max = MAX_TEXTO) => String(v ?? '').replace(/\u0000/g, '').slice(0, max).trim();
 
@@ -610,7 +633,8 @@ async function chat(req, env, ctx, h) {
   const habilidad = elegirHabilidad(await todasHabilidades(env.DB), contexto, texto(b.habilidad, 60));
   const ultimoDiario = await env.DB.prepare('SELECT metas FROM diario ORDER BY id DESC LIMIT 1').first();
   let metas = []; try { metas = JSON.parse(ultimoDiario?.metas || '[]'); } catch (e) {}
-  const herramientas = textoHerramientas(b.dispositivo === 'pc', !!env.GITHUB_TOKEN);
+  const enPc = b.dispositivo === 'pc';
+  const herramientas = textoHerramientas(enPc, !!env.GITHUB_TOKEN) + (enPc ? 'ESTADO DE LA LAPTOP: Matías te escribe DESDE la laptop, así que está prendida.\n' : textoLaptop(await estadoLaptop(env)) + ' Si te pregunta si su laptop está prendida, responde con este dato.\n');
   const bot = b.bot ? await env.DB.prepare('SELECT nombre, titulo, instrucciones FROM bots WHERE nombre = ?1').bind(texto(b.bot, 40).toLowerCase()).first() : null;
   const autonomo = b.autonomo && +b.autonomo.total ? { paso: Math.max(1, +b.autonomo.paso || 1), total: Math.min(8, +b.autonomo.total) } : null;
   const messages = [{ role: 'system', content: sistema(memorias, recientes, { habilidad, metas, autonomo, herramientas, bot }) + PENSAR }, ...historial, { role: 'user', content: pregunta }];
@@ -897,7 +921,7 @@ async function rutas(req, env, ctx) {
     const d = await env.DB.prepare('SELECT id FROM dispositivos WHERE huella = ?1').bind(await huella('disp:' + clave)).first();
     if (!d) return json({ error: 'Este teléfono ya no está conectado. En la computadora escribe /telefono para conectarlo otra vez.', desconectado: true }, 401, h);
     ctx.waitUntil(env.DB.prepare('UPDATE dispositivos SET ultimo = ?1 WHERE id = ?2').bind(ahora(), d.id).run());
-  }
+  } else ctx.waitUntil(marcarLaptop(env).catch(() => {}));
   if (url.pathname === '/vincular' && req.method === 'POST') {
     if (!maestra) return json({ error: 'Solo la computadora puede conectar teléfonos.' }, 403, h);
     const codigo = azar(18), vence = ahora() + 600;
@@ -937,15 +961,17 @@ async function rutas(req, env, ctx) {
   if (url.pathname.startsWith('/github/')) return github(url, req, env, h);
   if (url.pathname.startsWith('/web/') && req.method === 'POST') return web(url, req, env, h);
   if (url.pathname === '/imagen' && req.method === 'POST') return imagen(req, env, h);
+  if (url.pathname === '/laptop' && req.method === 'GET') return json(await estadoLaptop(env), 200, h);
   /* Sincronizar: el teléfono y la laptop ven la misma conversación */
   if (url.pathname === '/sincronizar' && req.method === 'GET') {
     const fila = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'chat_actual'").first();
     const actual = fila ? fila.valor : '', pedido = texto(url.searchParams.get('chat'), 60), desde = +url.searchParams.get('desde') || 0;
-    if (!actual) return json({ actual: '', mensajes: [] }, 200, h);
+    const laptop = await estadoLaptop(env);
+    if (!actual) return json({ actual: '', mensajes: [], laptop }, 200, h);
     const rs = actual === pedido
       ? await env.DB.prepare('SELECT id, rol, texto, modelo, creado FROM mensajes WHERE chat = ?1 AND id > ?2 ORDER BY id LIMIT 60').bind(actual, desde).all()
       : await env.DB.prepare('SELECT * FROM (SELECT id, rol, texto, modelo, creado FROM mensajes WHERE chat = ?1 ORDER BY id DESC LIMIT 60) ORDER BY id').bind(actual).all();
-    return json({ actual, mensajes: rs.results || [] }, 200, h);
+    return json({ actual, mensajes: rs.results || [], laptop }, 200, h);
   }
   if (url.pathname === '/sincronizar' && req.method === 'POST') {
     const b = await req.json().catch(() => ({})); const c = texto(b.chat, 60); if (!c) return json({ error: 'Falta el chat.' }, 400, h);

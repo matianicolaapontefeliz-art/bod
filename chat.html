@@ -114,6 +114,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 <script>
 /* Asistente Bod: el chat. Habla con su servidor (Cloudflare) que tiene el cerebro y la memoria. */
 'use strict';
+let laptopEstado = null; /* en el teléfono: ¿está prendida la laptop? (lo dice el servidor) */
 const ES_MOVIL = !window.BOD_CONFIG; /* sin el programa de escritorio = teléfono (o navegador) */
 const CFG = window.BOD_CONFIG || (() => { try { return JSON.parse(localStorage.getItem('bod-movil')) || {}; } catch (e) { return {}; } })();
 if (ES_MOVIL && !CFG.servidor && /^https:/.test(location.protocol)) CFG.servidor = location.origin; /* en el teléfono el servidor es esta misma página */
@@ -576,6 +577,7 @@ const AYUDA = `Comandos:
   /limpiar            limpio la pantalla
   /telefono           te doy un código QR y un enlace para instalarme en el teléfono
   /pin <número>       PIN para conectar teléfonos aunque la laptop esté apagada
+  /laptop             ¿está prendida la laptop? (desde el teléfono)
   /dispositivos       teléfonos conectados (y /dispositivos quitar <número>)
   /instalar           instalarme como app (en el teléfono)
   /salir              cierro Bod
@@ -691,6 +693,10 @@ async function comando(t) {
     try { const j = await apiJson('/github/repos'); decir('Tus repositorios de GitHub:\n' + j.repos.map(r => '  ' + r.nombre + (r.privado ? '  (privado)' : '')).join('\n') + '\nPídeme cosas como: «en mi repo bod, agrega un botón al chat».'); }
     catch (e) { decir(e.datos && e.datos.sinGithub ? 'GitHub todavía no está conectado. Hace falta una llave de GitHub en el servidor.' : mensajeError(e), 'err'); } return;
   }
+  if (cmd === 'laptop' || cmd === 'computadora' || cmd === 'pc') {
+    if (!ES_MOVIL) return decir('💻 Estás en la laptop, así que está prendida.', 'ok');
+    try { laptopEstado = await apiJson('/laptop'); ponerEstado(); return decir(textoLaptopCorto(laptopEstado), laptopEstado.prendida ? 'ok' : 'sis'); } catch (e) { return decir(mensajeError(e), 'err'); }
+  }
   if (cmd === 'dispositivos' || cmd === 'telefonos' || cmd === 'teléfonos') {
     const q = arg.match(/^quitar\s+(\d+)$/i);
     try {
@@ -741,7 +747,7 @@ async function comando(t) {
 /* ---------- Escribir ---------- */
 function ponerEstado(t) {
   const bt = $('#enviar'); if (bt) { bt.textContent = ocupado ? 'parar' : 'enviar'; bt.classList.toggle('parar', ocupado); }
-  const be = $('#barraEst'); if (be) be.textContent = t || ((VER.version ? 'v' + VER.version : '') + (CFG.clave ? '' : ' · sin conectar')); $('#estIzq').textContent = t || (ocupado ? '' : 'Enter envía · Shift+Enter nueva línea · Esc para parar'); $('#estDer').textContent = 'Asistente Bod' + (VER.version ? ' v' + VER.version : ''); }
+  const be = $('#barraEst'); if (be) be.textContent = t || ((VER.version ? 'v' + VER.version : '') + (CFG.clave ? (ES_MOVIL && laptopEstado ? (laptopEstado.prendida ? ' · 💻 laptop prendida' : ' · 💻 laptop apagada') : '') : ' · sin conectar')); $('#estIzq').textContent = t || (ocupado ? '' : 'Enter envía · Shift+Enter nueva línea · Esc para parar'); $('#estDer').textContent = 'Asistente Bod' + (VER.version ? ' v' + VER.version : ''); }
 function ajustar() { caja.style.height = 'auto'; caja.style.height = Math.min(caja.scrollHeight, innerHeight * 0.4) + 'px'; }
 caja.addEventListener('input', ajustar);
 if (ES_MOVIL && window.visualViewport) { /* iPhone: que el teclado no tape lo que escribes */
@@ -773,11 +779,18 @@ addEventListener('beforeunload', () => { if (estado.desdeRepaso >= 2) { try { ap
 
 /* ---------- Sincronizar con el otro aparato (laptop ↔ teléfono) ---------- */
 let sincronizando = false;
+function textoLaptopCorto(l) {
+  const f = t => new Date(t * 1000).toLocaleString('es-DO', { weekday: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  if (!l) return 'Todavía no sé nada de la laptop.';
+  return l.prendida ? '💻 Tu laptop está PRENDIDA con Bod abierto (desde ' + f(l.desde) + '). Lo que me pidas para la laptop se hace en menos de un minuto.'
+    : '💻 Tu laptop está APAGADA, dormida o con Bod cerrado.' + (l.visto ? ' La última vez que la vi: ' + f(l.visto) + '.' : '') + ' Lo que me pidas para la laptop se hará cuando la prendas y abras Bod.';
+}
 async function sincronizar() {
   if (sincronizando || ocupado || !CFG.servidor || !CFG.clave || document.hidden) return;
   sincronizando = true;
   try {
     const j = await apiJson('/sincronizar?chat=' + encodeURIComponent(estado.chat) + '&desde=' + (estado.ultimoId || 0));
+    if (j.laptop && ES_MOVIL) { const antes = laptopEstado; laptopEstado = j.laptop; if (!ocupado) ponerEstado(); if (antes && antes.prendida !== j.laptop.prendida) decir(j.laptop.prendida ? '💻 Tu laptop se acaba de prender (Bod abierto).' : '💻 Tu laptop se apagó o cerró Bod.', 'sis'); }
     if (!j.actual || ocupado) return;
     const aMsg = f => f.rol === 'yo' ? { de: 'yo', texto: f.texto, t: f.creado * 1000, ...(/^RESULTADOS DE TUS ACCIONES/.test(f.texto) ? { interno: true } : {}) } : { de: 'bod', texto: f.texto, t: f.creado * 1000, meta: (f.modelo || '').split('/').pop() };
     const maxId = j.mensajes.reduce((m, f) => Math.max(m, f.id), estado.ultimoId || 0);

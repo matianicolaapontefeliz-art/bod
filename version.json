@@ -1,16 +1,27 @@
 {
-  "version": "3.9",
-  "nombre": "Creo cosas que se ven",
+  "version": "3.10",
+  "nombre": "Sé si tu laptop está prendida",
   "fecha": "2026-12-20",
   "novedades": [
-    "Lo que creo se ve y se usa dentro del chat: pídeme una calculadora, un juego, un dibujo, un diagrama o una página y aparece funcionando aquí mismo, con sus botones",
-    "Funciona en la laptop y en el iPhone; con «pantalla completa» la usas en grande (Esc para volver), «reiniciar» la empieza de nuevo",
-    "Dibujo con SVG: ilustraciones, logos, iconos y gráficos hechos por mí",
-    "Las apps viejas del historial tienen el botón «▶ usar la app aquí»",
-    "El código largo queda escondido en «ver el código» para que el chat no se llene",
-    "Seguridad: la app corre aislada; no puede tocar tu chat, tu clave ni la laptop"
+    "Sé si tu laptop está prendida: la laptop me avisa cada medio minuto; si en 3 minutos no sé nada, está apagada, dormida o con Bod cerrado",
+    "Desde el iPhone, pregúntame «¿está prendida mi laptop?» o escribe /laptop: te digo desde cuándo está prendida o la última vez que la vi",
+    "En la barra de arriba del teléfono ves «💻 laptop prendida» o «💻 laptop apagada», y te aviso cuando cambia",
+    "Cuando me pides algo para la laptop, ya sé si se hará enseguida o cuando la prendas"
   ],
   "historial": [
+    {
+      "version": "3.9",
+      "nombre": "Creo cosas que se ven",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Lo que creo se ve y se usa dentro del chat: pídeme una calculadora, un juego, un dibujo, un diagrama o una página y aparece funcionando aquí mismo, con sus botones",
+        "Funciona en la laptop y en el iPhone; con «pantalla completa» la usas en grande (Esc para volver), «reiniciar» la empieza de nuevo",
+        "Dibujo con SVG: ilustraciones, logos, iconos y gráficos hechos por mí",
+        "Las apps viejas del historial tienen el botón «▶ usar la app aquí»",
+        "El código largo queda escondido en «ver el código» para que el chat no se llene",
+        "Seguridad: la app corre aislada; no puede tocar tu chat, tu clave ni la laptop"
+      ]
+    },
     {
       "version": "3.8",
       "nombre": "Botones también en la laptop",
