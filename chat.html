@@ -42,6 +42,12 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
   #caja::placeholder { color: var(--gris); }
   #enviar { display: none; background: none; border: 1px solid var(--linea); color: var(--verde); font: 13px var(--letra); padding: 6px 12px; border-radius: 6px; cursor: pointer; align-self: flex-end; -webkit-tap-highlight-color: transparent; }
   #enviar.parar { color: var(--rojo); }
+  /* Micrófono: tocas, hablas, tocas otra vez y Bod lo escucha */
+  #micro { background: none; border: 1px solid var(--linea); color: var(--blanco); font: 15px var(--letra); padding: 4px 10px; border-radius: 6px; cursor: pointer; align-self: flex-end; min-height: 32px; -webkit-tap-highlight-color: transparent; }
+  #micro:hover, #micro:focus-visible { border-color: var(--gris); outline: none; }
+  #micro.grabando { color: var(--rojo); border-color: var(--rojo); animation: latido 1.2s ease-in-out infinite; }
+  #micro.pensando { color: var(--gris); cursor: progress; }
+  @keyframes latido { 50% { background: #2a1212; } }
   #enviar:active { background: #1c1c1c; }
   /* Barra de botones (teléfono y laptop) */
   #barra { display: flex; justify-content: space-between; align-items: center; padding: 7px 22px; border-bottom: 1px solid var(--linea); color: var(--gris); font-size: 13px; -webkit-user-select: none; user-select: none; }
@@ -68,6 +74,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
     #caja { font-size: 16px; } /* 16px: así el iPhone no hace zoom al escribir */
     #pie { align-items: flex-end; } #pie::before { padding-bottom: 6px; }
     #enviar { display: block; font-size: 15px; padding: 8px 14px; }
+    #micro { font-size: 18px; min-height: 40px; min-width: 48px; }
     .banner { display: none; }
     #barra { padding: calc(6px + env(safe-area-inset-top)) 12px 6px; }
     #barra button { font-size: 14px; padding: 4px 0; }
@@ -108,7 +115,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 <div id="barra"><span><b>bod</b> <span id="barraEst">v…</span></span><span class="btns"><button type="button" data-cmd="/nuevo">nuevo</button><button type="button" data-cmd="/pensamientos" aria-label="Pensamientos">pensar</button><button type="button" data-cmd="/charlas" aria-label="Charlas con Luz">luz</button><button type="button" class="solo-pc" data-cmd="/mente" aria-label="Qué mente (IA) uso">mente</button><button type="button" class="solo-pc" data-cmd="/telefono" aria-label="Conectar el teléfono">teléfono</button><button type="button" data-cmd="/configuracion" aria-label="Configuración">config</button><button type="button" data-cmd="/ayuda">ayuda</button></span></div>
 <div id="lista" role="log" aria-live="polite"></div>
 <div id="conectar" role="form" aria-label="Conectar este teléfono"><b>Conectar este teléfono</b><p>Escribe el código de 8 letras que te da la laptop con /telefono, o tu PIN de Bod (funciona aunque la laptop esté apagada).</p><div class="fila"><input id="codigoConexion" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH o PIN" aria-label="Código o PIN"><button type="button" id="botonConectar">Conectar</button></div><div class="msj" id="msjConexion"></div></div>
-<div id="pie"><textarea id="caja" rows="1" placeholder="Escríbele a Bod… (/ayuda para ver los comandos)" autocomplete="off" spellcheck="false" aria-label="Mensaje para Bod"></textarea><button id="enviar" type="button" aria-label="Enviar">enviar</button></div>
+<div id="pie"><textarea id="caja" rows="1" placeholder="Escríbele a Bod… (/ayuda para ver los comandos)" autocomplete="off" spellcheck="false" aria-label="Mensaje para Bod"></textarea><button id="micro" type="button" aria-label="Hablarle a Bod con el micrófono" title="Hablar (Ctrl+M)">🎤</button><button id="enviar" type="button" aria-label="Enviar">enviar</button></div>
 <div id="estado"><span id="estIzq"></span><span id="estDer"></span></div>
 <input type="file" id="archivos" multiple>
 <script>
@@ -577,6 +584,7 @@ const AYUDA = `Comandos:
   /limpiar            limpio la pantalla
   /telefono           te doy un código QR y un enlace para instalarme en el teléfono
   /pin <número>       PIN para conectar teléfonos aunque la laptop esté apagada
+  🎤 (o Ctrl+M)        háblame: toca, habla, toca «parar» y yo te escucho
   /laptop             ¿está prendida la laptop? (desde el teléfono)
   /dispositivos       teléfonos conectados (y /dispositivos quitar <número>)
   /instalar           instalarme como app (en el teléfono)
@@ -772,6 +780,44 @@ function enviar() {
   if (!ES_MOVIL && /\bpin\b/i.test(t) && /\b(crea|crear|créame|haz|hazme|pon|ponme|poner|genera|generar|dame|cambia|cambiar|nuevo)\b/i.test(t) && t.length < 120) { linea('yo', esc(t)); return comando('/pin'); }
   conversar(t);
 }
+/* ---------- Micrófono: Bod escucha tu voz y la pasa a texto (Whisper) ---------- */
+let grabadora = null, trozos = [], relojMicro = 0, inicioMicro = 0;
+const botonMicro = $('#micro');
+function textoMicro() { const seg = Math.floor((Date.now() - inicioMicro) / 1000); botonMicro.textContent = '● ' + Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0') + ' parar'; if (seg >= 180) pararMicro(); }
+async function empezarMicro() {
+  if (ocupado || grabadora) return;
+  if (!navigator.mediaDevices || !window.MediaRecorder) return decir('Este aparato no me deja usar el micrófono aquí.', 'err');
+  if (!CFG.servidor || !CFG.clave) return faltaConectar();
+  let flujo;
+  try { flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { return decir(ES_MOVIL ? 'No tengo permiso para el micrófono. En el iPhone: Ajustes → Safari (o la app de Bod) → Micrófono → Permitir, y vuelve a tocar 🎤.' : 'No pude abrir el micrófono: ' + e.message + '. Revisa que esté conectado y que Windows deje usarlo (Configuración → Privacidad → Micrófono).', 'err'); }
+  const tipo = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+  grabadora = new MediaRecorder(flujo, tipo ? { mimeType: tipo } : undefined); trozos = [];
+  grabadora.ondataavailable = e => { if (e.data && e.data.size) trozos.push(e.data); };
+  grabadora.onstop = () => { flujo.getTracks().forEach(t => t.stop()); oirGrabacion(); };
+  grabadora.start(); inicioMicro = Date.now();
+  botonMicro.classList.add('grabando'); botonMicro.setAttribute('aria-label', 'Parar y mandar a Bod'); textoMicro(); relojMicro = setInterval(textoMicro, 500);
+  ponerEstado('te escucho… toca «parar» cuando termines');
+}
+function pararMicro() { if (grabadora && grabadora.state !== 'inactive') grabadora.stop(); clearInterval(relojMicro); }
+async function oirGrabacion() {
+  const tipo = (grabadora.mimeType || 'audio/webm').split(';')[0]; grabadora = null;
+  botonMicro.classList.remove('grabando'); botonMicro.classList.add('pensando'); botonMicro.textContent = '…'; ponerEstado('entendiendo lo que dijiste…');
+  try {
+    const audio = new Blob(trozos, { type: tipo }); trozos = [];
+    if ((Date.now() - inicioMicro) < 700 || audio.size < 1000) throw new Error('Fue muy corto. Toca 🎤, habla y toca «parar».');
+    const r = await fetch(CFG.servidor.replace(/\/+$/, '') + '/escuchar', { method: 'POST', headers: { Authorization: 'Bearer ' + CFG.clave, 'Content-Type': tipo }, body: audio });
+    const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.error || 'Error ' + r.status); e.datos = j; throw e; }
+    const t = (j.texto || '').trim();
+    if (!t || /^(gracias\.?|subtítulos.*|\.+)$/i.test(t)) throw new Error('No escuché palabras. Habla más cerca del micrófono.');
+    ponerEstado();
+    /* Lo que dijiste se manda como si lo hubieras escrito (si ya habías escrito algo, se agrega al final) */
+    caja.value = (caja.value.trim() ? caja.value.trim() + ' ' : '') + t; ajustar(); enviar();
+  } catch (e) { ponerEstado(); decir('🎤 ' + mensajeError(e), 'err'); }
+  botonMicro.classList.remove('pensando'); botonMicro.textContent = '🎤'; botonMicro.setAttribute('aria-label', 'Hablarle a Bod con el micrófono');
+}
+botonMicro.addEventListener('click', () => { if (grabadora) pararMicro(); else if (!botonMicro.classList.contains('pensando')) empezarMicro(); });
+addEventListener('keydown', e => { if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); botonMicro.click(); } });
 $('#enviar').addEventListener('click', () => { if (ocupado && parar) { parar(); return; } enviar(); caja.focus(); });
 document.querySelectorAll('#barra button').forEach(b => b.addEventListener('click', () => { if (ocupado) return; const c = b.dataset.cmd; linea('yo', esc(c)); comando(c); }));
 addEventListener('click', () => { if (!ES_MOVIL && !getSelection().toString()) caja.focus(); }); /* en el teléfono no: abriría el teclado a cada toque */

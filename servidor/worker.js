@@ -51,6 +51,36 @@ async function prepararBase(db) {
 
 const ahora = () => Math.floor(Date.now() / 1000);
 
+/* ---------- Oído: tu voz a texto (Whisper de Groq, gratis; si falla, Whisper de Cloudflare) ---------- */
+const PISTA_OIDO = 'Matías habla con Bod, su asistente. Nombres: Bod, Luz, Matías, Groq, Gemini, GitHub, Cloudflare, Empanadas Real, laptop, iPhone.';
+async function escuchar(req, env, h) {
+  const tipo = (req.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+  if (!/^(audio|video)\//.test(tipo)) return json({ error: 'Eso no es audio.' }, 400, h);
+  const audio = await req.arrayBuffer();
+  if (audio.byteLength < 1000) return json({ error: 'No se oyó nada. Mantén el micrófono un poco más.' }, 400, h);
+  if (audio.byteLength > 20 * 1024 * 1024) return json({ error: 'El audio es muy largo (máximo unos 10 minutos).' }, 413, h);
+  const ext = { 'audio/webm': 'webm', 'video/webm': 'webm', 'audio/mp4': 'm4a', 'video/mp4': 'mp4', 'audio/x-m4a': 'm4a', 'audio/aac': 'm4a', 'audio/mpeg': 'mp3', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav' }[tipo] || 'webm';
+  const errores = [];
+  if (env.GROQ_CLAVE) {
+    try {
+      const f = new FormData();
+      f.append('file', new Blob([audio], { type: tipo }), 'voz.' + ext);
+      f.append('model', 'whisper-large-v3-turbo'); f.append('language', 'es'); f.append('response_format', 'json'); f.append('prompt', PISTA_OIDO);
+      const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_CLAVE }, body: f });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && typeof j.text === 'string') return json({ texto: j.text.trim(), oido: 'groq/whisper-large-v3-turbo' }, 200, h);
+      errores.push('Groq: ' + ((j.error && j.error.message) || r.status));
+    } catch (e) { errores.push('Groq: ' + e.message); }
+  }
+  try {
+    let b = ''; const u = new Uint8Array(audio); for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode(...u.subarray(i, i + 0x8000));
+    const r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: btoa(b), language: 'es', initial_prompt: PISTA_OIDO });
+    if (r && typeof r.text === 'string') return json({ texto: r.text.trim(), oido: 'cloudflare/whisper-large-v3-turbo' }, 200, h);
+    errores.push('Cloudflare: sin texto');
+  } catch (e) { errores.push('Cloudflare: ' + e.message); }
+  return json({ error: 'No pude entender el audio (' + errores.join(' · ') + ').' }, 502, h);
+}
+
 /* ---------- ¿Está prendida la laptop? ----------
    Bod.exe habla con el servidor cada 15–30 s (sincronizar y encargos) con la clave maestra, que solo tiene la laptop.
    Cada vez se anota la hora; si no se oye nada en 3 minutos, la laptop está apagada, dormida o con Bod cerrado. */
@@ -468,6 +498,9 @@ Todo .html que escribes aparece funcionando dentro del chat, en la laptop y en e
 - Después del bloque, di en una o dos frases qué hiciste y cómo se usa. No repitas el código.
 Para crear una habilidad nueva para ti mismo, escribe el archivo habilidades/<nombre-en-minusculas>/SKILL.md con su cabecera (name y description): se instala sola.
 ${extra.herramientas ? extra.herramientas : 'No puedes ejecutar programas ni tocar nada fuera de tu carpeta.\n'}
+TU OÍDO
+Matías también te habla con el micrófono: su voz llega convertida en texto. Si una palabra suena rara o no tiene sentido (por ejemplo «Badia» en vez de «Bod»), entiende la más probable; si algo importante no queda claro, pregunta.
+
 TU MEMORIA
 Tienes una memoria que crece: lo que Matías te enseña, lo que aprendes en cada conversación y los documentos que lees.
 Úsala cuando tenga que ver con la pregunta. Lo que Matías te enseñó tiene prioridad sobre lo que creías saber.
@@ -961,6 +994,7 @@ async function rutas(req, env, ctx) {
   if (url.pathname.startsWith('/github/')) return github(url, req, env, h);
   if (url.pathname.startsWith('/web/') && req.method === 'POST') return web(url, req, env, h);
   if (url.pathname === '/imagen' && req.method === 'POST') return imagen(req, env, h);
+  if (url.pathname === '/escuchar' && req.method === 'POST') return escuchar(req, env, h);
   if (url.pathname === '/laptop' && req.method === 'GET') return json(await estadoLaptop(env), 200, h);
   /* Sincronizar: el teléfono y la laptop ven la misma conversación */
   if (url.pathname === '/sincronizar' && req.method === 'GET') {

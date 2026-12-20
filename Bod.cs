@@ -203,6 +203,15 @@ namespace Bod
                 w.PostWebMessageAsJson(js.Serialize(resp));
             };
 
+            // Micrófono: solo el chat de Bod (https://bod.local) puede usarlo, para escuchar tu voz. Las apps que crea Bod no.
+            w.PermissionRequested += (s, e) =>
+            {
+                Uri u;
+                if (e.PermissionKind == CoreWebView2PermissionKind.Microphone && Uri.TryCreate(e.Uri, UriKind.Absolute, out u) && u.Scheme == "https" && u.Host == SITIO)
+                    e.State = CoreWebView2PermissionState.Allow;
+                else e.State = CoreWebView2PermissionState.Deny;
+            };
+
             // /salir cierra la ventana
             w.WindowCloseRequested += (s, e) => Close();
 

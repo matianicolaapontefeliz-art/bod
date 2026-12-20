@@ -1,14 +1,25 @@
 {
-  "version": "3.10",
-  "nombre": "Sé si tu laptop está prendida",
+  "version": "3.11",
+  "nombre": "Te escucho",
   "fecha": "2026-12-20",
   "novedades": [
-    "Sé si tu laptop está prendida: la laptop me avisa cada medio minuto; si en 3 minutos no sé nada, está apagada, dormida o con Bod cerrado",
-    "Desde el iPhone, pregúntame «¿está prendida mi laptop?» o escribe /laptop: te digo desde cuándo está prendida o la última vez que la vi",
-    "En la barra de arriba del teléfono ves «💻 laptop prendida» o «💻 laptop apagada», y te aviso cuando cambia",
-    "Cuando me pides algo para la laptop, ya sé si se hará enseguida o cuando la prendas"
+    "Micrófono: toca 🎤 (o Ctrl+M en la laptop), habla y toca «parar»: te escucho y te respondo",
+    "Funciona en la laptop y en el iPhone; entiendo español con Whisper (gratis, por Groq) y, si falla, con el de Cloudflare",
+    "Si una palabra me llega rara, entiendo la más probable; si no queda claro, te pregunto",
+    "Seguridad: solo el chat de Bod puede usar el micrófono; las apps que creo no"
   ],
   "historial": [
+    {
+      "version": "3.10",
+      "nombre": "Sé si tu laptop está prendida",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Sé si tu laptop está prendida: la laptop me avisa cada medio minuto; si en 3 minutos no sé nada, está apagada, dormida o con Bod cerrado",
+        "Desde el iPhone, pregúntame «¿está prendida mi laptop?» o escribe /laptop: te digo desde cuándo está prendida o la última vez que la vi",
+        "En la barra de arriba del teléfono ves «💻 laptop prendida» o «💻 laptop apagada», y te aviso cuando cambia",
+        "Cuando me pides algo para la laptop, ya sé si se hará enseguida o cuando la prendas"
+      ]
+    },
     {
       "version": "3.9",
       "nombre": "Creo cosas que se ven",
