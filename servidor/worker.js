@@ -477,6 +477,11 @@ ${F}
 `;
   else t += '\nLos archivos con ruta corta (sin C:\\) se le muestran en el teléfono para ver o descargar.\n';
   t += `
+RUST (el lenguaje rápido que Matías decidió usar; está instalado en su laptop)
+Úsalo para programas que necesitan velocidad: cálculos pesados, procesar muchos archivos o datos, herramientas de terminal, juegos sencillos, o cuando Matías diga «en Rust». Para páginas web sigue con HTML/CSS/JS; para algo corto que pasa el tiempo esperando internet, Python o JavaScript bastan. Cargo está en C:\\Users\\matia\\.cargo\\bin: llámalo SIEMPRE con la ruta completa, así: & "$env:USERPROFILE\\.cargo\\bin\\cargo.exe" run --release
+Para hacer un programa en Rust, todo en UNA respuesta: bloque carpeta (por ejemplo C:\\Users\\matia\\OneDrive\\Desktop\\<nombre>), archivo <carpeta>\\Cargo.toml y archivo <carpeta>\\src\\main.rs COMPLETOS, y después el bloque comando en esa carpeta con cargo run --release (o cargo build --release; el .exe queda en target\\release). La primera compilación tarda un poco. Si el compilador marca errores, léelos, corrige el archivo completo y vuelve a compilar hasta que funcione. Sin librerías externas salvo que hagan falta (cargo add <crate> en la carpeta). Explica el código a Matías en palabras simples: está aprendiendo Rust. Si pide comparar con Python, mide los dos de verdad y muestra los tiempos reales, sin inventar. No digas que Rust hace más rápido a Bod: tu demora es esperar a las mentes, no tu código.
+`;
+  t += `
 CORREO, CALENDARIO, DRIVE, YOUTUBE, CLIMA Y NOTICIAS (funcionan en la laptop y en el teléfono)
 Usa estos bloques cuando Matías lo pida o cuando te sirva para ayudarlo (te devuelvo el resultado y sigues):
 ${F}correo:buscar is:unread${F}  → busca en su Gmail (sintaxis de Gmail: is:unread, from:alguien, subject:palabra, newer_than:2d, o texto). Te doy id, de, asunto, fecha y resumen.
@@ -772,7 +777,7 @@ async function pensarProveedor(nombre, p, messages, { stream, max, tarea }) {
 const ORDEN = { codigo: ['groq', 'deepseek', 'gemini', 'openrouter', 'openai', 'cloudflare'], general: ['groq', 'gemini', 'openrouter', 'cloudflare', 'openai', 'deepseek'], rapido: ['groq', 'gemini', 'cloudflare', 'openrouter', 'openai', 'deepseek'],
   /* Trabajo de fondo (traducir, estudiar, reflexionar, aprender, tareas programadas): lo hacen Gemini, OpenRouter y Cloudflare, para que Groq —el más rápido— quede libre para hablar con Matías */
   fondo: ['gemini', 'openrouter', 'cloudflare', 'groq', 'openai', 'deepseek'] };
-const ES_CODIGO = /\b(codigo|programa|programar|programacion|funcion|javascript|typescript|python|html|css|react|node|api|error|bug|script|app|aplicacion|pagina|web|servidor|base de datos|sql|github|repositorio|instala|comando|archivo|carpeta|crea|creame|hazme|construye|desarrolla|logo|animacion|3d)\b/;
+const ES_CODIGO = /\b(rust|cargo|codigo|programa|programar|programacion|funcion|javascript|typescript|python|html|css|react|node|api|error|bug|script|app|aplicacion|pagina|web|servidor|base de datos|sql|github|repositorio|instala|comando|archivo|carpeta|crea|creame|hazme|construye|desarrolla|logo|animacion|3d)\b/;
 function tareaDe(t, habilidad, autonomo) {
   if (autonomo || (habilidad && habilidad.nombre !== 'espanol')) return 'codigo';
   return ES_CODIGO.test(sinAcentos(t)) ? 'codigo' : 'general';

@@ -1,16 +1,25 @@
 {
-  "version": "3.15.1",
-  "nombre": "Batería, equipo y dibujos que no se pierden",
+  "version": "3.16",
+  "nombre": "Rust y desarrollador web",
   "fecha": "2026-12-20",
   "novedades": [
-    "Batería como la del iPhone arriba a la derecha: muestra cuánta energía gratis me queda hoy y va bajando mientras hablamos (tócala para ver el detalle mente por mente)",
-    "Mis mentes trabajan en equipo: Groq (la más rápida) habla contigo y usa el modelo al que más le queda; Gemini y OpenRouter hacen el trabajo de fondo (estudiar, traducir dibujos, reflexionar); una mente agotada se salta sola",
-    "Dibujo con dos fuentes gratis: Cloudflare y, si se acaba su cupo, Pollinations (deja una marquita en la esquina)",
-    "Imágenes cuadradas, horizontales (YouTube) o verticales (TikTok); se guardan en tu galería (/imagenes) y ya no se pierden al recargar, en la laptop ni en el iPhone",
-    "Aprendí 26 habilidades nuevas: 16 guías de diseño profesional (Impeccable), 6 de método para programar (Superpowers), 3 de arte (Anthropic) y dirección de video",
-    "Para videos: dibujo el fotograma clave de cada toma antes de que lo animes"
+    "Bod programa en Rust: crea el proyecto, lo compila en tu laptop y lo corrige hasta que funcione.",
+    "21 habilidades nuevas: HTML, CSS y JavaScript desde cero, accesibilidad, SEO, velocidad web, revisar y simplificar código, APIs, git, seguridad al programar y Rust."
   ],
   "historial": [
+    {
+      "version": "3.15.1",
+      "nombre": "Batería, equipo y dibujos que no se pierden",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Batería como la del iPhone arriba a la derecha: muestra cuánta energía gratis me queda hoy y va bajando mientras hablamos (tócala para ver el detalle mente por mente)",
+        "Mis mentes trabajan en equipo: Groq (la más rápida) habla contigo y usa el modelo al que más le queda; Gemini y OpenRouter hacen el trabajo de fondo (estudiar, traducir dibujos, reflexionar); una mente agotada se salta sola",
+        "Dibujo con dos fuentes gratis: Cloudflare y, si se acaba su cupo, Pollinations (deja una marquita en la esquina)",
+        "Imágenes cuadradas, horizontales (YouTube) o verticales (TikTok); se guardan en tu galería (/imagenes) y ya no se pierden al recargar, en la laptop ni en el iPhone",
+        "Aprendí 26 habilidades nuevas: 16 guías de diseño profesional (Impeccable), 6 de método para programar (Superpowers), 3 de arte (Anthropic) y dirección de video",
+        "Para videos: dibujo el fotograma clave de cada toma antes de que lo animes"
+      ]
+    },
     {
       "version": "3.14",
       "nombre": "Escudo",
