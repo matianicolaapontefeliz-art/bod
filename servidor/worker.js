@@ -65,9 +65,25 @@ function igual(a, b) {
 /* ---------- Teléfonos: se conectan con un código de un solo uso ---------- */
 const azar = n => { const b = crypto.getRandomValues(new Uint8Array(n)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 async function huella(t) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))); return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+/* PIN personal: conecta un teléfono aunque la laptop esté apagada. Se guarda con la clave secreta del servidor y hay máximo 5 intentos fallidos por hora. */
+async function huellaPin(env, pin) { return huella((env.CLAVE_BOD || '') + ':pin:' + pin); }
+async function usarPin(env, h, pin, nombre) {
+  const t = ahora(), fila = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'pin_fallos'").first();
+  let fallos = []; try { fallos = JSON.parse(fila ? fila.valor : '[]').filter(x => x > t - 3600); } catch (e) {}
+  if (fallos.length >= 5) return json({ error: 'Demasiados intentos con el PIN. Espera una hora (o usa el código de /telefono en la laptop).' }, 429, h);
+  const guardado = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'pin'").first();
+  if (!guardado || !igual(guardado.valor, await huellaPin(env, pin))) {
+    fallos.push(t); await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('pin_fallos', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(JSON.stringify(fallos)).run();
+    return json({ error: guardado ? 'Ese PIN no es. Te quedan ' + (5 - fallos.length) + ' intento(s) esta hora.' : 'Todavía no hay PIN. En la laptop escribe /pin y elige uno.' }, 401, h);
+  }
+  const token = azar(32);
+  await env.DB.prepare('INSERT INTO dispositivos (huella, nombre, creado, ultimo) VALUES (?1, ?2, ?3, ?3)').bind(await huella('disp:' + token), texto(nombre, 80) || 'Teléfono', t).run();
+  return json({ clave: token }, 200, h);
+}
 async function usarVinculo(req, env, h) {
   await prepararBase(env.DB);
   const b = await req.json().catch(() => ({}));
+  const pin = texto(b.pin, 20); if (/^\d{6,12}$/.test(pin)) return usarPin(env, h, pin, b.nombre);
   let codigo = texto(b.codigo, 100);
   const corto = codigo.toUpperCase().replace(/[\s-]/g, '');
   if (/^[A-HJKMNP-Z2-9]{8}$/.test(corto)) codigo = corto;
@@ -715,6 +731,14 @@ async function rutas(req, env, ctx) {
     await env.DB.batch([env.DB.prepare('DELETE FROM vinculos WHERE vence < ?1').bind(ahora()), env.DB.prepare('INSERT INTO vinculos (huella, vence) VALUES (?1, ?2)').bind(await huella('vinculo:' + codigo), vence), env.DB.prepare('INSERT INTO vinculos (huella, vence) VALUES (?1, ?2)').bind(await huella('vinculo:' + corto), vence)]);
     return json({ enlace: url.origin + '/app/#v=' + codigo, app: url.origin + '/app/', corto: corto.slice(0, 4) + '-' + corto.slice(4), vence: vence * 1000 }, 200, h);
   }
+  if (url.pathname === '/pin' && req.method === 'POST') {
+    if (!maestra) return json({ error: 'El PIN solo se pone desde la laptop.' }, 403, h);
+    const b = await req.json().catch(() => ({})); const pin = texto(b.pin, 20);
+    if (!/^\d{6,12}$/.test(pin) || /^(\d)\1+$/.test(pin) || '0123456789012'.includes(pin) || '9876543210987'.includes(pin)) return json({ error: 'El PIN debe tener de 6 a 12 números y no ser fácil (nada de 111111 ni 123456).' }, 400, h);
+    await env.DB.batch([env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('pin', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(await huellaPin(env, pin)), env.DB.prepare("DELETE FROM ajustes WHERE clave = 'pin_fallos'")]);
+    return json({ ok: true }, 200, h);
+  }
+  if (url.pathname === '/pin' && req.method === 'DELETE') { if (!maestra) return json({ error: 'Solo desde la laptop.' }, 403, h); await env.DB.prepare("DELETE FROM ajustes WHERE clave = 'pin'").run(); return json({ ok: true }, 200, h); }
   if (url.pathname === '/dispositivos' && req.method === 'GET') {
     return json({ dispositivos: (await env.DB.prepare('SELECT id, nombre, creado, ultimo FROM dispositivos ORDER BY id').all()).results || [] }, 200, h);
   }

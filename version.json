@@ -1,14 +1,23 @@
 {
-  "version": "3.0",
-  "nombre": "Teléfono y laptop unidos",
+  "version": "3.1",
+  "nombre": "Conectar el teléfono más fácil",
   "fecha": "2026-12-20",
   "novedades": [
-    "El teléfono y la laptop ven la misma conversación: sigues donde lo dejaste",
-    "Me actualizo solo en todos tus aparatos cuando hay una versión nueva",
-    "En el teléfono: botón enviar, barra con nuevo / mente / ayuda, y aviso claro si falta conectar",
-    "Se arregló el error que no dejaba enviar mensajes en el iPhone"
+    "Casilla «Conectar este teléfono» cuando el teléfono no está conectado",
+    "PIN personal (/pin en la laptop): conectas el teléfono aunque la laptop esté apagada"
   ],
   "historial": [
+    {
+      "version": "3.0",
+      "nombre": "Teléfono y laptop unidos",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "El teléfono y la laptop ven la misma conversación: sigues donde lo dejaste",
+        "Me actualizo solo en todos tus aparatos cuando hay una versión nueva",
+        "En el teléfono: botón enviar, barra con nuevo / mente / ayuda, y aviso claro si falta conectar",
+        "Se arregló el error que no dejaba enviar mensajes en el iPhone"
+      ]
+    },
     {
       "version": "2.9",
       "nombre": "Antigravity y Hermes en la laptop",

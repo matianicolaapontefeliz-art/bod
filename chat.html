@@ -44,6 +44,13 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
   #enviar.parar { color: var(--rojo); }
   #enviar:active { background: #1c1c1c; }
   #barra { display: none; }
+  #conectar { display: none; border: 1px solid var(--verde); border-radius: 8px; padding: 14px; margin: 4px 0 14px; color: var(--texto); white-space: normal; }
+  #conectar b { color: var(--blanco); display: block; font-size: 16px; margin-bottom: 6px; }
+  #conectar p { margin: 0 0 10px; color: var(--gris); font-size: 13.5px; }
+  #conectar .fila { display: flex; gap: 8px; }
+  #conectar input { flex: 1; min-width: 0; background: #141414; border: 1px solid var(--linea); color: var(--blanco); font: 18px var(--letra); padding: 10px; border-radius: 6px; letter-spacing: 2px; text-transform: uppercase; }
+  #conectar button { background: var(--verde); color: #0c0c0c; border: 0; font: 700 15px var(--letra); padding: 10px 14px; border-radius: 6px; }
+  #conectar .msj { margin-top: 8px; font-size: 13.5px; }
   #estado { color: var(--gris); font-size: 12px; padding: 0 22px 6px; display: flex; justify-content: space-between; }
   #archivos { display: none; }
   .qr { display: inline-block; background: #fff; margin: 0 0 10px; line-height: 0; } .qr svg { display: block; }
@@ -74,6 +81,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 <body>
 <div id="barra"><span><b>bod</b> <span id="barraEst">v…</span></span><span class="btns"><button type="button" data-cmd="/nuevo">nuevo</button><button type="button" data-cmd="/mente">mente</button><button type="button" data-cmd="/ayuda">ayuda</button></span></div>
 <div id="lista" role="log" aria-live="polite"></div>
+<div id="conectar" role="form" aria-label="Conectar este teléfono"><b>Conectar este teléfono</b><p>Escribe el código de 8 letras que te da la laptop con /telefono, o tu PIN de Bod (funciona aunque la laptop esté apagada).</p><div class="fila"><input id="codigoConexion" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH o PIN" aria-label="Código o PIN"><button type="button" id="botonConectar">Conectar</button></div><div class="msj" id="msjConexion"></div></div>
 <div id="pie"><textarea id="caja" rows="1" placeholder="Escríbele a Bod… (/ayuda para ver los comandos)" autocomplete="off" spellcheck="false" aria-label="Mensaje para Bod"></textarea><button id="enviar" type="button" aria-label="Enviar">enviar</button></div>
 <div id="estado"><span id="estIzq"></span><span id="estDer"></span></div>
 <input type="file" id="archivos" multiple>
@@ -351,7 +359,8 @@ function mensajeError(e) {
 /* ---------- Conversar ---------- */
 function faltaConectar() {
   if (CFG.servidor && CFG.clave) return false;
-  decir(ES_MOVIL ? 'Este teléfono todavía no está conectado a Bod. En la laptop escribe /telefono y escribe aquí el código de 8 letras que sale (por ejemplo ABCD-EFGH).' : 'Falta la configuración del servidor. Vuelve a correr construir.ps1.', 'err');
+  mostrarConectar();
+  decir(ES_MOVIL ? 'Este teléfono todavía no está conectado a Bod. Escribe el código de la laptop (/telefono) o tu PIN en la casilla verde «Conectar este teléfono».' : 'Falta la configuración del servidor. Vuelve a correr construir.ps1.', 'err');
   return true;
 }
 async function conversar(texto, op = {}) {
@@ -470,6 +479,7 @@ const AYUDA = `Comandos:
   /exportar           bajo todas las conversaciones (sirven para entrenarme)
   /limpiar            limpio la pantalla
   /telefono           te doy un código QR y un enlace para instalarme en el teléfono
+  /pin <número>       PIN para conectar teléfonos aunque la laptop esté apagada
   /dispositivos       teléfonos conectados (y /dispositivos quitar <número>)
   /instalar           instalarme como app (en el teléfono)
   /salir              cierro Bod
@@ -521,6 +531,12 @@ async function comando(t) {
   if (cmd === 'proyectos' || cmd === 'carpeta') return HOST ? abrir('') : decir('La carpeta «Proyectos de Bod» está en la computadora. Aquí en el teléfono te dejo ver o descargar cada archivo.');
   if (cmd === 'telefono' || cmd === 'teléfono' || cmd === 'movil' || cmd === 'móvil' || cmd === 'celular') return conectarTelefono();
   if (cmd === 'instalar') return instalarApp();
+  if (cmd === 'pin') {
+    if (ES_MOVIL) return decir('El PIN se pone desde la laptop.', 'err');
+    if (/^(borrar|quitar)$/i.test(arg)) { try { await apiJson('/pin', null, 'DELETE'); decir('Quité el PIN. Ahora los teléfonos solo se conectan con /telefono.', 'ok'); } catch (e) { decir(mensajeError(e), 'err'); } return; }
+    if (!/^\d{6,12}$/.test(arg)) return decir('Escribe /pin y un número de 6 a 12 cifras que no sea fácil, por ejemplo: /pin 482915\nCon ese PIN conectas cualquier teléfono aunque la laptop esté apagada. No se lo des a nadie. Para quitarlo: /pin borrar');
+    try { await apiJson('/pin', { pin: arg }); estado.msgs = estado.msgs.filter(m => !(m.de === 'yo' && /^\/pin\s/.test(m.texto))); guardar(); decir('Listo: tu PIN quedó guardado (cifrado en el servidor). En el teléfono, escríbelo en «Conectar este teléfono».', 'ok'); } catch (e) { decir(mensajeError(e), 'err'); } return;
+  }
   if (cmd === 'bots') {
     try { const j = await apiJson('/bots'); if (!j.bots.length) return decir('Todavía no hay bots. Crea uno: /bot crear profe-python: Eres un profesor paciente que enseña Python con ejemplos cortos.');
       decir('Mis bots' + (estado.bot ? ' (ahora habla: ' + estado.bot + ')' : '') + ':\n' + j.bots.map(b => '  ' + b.nombre.padEnd(18) + b.titulo).join('\n') + '\nUsar: /bot <nombre>   ·   volver a Bod: /bot salir'); } catch (e) { decir(mensajeError(e), 'err'); } return;
@@ -636,7 +652,7 @@ caja.addEventListener('keydown', e => {
 function enviar() {
   const t = caja.value.trim(); if (!t || ocupado) return;
   historialEntradas.push(t); posHist = -1; caja.value = ''; ajustar();
-  if (ES_MOVIL && /^[A-Za-z2-9]{4}[\s-]?[A-Za-z2-9]{4}$/.test(t) && (!CFG.clave || !CFG.servidor)) { linea('yo', esc(t)); return vincularSiHaceFalta(t); }
+  if (ES_MOVIL && (/^[A-Za-z2-9]{4}[\s-]?[A-Za-z2-9]{4}$/.test(t) || /^\d{6,12}$/.test(t)) && (!CFG.clave || !CFG.servidor)) { linea('yo', esc(t)); return vincularSiHaceFalta(t); }
   if (t.startsWith('/')) { linea('yo', esc(t)); comando(t); return; }
   const ens = t.match(/^(?:bod[,:]?\s+)?(?:aprende(?:te)?|recuerda|no olvides|memoriza|guarda)(?:\s+que|\s*:)\s*([\s\S]+)$/i);
   if (ens) { linea('yo', esc(t)); estado.msgs.push({ de: 'yo', texto: t, t: Date.now() }); return aprender(ens[1].trim()); }
@@ -755,20 +771,32 @@ async function vincularSiHaceFalta(codigoEscrito) {
   const m = codigoEscrito ? [0, codigoEscrito] : ES_MOVIL && location.hash.match(/[#&]v=([\w-]{16,})/); if (!m) return;
   if (!codigoEscrito) history.replaceState(null, '', location.pathname); /* el código no se queda en la dirección */
   try {
-    const r = await fetch(location.origin + '/vincular/usar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo: m[1], nombre: nombreAparato() }) });
+    const dato = /^\d{6,12}$/.test(String(m[1]).trim()) ? { pin: String(m[1]).trim() } : { codigo: m[1] };
+    const r = await fetch(location.origin + '/vincular/usar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...dato, nombre: nombreAparato() }) });
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No pude conectar este teléfono.');
     CFG.servidor = location.origin; CFG.clave = j.clave; localStorage.setItem('bod-movil', JSON.stringify({ servidor: CFG.servidor, clave: CFG.clave }));
     decir('¡Listo! Este teléfono quedó conectado a Bod. Aquí ves la misma conversación que en la laptop.' + (instalado() ? '' : ' Para tenerme como app, escribe /instalar.'), 'ok');
-    ponerEstado(); sincronizar();
-  } catch (e) { decir(mensajeError(e), 'err'); }
+    ponerEstado(); mostrarConectar(); sincronizar(); novedadesDiario(); avisosTareas();
+  } catch (e) { decir(mensajeError(e), 'err'); const mc = $('#msjConexion'); if (mc) { mc.textContent = mensajeError(e); mc.style.color = 'var(--rojo)'; } }
 }
+function mostrarConectar() {
+  const p = $('#conectar'); if (!p) return;
+  const falta = ES_MOVIL && !CFG.clave; p.style.display = falta ? 'block' : 'none';
+}
+$('#botonConectar').addEventListener('click', async () => {
+  const v = $('#codigoConexion').value.trim(); const mc = $('#msjConexion');
+  if (!/^\d{6,12}$/.test(v) && !/^[A-Za-z2-9]{4}[\s-]?[A-Za-z2-9]{4}$/.test(v)) { mc.textContent = 'Escribe el código de 8 letras (ABCD-EFGH) o tu PIN de 6 a 12 números.'; mc.style.color = 'var(--rojo)'; return; }
+  mc.textContent = 'Conectando…'; mc.style.color = 'var(--gris)'; await vincularSiHaceFalta(v);
+});
+$('#codigoConexion').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#botonConectar').click(); } });
 if (ES_MOVIL && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 if (ES_MOVIL && innerWidth < 640) caja.placeholder = 'Escríbele a Bod…';
-pintarTodo(); ponerEstado(); if (!ES_MOVIL) caja.focus();
+pintarTodo(); ponerEstado(); mostrarConectar(); if (!ES_MOVIL) caja.focus();
 (async () => {
   await cargarVersion(); await vincularSiHaceFalta();
-  if (!CFG.servidor || !CFG.clave) return decir(ES_MOVIL ? 'Este teléfono todavía no está conectado. En la computadora abre Asistente Bod y escribe /telefono: te sale un código QR' + (/iPhone|iPad/i.test(navigator.userAgent) ? ' y un código de 8 letras. Escribe aquí ese código (por ejemplo ABCD-EFGH).' : ' para escanear con la cámara del teléfono.') : 'Falta la configuración del servidor. Vuelve a correr construir.ps1.', 'err');
+  mostrarConectar();
+  if (!CFG.servidor || !CFG.clave) return decir(ES_MOVIL ? 'Este teléfono todavía no está conectado. Usa la casilla verde de abajo: el código de 8 letras de la laptop (/telefono) o tu PIN de Bod.' : 'Falta la configuración del servidor. Vuelve a correr construir.ps1.', 'err');
   novedadesDiario(); avisosTareas(); sincronizar(); setTimeout(revisarActualizacion, 3000);
 })();
 </script>
