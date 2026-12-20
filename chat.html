@@ -367,7 +367,7 @@ const AYUDA = `Comandos:
   (en la laptop puedo crear carpetas, escribir archivos, leer e instalar cosas: siempre te pido permiso)
   /github             tus repositorios de GitHub (puedo programar en ellos con tu permiso)
   /imagen <idea>      hago una imagen (también /logo, /foto, /comercial)
-  /mente [nombre]     quién piensa: auto (cada una lo suyo), deepseek, gemini o cloudflare
+  /mente [nombre]     quién piensa: auto (cada una lo suyo), deepseek, chatgpt, gemini o cloudflare
   /aprende <algo>     me enseñas algo y lo guardo para siempre
                       (también: «aprende que…», «recuerda que…»)
   /leer               leo archivos de tu computadora (código, notas, documentos)
@@ -435,11 +435,11 @@ async function comando(t) {
   if (cmd === 'instalar') return instalarApp();
   if (['imagen', 'foto', 'logo', 'comercial', 'dibuja'].includes(cmd)) return arg ? crearImagen(arg, { imagen: 'libre', dibuja: 'libre' }[cmd] || cmd) : decir('Dime qué hago: /' + cmd + ' un robot amable', 'err');
   if (cmd === 'mente' || cmd === 'mentes') {
-    const n = arg.toLowerCase();
-    if (['deepseek', 'gemini', 'cloudflare'].includes(n)) { estado.mente = n; guardar(); return decir('Listo: ' + n + ' piensa primero (si falla, ayudan las otras). /mente auto para repartir el trabajo.', 'ok'); }
+    const n = { chatgpt: 'openai', gpt: 'openai' }[arg.toLowerCase()] || arg.toLowerCase();
+    if (['deepseek', 'gemini', 'cloudflare', 'openai'].includes(n)) { estado.mente = n; guardar(); return decir('Listo: ' + n + ' piensa primero (si falla, ayudan las otras). /mente auto para repartir el trabajo.', 'ok'); }
     if (n === 'auto' || n === 'todas') { estado.mente = ''; guardar(); return decir('Listo: cada mente hace lo que mejor sabe. DeepSeek programa y crea, Gemini conversa y explica, Cloudflare ayuda si alguna falla.', 'ok'); }
     try { const j = await apiJson('/estado'); const m = j.mentes || {};
-      decir('Mis mentes:\n  cloudflare  ' + (m.cloudflare ? 'conectada (gratis)' : '—') + '\n  gemini      ' + (m.gemini ? 'conectada (gratis)' : 'sin conectar') + '\n  deepseek    ' + (m.deepseek ? 'conectada (de pago, muy barata)' : 'sin conectar') + '\nAhora: ' + (estado.mente ? estado.mente + ' primero' : 'auto: DeepSeek programa y crea, Gemini conversa y explica, Cloudflare de respaldo') + '.\nCambiar: /mente auto | deepseek | gemini | cloudflare');
+      decir('Mis mentes:\n  cloudflare  ' + (m.cloudflare ? 'conectada (gratis)' : '—') + '\n  gemini      ' + (m.gemini ? 'conectada (gratis)' : 'sin conectar') + '\n  deepseek    ' + (m.deepseek ? 'conectada (de pago, muy barata)' : 'sin conectar') + '\n  chatgpt     ' + (m.openai ? 'conectada (de pago)' : 'sin conectar') + '\nAhora: ' + (estado.mente ? estado.mente + ' primero' : 'auto: DeepSeek programa y crea, Gemini conversa y explica, Cloudflare de respaldo') + '.\nCambiar: /mente auto | deepseek | chatgpt | gemini | cloudflare');
     } catch (e) { decir(mensajeError(e), 'err'); } return;
   }
   if (cmd === 'github') {

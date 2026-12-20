@@ -1,13 +1,22 @@
 {
-  "version": "2.6",
-  "nombre": "Tres mentes, imágenes y animaciones",
+  "version": "2.7",
+  "nombre": "ChatGPT como cuarta mente",
   "fecha": "2026-12-20",
   "novedades": [
-    "Tres mentes que se reparten el trabajo: DeepSeek programa y crea, Gemini conversa y explica, Cloudflare ayuda si alguna falla (/mente)",
-    "Hago imágenes, fotos, logos y anuncios: /imagen, /logo, /foto, /comercial (se guardan solas en Proyectos de Bod/imagenes)",
-    "Animaciones 3D y comerciales con código (Three.js) que se ven en el navegador"
+    "ChatGPT se suma a mis mentes: ayuda a programar después de DeepSeek (necesita saldo en OpenAI)",
+    "/mente chatgpt para que piense primero"
   ],
   "historial": [
+    {
+      "version": "2.6",
+      "nombre": "Tres mentes, imágenes y animaciones",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Tres mentes que se reparten el trabajo: DeepSeek programa y crea, Gemini conversa y explica, Cloudflare ayuda si alguna falla (/mente)",
+        "Hago imágenes, fotos, logos y anuncios: /imagen, /logo, /foto, /comercial (se guardan solas en Proyectos de Bod/imagenes)",
+        "Animaciones 3D y comerciales con código (Three.js) que se ven en el navegador"
+      ]
+    },
     {
       "version": "2.5",
       "nombre": "Manos en la laptop, GitHub e internet",

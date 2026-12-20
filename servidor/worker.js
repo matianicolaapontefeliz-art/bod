@@ -390,11 +390,12 @@ const sinCupo = m => /4006|daily free allocation|neurons/i.test(m || '');
 let cloudflareSinCupo = -1;
 const diaUTC = () => Math.floor(Date.now() / 86400000);
 
-/* Otras mentes por su puerta compatible con OpenAI: Google Gemini (gratis) y DeepSeek (de pago, muy barato) */
+/* Otras mentes por su puerta compatible con OpenAI: Google Gemini (gratis), DeepSeek y ChatGPT (de pago) */
 function proveedores(env) {
   const lista = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
   return {
     gemini: env.GEMINI_CLAVE && { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', clave: env.GEMINI_CLAVE, modelos: lista(env.GEMINI_MODELOS), extra: { reasoning_effort: 'low' }, maxTope: 16000 },
+    openai: env.OPENAI_CLAVE && { url: 'https://api.openai.com/v1/chat/completions', clave: env.OPENAI_CLAVE, modelos: lista(env.OPENAI_MODELOS), extra: {}, maxTope: 16000, maxNuevo: true },
     deepseek: env.DEEPSEEK_CLAVE && { url: 'https://api.deepseek.com/chat/completions', clave: env.DEEPSEEK_CLAVE, modelos: lista(env.DEEPSEEK_MODELOS || 'deepseek-chat'), extra: {}, maxTope: 8000 },
   };
 }
@@ -403,7 +404,7 @@ async function pensarProveedor(nombre, p, messages, { stream, max }) {
   for (const modelo of p.modelos) {
     try {
       const r = await fetch(p.url, { method: 'POST', headers: { Authorization: 'Bearer ' + p.clave, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: modelo, messages, max_tokens: Math.min(max, p.maxTope), temperature: 0.4, stream, ...p.extra }) });
+        body: JSON.stringify({ model: modelo, messages, ...(p.maxNuevo ? { max_completion_tokens: Math.min(max, p.maxTope) } : { max_tokens: Math.min(max, p.maxTope), temperature: 0.4 }), stream, ...p.extra }) });
       if (!r.ok) throw new Error(nombre + ' ' + r.status + ': ' + (await r.text()).slice(0, 200));
       if (stream) return { modelo: nombre + '/' + modelo, flujo: r.body };
       const t = textoDe(await r.json()); if (!t.trim()) throw new Error('respuesta vacía');
@@ -414,7 +415,7 @@ async function pensarProveedor(nombre, p, messages, { stream, max }) {
 }
 /* Reparto del trabajo: cada mente hace lo que mejor sabe.
    Programar y crear → DeepSeek; conversar, explicar y español → Gemini; Cloudflare de respaldo (y para lo rápido). */
-const ORDEN = { codigo: ['deepseek', 'gemini', 'cloudflare'], general: ['gemini', 'cloudflare', 'deepseek'], rapido: ['cloudflare', 'gemini', 'deepseek'] };
+const ORDEN = { codigo: ['deepseek', 'openai', 'gemini', 'cloudflare'], general: ['gemini', 'cloudflare', 'openai', 'deepseek'], rapido: ['cloudflare', 'gemini', 'openai', 'deepseek'] };
 const ES_CODIGO = /\b(codigo|programa|programar|programacion|funcion|javascript|typescript|python|html|css|react|node|api|error|bug|script|app|aplicacion|pagina|web|servidor|base de datos|sql|github|repositorio|instala|comando|archivo|carpeta|crea|creame|hazme|construye|desarrolla|logo|animacion|3d)\b/;
 function tareaDe(t, habilidad, autonomo) {
   if (autonomo || (habilidad && habilidad.nombre !== 'espanol')) return 'codigo';
@@ -691,7 +692,7 @@ async function rutas(req, env, ctx) {
       env.DB.prepare('SELECT mensajes, sin_ia FROM uso WHERE dia = ?1').bind(diaHoy()),
       env.DB.prepare('SELECT COUNT(*) n FROM diario'),
     ]);
-    return json({ version: VERSION.version, memorias: mem.results[0].n, porTipo: tipos.results, mensajes: msgs.results[0].n, chats: msgs.results[0].chats, hoy: uso.results[0] || { mensajes: 0, sin_ia: 0 }, dias: dias.results[0].n, habilidades: (await todasHabilidades(env.DB)).length, tope: TOPE_DIA, modelos: String(env.MODELOS || MODELOS_INICIALES).split(','), respaldo: env.GEMINI_CLAVE && env.GEMINI_MODELOS ? String(env.GEMINI_MODELOS).split(',').map(m => 'gemini/' + m.trim()) : [], mentes: { cloudflare: true, gemini: !!env.GEMINI_CLAVE, deepseek: !!env.DEEPSEEK_CLAVE } }, 200, h);
+    return json({ version: VERSION.version, memorias: mem.results[0].n, porTipo: tipos.results, mensajes: msgs.results[0].n, chats: msgs.results[0].chats, hoy: uso.results[0] || { mensajes: 0, sin_ia: 0 }, dias: dias.results[0].n, habilidades: (await todasHabilidades(env.DB)).length, tope: TOPE_DIA, modelos: String(env.MODELOS || MODELOS_INICIALES).split(','), respaldo: env.GEMINI_CLAVE && env.GEMINI_MODELOS ? String(env.GEMINI_MODELOS).split(',').map(m => 'gemini/' + m.trim()) : [], mentes: { cloudflare: true, gemini: !!env.GEMINI_CLAVE, deepseek: !!env.DEEPSEEK_CLAVE, openai: !!(env.OPENAI_CLAVE && env.OPENAI_MODELOS) } }, 200, h);
   }
   if (url.pathname === '/exportar' && req.method === 'GET') {
     /* Las conversaciones en formato para entrenar un modelo (JSONL: una conversación por línea) */
