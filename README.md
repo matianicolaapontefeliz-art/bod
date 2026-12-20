@@ -43,6 +43,14 @@ Además guarda todas las conversaciones: con suficientes, se puede **entrenar un
   guardan en `Proyectos de Bod/imagenes`.
 - **Animaciones 3D y comerciales**: con código (Three.js, CSS, SVG) en un `.html`. Para video: grabar la pantalla con Win+Alt+R.
 
+## Bots e ideas de Hermes Agent
+
+- **Bots** (como los GPTs): asistentes con su nombre y sus instrucciones. `/bot crear profe: Eres…`, `/bot profe`, `/bot salir`, `/bots`.
+- Ideas tomadas de [Hermes Agent](https://github.com/NousResearch/hermes-agent) (Nous Research, MIT), hechas a la manera de Bod:
+  - después de un trabajo con varias rondas de acciones, Bod guarda el procedimiento como **habilidad** (o mejora la que usó);
+  - **tareas programadas** cada día a una hora (`/tarea 8 …`), que corre el servidor cada hora aunque Bod esté cerrado;
+  - **buscar en conversaciones viejas** (`/historial`), **`/otra`** y **`/deshacer`**.
+
 ## En el teléfono
 
 Bod también se instala en el teléfono como una app (Android y iPhone):

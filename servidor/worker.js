@@ -31,6 +31,9 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS habilidades (nombre TEXT PRIMARY KEY, descripcion TEXT NOT NULL, texto TEXT NOT NULL, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS dispositivos (id INTEGER PRIMARY KEY AUTOINCREMENT, huella TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL DEFAULT '', creado INTEGER NOT NULL, ultimo INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS vinculos (huella TEXT PRIMARY KEY, vence INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS bots (nombre TEXT PRIMARY KEY, titulo TEXT NOT NULL, instrucciones TEXT NOT NULL, creado INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS tareas (id INTEGER PRIMARY KEY AUTOINCREMENT, hora INTEGER NOT NULL, instruccion TEXT NOT NULL, ultimo_dia INTEGER NOT NULL DEFAULT 0, creado INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS avisos (id INTEGER PRIMARY KEY AUTOINCREMENT, tarea INTEGER, titulo TEXT NOT NULL, texto TEXT NOT NULL, creado INTEGER NOT NULL, visto INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS diario (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL, metas TEXT NOT NULL DEFAULT '[]', tema TEXT DEFAULT '', fuente TEXT DEFAULT '', creado INTEGER NOT NULL)`,
 ];
 let esquemaListo = false;
@@ -172,6 +175,52 @@ async function imagen(req, env, h) {
   }
 }
 
+/* ---------- Ideas de Hermes Agent: habilidades que nacen del trabajo, tareas programadas y buscar en charlas viejas ---------- */
+async function habilidadAprendida(req, env, h) {
+  const b = await req.json().catch(() => ({}));
+  const chatId = texto(b.chat, 60); if (!chatId) return json({ error: 'Falta el chat.' }, 400, h);
+  const msgs = ((await env.DB.prepare('SELECT rol, texto FROM mensajes WHERE chat = ?1 ORDER BY id DESC LIMIT 30').bind(chatId).all()).results || []).reverse();
+  if (msgs.length < 4) return json({ creada: null }, 200, h);
+  const actual = b.habilidad ? await env.DB.prepare('SELECT nombre, descripcion, texto FROM habilidades WHERE nombre = ?1').bind(texto(b.habilidad, 60)).first() : null;
+  const charla = msgs.map(m => (m.rol === 'yo' ? 'Matías/resultados: ' : 'Bod: ') + m.texto.slice(0, 1800)).join('\n').slice(-16000);
+  const pedido = [
+    { role: 'system', content: 'Eres la parte de Asistente Bod que aprende de la experiencia. Después de un trabajo con varios pasos decides si vale la pena guardar el procedimiento como una habilidad (skill) para hacerlo mejor la próxima vez.' },
+    { role: 'user', content: `Este fue un trabajo que acabas de hacer (con acciones y resultados):
+${charla}
+
+${actual ? 'Usaste tu habilidad «' + actual.nombre + '». Si aprendiste algo que la mejora (errores que corregiste, pasos que faltaban), devuélvela MEJORADA y completa con el mismo nombre.\nHABILIDAD ACTUAL:\n' + actual.texto.slice(0, 6000) : ''}
+Crea (o mejora) una habilidad SOLO si el procedimiento es reutilizable y no trivial: pasos concretos, comandos que funcionaron, errores y cómo se arreglaron. Si no hay nada que valga la pena, responde {"crear": false}.
+Responde SOLO con JSON:
+{"crear": true, "nombre": "en-minusculas-con-guiones", "descripcion": "cuándo usarla, con palabras clave en español", "contenido": "# Título\\n\\n## Cuándo usarla\\n...\\n## Pasos\\n1. ...\\n## Errores comunes\\n- ..."}` },
+  ];
+  try {
+    const r = await pensar(env, pedido, { max: 2500, tarea: 'codigo' });
+    const m = r.texto.match(/\{[\s\S]*\}/); const j = m ? JSON.parse(m[0]) : {};
+    if (!j.crear) return json({ creada: null }, 200, h);
+    const nombre = texto(j.nombre, 60).toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+    if (!/^[a-z0-9][a-z0-9-]{1,58}$/.test(nombre) || BASE.some(x => x.nombre === nombre)) return json({ creada: null }, 200, h);
+    const descripcion = texto(j.descripcion, 600), contenido = texto(j.contenido, 20000);
+    if (!descripcion || contenido.length < 80) return json({ creada: null }, 200, h);
+    const existia = await env.DB.prepare('SELECT 1 FROM habilidades WHERE nombre = ?1').bind(nombre).first();
+    await env.DB.prepare('INSERT INTO habilidades (nombre, descripcion, texto, creado) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(nombre) DO UPDATE SET descripcion = ?2, texto = ?3').bind(nombre, descripcion, contenido, ahora()).run();
+    return json({ creada: { nombre, descripcion, mejorada: !!existia } }, 200, h);
+  } catch (e) { return json({ error: 'No pude sacar una habilidad de este trabajo.', detalle: texto(e.message, 200) }, 502, h); }
+}
+async function hacerTareas(env) {
+  await prepararBase(env.DB);
+  const horaRD = new Date(Date.now() - 4 * 3600000).getUTCHours(), dia = diaHoy();
+  const tareas = (await env.DB.prepare('SELECT id, instruccion FROM tareas WHERE hora = ?1 AND ultimo_dia < ?2 LIMIT 5').bind(horaRD, dia).all()).results || [];
+  for (const t of tareas) {
+    await env.DB.prepare('UPDATE tareas SET ultimo_dia = ?1 WHERE id = ?2').bind(dia, t.id).run();
+    try {
+      const memorias = await buscarMemorias(env.DB, t.instruccion, 6);
+      const r = await pensar(env, [{ role: 'system', content: sistema(memorias, [], {}) + '\n\nEsta es una TAREA PROGRAMADA que Matías te pidió hacer solo, a esta hora. Hazla completa y directa; él la leerá cuando abra Bod.' }, { role: 'user', content: t.instruccion }], { max: 3000, tarea: 'general' });
+      await env.DB.prepare('INSERT INTO avisos (tarea, titulo, texto, creado) VALUES (?1, ?2, ?3, ?4)').bind(t.id, t.instruccion.slice(0, 120), texto(r.texto, 12000), ahora()).run();
+    } catch (e) { await env.DB.prepare('INSERT INTO avisos (tarea, titulo, texto, creado) VALUES (?1, ?2, ?3, ?4)').bind(t.id, t.instruccion.slice(0, 120), 'No pude hacer esta tarea: ' + texto(e.message, 200), ahora()).run(); }
+  }
+  return tareas.length;
+}
+
 /* ---------- Memoria ---------- */
 const VACIAS = new Set('el la los las un una unos unas de del al y o a en con por para que se lo le les me mi mis tu tus su sus es son ser fue era como mas pero si no ya muy este esta esto ese esa eso hay tiene tengo quiero puedes puedo hacer hace sobre cual cuales donde cuando porque entre sin desde hasta the and for with you are how what'.split(' '));
 function consultaFts(t) {
@@ -276,6 +325,14 @@ Estilos: logo, foto, comercial (anuncio con look 3D) o libre (imagen:libre …).
 - Logos profesionales: además de la imagen, ofrece el logo en SVG (archivo .svg) para que se vea perfecto en cualquier tamaño.
 `;
   t += `
+BOTS
+Puedes crear bots (asistentes con su propio nombre y tarea, como los GPTs) cuando Matías lo pida:
+${F}bot:nombre-corto Título del bot
+(instrucciones: quién es, qué hace, cómo responde, qué no hace)
+${F}
+Se usan con /bot nombre-corto.
+`;
+  t += `
 INTERNET
 Puedes buscar y leer páginas web tú solo, sin pedir permiso (solo lectura):
 ${F}web:buscar cómo hacer un formulario en html
@@ -347,7 +404,13 @@ En el paso 1 escribe primero un plan corto. En cada paso crea o mejora archivos 
 Termina SIEMPRE con una última línea, sola:
 SIGUIENTE: <lo próximo que vas a hacer>
 o, si ya está listo (o es el último paso):
-TERMINADO: <resumen corto de lo que creaste y cómo abrirlo>` : ''}${extra.habilidad ? `
+TERMINADO: <resumen corto de lo que creaste y cómo abrirlo>` : ''}${extra.bot ? `
+
+ERES EL BOT «${extra.bot.titulo}» (un asistente que Matías creó dentro de Bod)
+Sigue estas instrucciones por encima de tu estilo normal (pero sigue siendo honesto y seguro, y en español):
+<instrucciones>
+${extra.bot.instrucciones}
+</instrucciones>` : ''}${extra.habilidad ? `
 
 HABILIDAD ACTIVA: ${extra.habilidad.nombre} (${extra.habilidad.titulo})
 Sigue esta guía. Está en inglés: tú responde en español. Algunas partes hablan de herramientas, scripts o comandos que tú no tienes: usa solo las ideas y los criterios.
@@ -468,8 +531,9 @@ async function chat(req, env, ctx, h) {
   const ultimoDiario = await env.DB.prepare('SELECT metas FROM diario ORDER BY id DESC LIMIT 1').first();
   let metas = []; try { metas = JSON.parse(ultimoDiario?.metas || '[]'); } catch (e) {}
   const herramientas = textoHerramientas(b.dispositivo === 'pc', !!env.GITHUB_TOKEN);
+  const bot = b.bot ? await env.DB.prepare('SELECT nombre, titulo, instrucciones FROM bots WHERE nombre = ?1').bind(texto(b.bot, 40).toLowerCase()).first() : null;
   const autonomo = b.autonomo && +b.autonomo.total ? { paso: Math.max(1, +b.autonomo.paso || 1), total: Math.min(8, +b.autonomo.total) } : null;
-  const messages = [{ role: 'system', content: sistema(memorias, recientes, { habilidad, metas, autonomo, herramientas }) }, ...historial, { role: 'user', content: pregunta }];
+  const messages = [{ role: 'system', content: sistema(memorias, recientes, { habilidad, metas, autonomo, herramientas, bot }) }, ...historial, { role: 'user', content: pregunta }];
   const guardar = (t, modelo) => t && ctx.waitUntil(env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(chatId, 'bod', texto(t, 20000), modelo, ahora()).run());
   const usadas = memorias.map(m => m.id);
   try {
@@ -655,6 +719,35 @@ async function rutas(req, env, ctx) {
   if (url.pathname.startsWith('/github/')) return github(url, req, env, h);
   if (url.pathname.startsWith('/web/') && req.method === 'POST') return web(url, req, env, h);
   if (url.pathname === '/imagen' && req.method === 'POST') return imagen(req, env, h);
+  if (url.pathname === '/habilidad-aprendida' && req.method === 'POST') return habilidadAprendida(req, env, h);
+  if (url.pathname === '/bots' && req.method === 'GET') return json({ bots: (await env.DB.prepare('SELECT nombre, titulo, instrucciones FROM bots ORDER BY nombre').all()).results || [] }, 200, h);
+  if (url.pathname === '/bots' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const nombre = texto(b.nombre, 40).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+    const instrucciones = texto(b.instrucciones, 8000);
+    if (!nombre || instrucciones.length < 10) return json({ error: 'El bot necesita un nombre y sus instrucciones.' }, 400, h);
+    await env.DB.prepare('INSERT INTO bots (nombre, titulo, instrucciones, creado) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(nombre) DO UPDATE SET titulo = ?2, instrucciones = ?3').bind(nombre, texto(b.titulo, 80) || nombre, instrucciones, ahora()).run();
+    return json({ nombre }, 200, h);
+  }
+  const borrarBot = url.pathname.match(/^\/bots\/([a-z0-9-]+)$/);
+  if (borrarBot && req.method === 'DELETE') return json({ borrado: (await env.DB.prepare('DELETE FROM bots WHERE nombre = ?1').bind(borrarBot[1]).run()).meta.changes }, 200, h);
+  if (url.pathname === '/tareas' && req.method === 'GET') return json({ tareas: (await env.DB.prepare('SELECT id, hora, instruccion FROM tareas ORDER BY hora, id').all()).results || [] }, 200, h);
+  if (url.pathname === '/tareas' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({})); const hora = Math.floor(+b.hora), instruccion = texto(b.instruccion, 2000);
+    if (!(hora >= 0 && hora <= 23) || instruccion.length < 5) return json({ error: 'Dime la hora (0 a 23) y qué hago.' }, 400, h);
+    if (((await env.DB.prepare('SELECT COUNT(*) n FROM tareas').first()) || {}).n >= 10) return json({ error: 'Ya tengo 10 tareas programadas: borra alguna primero.' }, 400, h);
+    const id = (await env.DB.prepare('INSERT INTO tareas (hora, instruccion, creado) VALUES (?1, ?2, ?3)').bind(hora, instruccion, ahora()).run()).meta.last_row_id;
+    return json({ id }, 200, h);
+  }
+  const borrarTarea = url.pathname.match(/^\/tareas\/(\d+)$/);
+  if (borrarTarea && req.method === 'DELETE') return json({ borrado: (await env.DB.prepare('DELETE FROM tareas WHERE id = ?1').bind(+borrarTarea[1]).run()).meta.changes }, 200, h);
+  if (url.pathname === '/avisos' && req.method === 'GET') return json({ avisos: (await env.DB.prepare('SELECT id, titulo, texto, creado FROM avisos WHERE visto = 0 ORDER BY id LIMIT 10').all()).results || [] }, 200, h);
+  if (url.pathname === '/avisos/vistos' && req.method === 'POST') { const b = await req.json().catch(() => ({})); const ids = (Array.isArray(b.ids) ? b.ids : []).map(Number).filter(Number.isInteger).slice(0, 50); if (ids.length) await env.DB.prepare(`UPDATE avisos SET visto = 1 WHERE id IN (${ids.join(',')})`).run(); return json({ ok: true }, 200, h); }
+  if (url.pathname === '/conversaciones' && req.method === 'GET') {
+    const q = texto(url.searchParams.get('q'), 100); if (q.length < 3) return json({ error: 'Escribe al menos 3 letras.' }, 400, h);
+    const filas = (await env.DB.prepare("SELECT chat, rol, texto, creado FROM mensajes WHERE texto LIKE ?1 ESCAPE '\\' ORDER BY id DESC LIMIT 15").bind('%' + q.replace(/[%_\\]/g, c => '\\' + c) + '%').all()).results || [];
+    return json({ resultados: filas.map(f => { const i = f.texto.toLowerCase().indexOf(q.toLowerCase()); return { chat: f.chat, rol: f.rol, creado: f.creado, trozo: f.texto.slice(Math.max(0, i - 120), i + 220) }; }) }, 200, h);
+  }
   if (url.pathname === '/estudiar' && req.method === 'POST') {
     try { return json(await estudiar(env), 200, h); }
     catch (e) { return json({ error: sinCupo(e.message) ? 'Sin inteligencia artificial por hoy: estudio mañana.' : 'No pude estudiar ahora.', sinCupo: sinCupo(e.message), detalle: texto(e.message, 200) }, sinCupo(e.message) ? 429 : 502, h); }
@@ -711,6 +804,8 @@ export default {
   },
   /* Una vez al día (ver [triggers] en wrangler.toml): Bod estudia solo */
   async scheduled(evento, env, ctx) {
-    ctx.waitUntil(estudiar(env).then(r => console.log('estudio', r.tema, r.guardado), e => console.log('estudio falló', e.message)));
+    /* Cada hora: las tareas programadas. A las 07:00 UTC (3:00 a. m. en RD): el estudio diario */
+    ctx.waitUntil(hacerTareas(env).then(n => n && console.log('tareas', n), e => console.log('tareas falló', e.message)));
+    if (new Date(evento.scheduledTime).getUTCHours() === 7) ctx.waitUntil(estudiar(env).then(r => console.log('estudio', r.tema, r.guardado), e => console.log('estudio falló', e.message)));
   },
 };

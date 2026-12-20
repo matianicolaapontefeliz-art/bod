@@ -1,12 +1,23 @@
 {
-  "version": "2.7",
-  "nombre": "ChatGPT como cuarta mente",
+  "version": "2.8",
+  "nombre": "Bots e ideas de Hermes Agent",
   "fecha": "2026-12-20",
   "novedades": [
-    "ChatGPT se suma a mis mentes: ayuda a programar después de DeepSeek (necesita saldo en OpenAI)",
-    "/mente chatgpt para que piense primero"
+    "Bots propios, como los GPTs: asistentes con su nombre y su tarea (/bots, /bot crear …)",
+    "Después de un trabajo con varios pasos, guardo cómo lo hice como habilidad (o mejoro la que usé)",
+    "Tareas programadas cada día a la hora que digas (/tarea 8 …): las hago aunque yo esté cerrado",
+    "Busco en conversaciones viejas (/historial), /otra para otra respuesta y /deshacer"
   ],
   "historial": [
+    {
+      "version": "2.7",
+      "nombre": "ChatGPT como cuarta mente",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "ChatGPT se suma a mis mentes: ayuda a programar después de DeepSeek (necesita saldo en OpenAI)",
+        "/mente chatgpt para que piense primero"
+      ]
+    },
     {
       "version": "2.6",
       "nombre": "Tres mentes, imágenes y animaciones",

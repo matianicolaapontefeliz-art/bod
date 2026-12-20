@@ -86,10 +86,12 @@ function alPrograma(msg, espera = 15000) {
 const RUTA_LARGA = /^[A-Za-z]:[\\/]/;
 /* ---------- Acciones: en la laptop (con ventana de permiso) y en GitHub (con botones) ---------- */
 function accionesDe(t) {
-  const lista = [], re = /```[ \t]*(archivo|carpeta|leer|comando|github|web|imagen):[ \t]*([^\n`]*)(?:\n([\s\S]*?))?\n?```/gi; let m;
+  const lista = [], re = /```[ \t]*(archivo|carpeta|leer|comando|github|web|imagen|bot):[ \t]*([^\n`]*)(?:\n([\s\S]*?))?\n?```/gi; let m;
   while ((m = re.exec(t))) {
     const tipo = m[1].toLowerCase(), cab = m[2].trim(), cuerpo = m[3] || '';
-    if (tipo === 'imagen') {
+    if (tipo === 'bot') {
+      const bm = cab.match(/^(\S+)\s*(.*)$/); if (bm && cuerpo.trim()) lista.push({ donde: 'bot', nombre: bm[1], titulo: bm[2] || bm[1], instrucciones: cuerpo.trim() });
+    } else if (tipo === 'imagen') {
       const im = cab.match(/^(logo|foto|comercial|libre)\b\s*(.*)$/i);
       lista.push({ donde: 'imagen', estilo: im ? im[1].toLowerCase() : 'libre', prompt: ((im ? im[2] : cab) + ' ' + cuerpo).trim() });
     } else if (tipo === 'web') {
@@ -119,6 +121,12 @@ async function crearImagen(prompt, estilo = 'libre') {
   } catch (e) { decir(mensajeError(e), 'err'); return { ok: false, error: e.message }; }
 }
 const sinAcentos = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+async function aprenderDelTrabajo(habil) {
+  try {
+    const j = await apiJson('/habilidad-aprendida', { chat: estado.chat, habilidad: habil || '' });
+    if (j.creada) decir((j.creada.mejorada ? 'Mejoré mi habilidad «' : 'De este trabajo aprendí una habilidad nueva: «') + j.creada.nombre + '». La próxima vez lo haré mejor.', 'ok');
+  } catch (e) { /* si no se puede, no pasa nada */ }
+}
 function preguntar(texto, opciones) {
   return new Promise(res => {
     const l = decir(texto);
@@ -130,6 +138,10 @@ const corto = (t, n = 3000) => (t = String(t ?? '')).length > n ? t.slice(0, n) 
 async function hacerAcciones(t) {
   const lista = accionesDe(t); if (!lista.length) return null;
   const pc = lista.filter(a => a.donde === 'pc'), gh = lista.filter(a => a.donde === 'github'), res = [];
+  for (const a of lista.filter(a => a.donde === 'bot').slice(0, 3)) {
+    try { const j = await apiJson('/bots', { nombre: a.nombre, titulo: a.titulo, instrucciones: a.instrucciones }); decir('Creé el bot «' + a.titulo + '». Úsalo con /bot ' + j.nombre + ' (y /bot salir para volver a Bod).', 'ok'); res.push('• bot ' + j.nombre + ': creado'); }
+    catch (e) { decir('No pude crear el bot: ' + mensajeError(e), 'err'); res.push('• bot ' + a.nombre + ': ERROR ' + e.message); }
+  }
   for (const a of lista.filter(a => a.donde === 'imagen').slice(0, 4)) {
     const r = await crearImagen(a.prompt, a.estilo);
     res.push('• imagen:' + a.estilo + ' ' + a.prompt.slice(0, 120) + ': ' + (r.ok ? 'creada' + (r.ruta ? ' y guardada en Proyectos de Bod/' + r.ruta : '') : 'ERROR ' + r.error));
@@ -240,7 +252,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 function formatear(t) {
   const partes = String(t).split(/```/);
   return partes.map((p, i) => {
-    if (i % 2) { const m = p.match(/^([^\n`]*)\n?([\s\S]*)$/); const len = m[1].trim(), ic = { archivo: '📄 ', carpeta: '📁 ', leer: '👁 ', comando: '▶ ', github: '⎇ ', web: '🌐 ', imagen: '🖼 ' }, tm = len.match(/^(archivo|carpeta|leer|comando|github|web|imagen):\s*(.*)$/i); return `<pre><span class="len">${esc(tm ? ic[tm[1].toLowerCase()] + (/github|web|imagen/i.test(tm[1]) ? tm[1].toLowerCase() + ' ' : '') + tm[2] : len)}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; }
+    if (i % 2) { const m = p.match(/^([^\n`]*)\n?([\s\S]*)$/); const len = m[1].trim(), ic = { archivo: '📄 ', carpeta: '📁 ', leer: '👁 ', comando: '▶ ', github: '⎇ ', web: '🌐 ', imagen: '🖼 ', bot: '🤖 ' }, tm = len.match(/^(archivo|carpeta|leer|comando|github|web|imagen|bot):\s*(.*)$/i); return `<pre><span class="len">${esc(tm ? ic[tm[1].toLowerCase()] + (/github|web|imagen|bot/i.test(tm[1]) ? tm[1].toLowerCase() + ' ' : '') + tm[2] : len)}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; }
     return esc(p).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)/g, '$1<i>$2</i>').replace(/^#{1,4}\s+(.+)$/gm, '<h>$1</h>');
   }).join('');
 }
@@ -292,7 +304,7 @@ async function conversar(texto, op = {}) {
   ocupado = true; ponerEstado('pensando…');
   const ctl = new AbortController(); parar = () => ctl.abort();
   try {
-    const r = await fetch(CFG.servidor.replace(/\/+$/, '') + '/chat', { method: 'POST', signal: ctl.signal, headers: { Authorization: 'Bearer ' + CFG.clave, 'Content-Type': 'application/json' }, body: JSON.stringify({ chat: estado.chat, mensaje: texto, historial, dispositivo: HOST ? 'pc' : 'telefono', mente: estado.mente || '', habilidad: estado.habilidad || '', autonomo: op.autonomo || null }) });
+    const r = await fetch(CFG.servidor.replace(/\/+$/, '') + '/chat', { method: 'POST', signal: ctl.signal, headers: { Authorization: 'Bearer ' + CFG.clave, 'Content-Type': 'application/json' }, body: JSON.stringify({ chat: estado.chat, mensaje: texto, historial, dispositivo: HOST ? 'pc' : 'telefono', mente: estado.mente || '', bot: estado.bot || '', habilidad: estado.habilidad || '', autonomo: op.autonomo || null }) });
     if (!r.ok) { const j = await r.json().catch(() => ({})); const e = new Error(j.error || 'Error ' + r.status); e.datos = j; throw e; }
     modelo = r.headers.get('X-Bod-Modelo') || ''; memorias = r.headers.get('X-Bod-Memorias') || ''; habil = r.headers.get('X-Bod-Habilidad') || '';
     if ((r.headers.get('Content-Type') || '').includes('event-stream')) {
@@ -304,13 +316,14 @@ async function conversar(texto, op = {}) {
       }
     } else { const j = await r.json(); todo = j.texto || ''; modelo = j.modelo || modelo; memorias = (j.memorias || []).join(','); habil = j.habilidad || habil; d.innerHTML = formatear(todo); }
     if (!todo.trim()) throw new Error('Bod no respondió nada. Intenta otra vez.');
-    const meta = [modelo.split('/').pop(), habil ? 'habilidad: ' + habil : '', memorias ? 'usé ' + memorias.split(',').length + ' recuerdo(s)' : ''].filter(Boolean).join(' · ');
+    const meta = [estado.bot ? 'bot: ' + estado.bot : '', modelo.split('/').pop(), habil ? 'habilidad: ' + habil : '', memorias ? 'usé ' + memorias.split(',').length + ' recuerdo(s)' : ''].filter(Boolean).join(' · ');
     estado.msgs.push({ de: 'bod', texto: todo, t: Date.now(), meta }); guardar();
     d.classList.remove('cursor'); if (meta) { const x = document.createElement('div'); x.className = 'meta'; x.textContent = meta; d.after(x); }
     ocupado = false; await guardarArchivos(todo, !op.autonomo);
     if (++estado.desdeRepaso >= 8) repasar(true); /* cada tanto, guarda lo importante de la charla */
     /* Si pidió acciones: se hacen (con permiso) y los resultados vuelven a Bod para que siga, como un programador */
     const resultados = cancelado ? null : await hacerAcciones(todo);
+    if (!resultados && (op.ronda || 0) >= 2 && !cancelado) aprenderDelTrabajo(habil); /* como Hermes Agent: un trabajo largo deja una habilidad */
     if (resultados && !cancelado) {
       if ((op.ronda || 0) >= 8) { decir('Llevo 8 rondas de acciones seguidas: paro aquí. Dime si sigo.'); return todo; }
       parar = null; const siguiente = await conversar('RESULTADOS DE TUS ACCIONES:\n' + resultados, { ...op, interno: true, ronda: (op.ronda || 0) + 1 });
@@ -368,6 +381,12 @@ const AYUDA = `Comandos:
   /github             tus repositorios de GitHub (puedo programar en ellos con tu permiso)
   /imagen <idea>      hago una imagen (también /logo, /foto, /comercial)
   /mente [nombre]     quién piensa: auto (cada una lo suyo), deepseek, chatgpt, gemini o cloudflare
+  /bots               mis bots (asistentes con su propia tarea, como los GPTs)
+  /bot crear <nombre>: <qué hace>   ·   /bot <nombre>   ·   /bot salir   ·   /bot borrar <nombre>
+  /tarea <hora> <qué hago>   tarea diaria, por ejemplo: /tarea 8 dame una idea de proyecto
+  /tareas             mis tareas programadas (y /tarea borrar <número>)
+  /historial <tema>   busco en nuestras conversaciones viejas
+  /otra               otra respuesta para lo último   ·   /deshacer  borro lo último
   /aprende <algo>     me enseñas algo y lo guardo para siempre
                       (también: «aprende que…», «recuerda que…»)
   /leer               leo archivos de tu computadora (código, notas, documentos)
@@ -433,6 +452,43 @@ async function comando(t) {
   if (cmd === 'proyectos' || cmd === 'carpeta') return HOST ? abrir('') : decir('La carpeta «Proyectos de Bod» está en la computadora. Aquí en el teléfono te dejo ver o descargar cada archivo.');
   if (cmd === 'telefono' || cmd === 'teléfono' || cmd === 'movil' || cmd === 'móvil' || cmd === 'celular') return conectarTelefono();
   if (cmd === 'instalar') return instalarApp();
+  if (cmd === 'bots') {
+    try { const j = await apiJson('/bots'); if (!j.bots.length) return decir('Todavía no hay bots. Crea uno: /bot crear profe-python: Eres un profesor paciente que enseña Python con ejemplos cortos.');
+      decir('Mis bots' + (estado.bot ? ' (ahora habla: ' + estado.bot + ')' : '') + ':\n' + j.bots.map(b => '  ' + b.nombre.padEnd(18) + b.titulo).join('\n') + '\nUsar: /bot <nombre>   ·   volver a Bod: /bot salir'); } catch (e) { decir(mensajeError(e), 'err'); } return;
+  }
+  if (cmd === 'bot') {
+    const cr = arg.match(/^crear\s+([^:]+):\s*([\s\S]+)$/i), bo = arg.match(/^(borrar|quitar)\s+(\S+)$/i);
+    if (cr) { try { const j = await apiJson('/bots', { nombre: cr[1].trim(), titulo: cr[1].trim(), instrucciones: cr[2].trim() }); decir('Creé el bot «' + cr[1].trim() + '». Úsalo con /bot ' + j.nombre, 'ok'); } catch (e) { decir(mensajeError(e), 'err'); } return; }
+    if (bo) { try { const j = await apiJson('/bots/' + encodeURIComponent(bo[2].toLowerCase()), null, 'DELETE'); if (estado.bot === bo[2].toLowerCase()) { estado.bot = ''; guardar(); } decir(j.borrado ? 'Borré el bot.' : 'No encontré ese bot.', j.borrado ? 'ok' : 'err'); } catch (e) { decir(mensajeError(e), 'err'); } return; }
+    if (!arg || /^(salir|ninguno|bod)$/i.test(arg)) { estado.bot = ''; guardar(); return decir('Volví a ser Bod.', 'ok'); }
+    try { const j = await apiJson('/bots'); const b = j.bots.find(x => x.nombre === arg.toLowerCase()); if (!b) return decir('No tengo el bot «' + arg + '». Mira /bots o créalo: /bot crear ' + arg + ': <qué hace>', 'err');
+      estado.bot = b.nombre; guardar(); decir('Ahora te habla el bot «' + b.titulo + '». Para volver a Bod: /bot salir', 'ok'); } catch (e) { decir(mensajeError(e), 'err'); } return;
+  }
+  if (cmd === 'tarea' || cmd === 'tareas') {
+    const bo = arg.match(/^(borrar|quitar)\s+(\d+)$/i), nu = arg.match(/^(?:cada\s+d[ií]a\s+)?(?:a\s+las\s+)?(\d{1,2})(?::00)?\s*(a\.?\s?m\.?|p\.?\s?m\.?|am|pm)?\s+([\s\S]{5,})$/i);
+    try {
+      if (bo) { const j = await apiJson('/tareas/' + bo[2], null, 'DELETE'); return decir(j.borrado ? 'Borré esa tarea.' : 'No encontré esa tarea.', j.borrado ? 'ok' : 'err'); }
+      if (nu) { let h = +nu[1]; const ap = (nu[2] || '').toLowerCase(); if (/p/.test(ap) && h < 12) h += 12; if (/a/.test(ap) && h === 12) h = 0; if (h > 23) return decir('La hora va de 0 a 23.', 'err');
+        await apiJson('/tareas', { hora: h, instruccion: nu[3].trim() }); return decir('Listo: cada día a las ' + (h % 12 || 12) + ':00 ' + (h < 12 ? 'a. m.' : 'p. m.') + ' (hora de RD) haré: «' + nu[3].trim() + '». Te lo muestro cuando abras Bod (aquí o en el teléfono).', 'ok'); }
+      const j = await apiJson('/tareas'); if (!j.tareas.length) return decir('No tengo tareas programadas. Ejemplo: /tarea 8 dame una idea de proyecto para practicar');
+      decir('Mis tareas de cada día:\n' + j.tareas.map(t => '  #' + t.id + '  ' + ((t.hora % 12) || 12) + ':00 ' + (t.hora < 12 ? 'a. m.' : 'p. m.') + '  ' + t.instruccion).join('\n') + '\nBorrar: /tarea borrar <número>');
+    } catch (e) { decir(mensajeError(e), 'err'); } return;
+  }
+  if (cmd === 'historial' || cmd === 'buscar') {
+    if (arg.length < 3) return decir('Dime qué busco: /historial empanadas', 'err');
+    try { const j = await apiJson('/conversaciones?q=' + encodeURIComponent(arg)); if (!j.resultados.length) return decir('No encontré «' + arg + '» en nuestras conversaciones.');
+      decir('Encontré «' + arg + '» en:\n' + j.resultados.map(r => '  ' + new Date(r.creado * 1000).toLocaleDateString('es-DO', { day: 'numeric', month: 'short' }) + ' · ' + (r.rol === 'yo' ? 'tú' : 'Bod') + ': …' + r.trozo.replace(/\s+/g, ' ') + '…').join('\n')); } catch (e) { decir(mensajeError(e), 'err'); } return;
+  }
+  if (cmd === 'otra' || cmd === 'reintentar') {
+    let i = estado.msgs.length - 1; while (i >= 0 && estado.msgs[i].de !== 'yo') i--;
+    if (i < 0) return decir('No hay nada que repetir.', 'err');
+    const t = estado.msgs[i].texto; estado.msgs = estado.msgs.slice(0, i); guardar(); pintarTodo(); return conversar(t);
+  }
+  if (cmd === 'deshacer') {
+    let i = estado.msgs.length - 1; while (i >= 0 && estado.msgs[i].de !== 'yo') i--;
+    if (i < 0) return decir('No hay nada que deshacer.', 'err');
+    estado.msgs = estado.msgs.slice(0, i); guardar(); pintarTodo(); return decir('Borré lo último de esta conversación (de la pantalla; lo que ya aprendí se queda).', 'ok');
+  }
   if (['imagen', 'foto', 'logo', 'comercial', 'dibuja'].includes(cmd)) return arg ? crearImagen(arg, { imagen: 'libre', dibuja: 'libre' }[cmd] || cmd) : decir('Dime qué hago: /' + cmd + ' un robot amable', 'err');
   if (cmd === 'mente' || cmd === 'mentes') {
     const n = { chatgpt: 'openai', gpt: 'openai' }[arg.toLowerCase()] || arg.toLowerCase();
@@ -517,6 +573,12 @@ function mostrarDiario(d) {
   const fecha = new Date(d.creado * 1000).toLocaleDateString('es-DO', { weekday: 'long', day: 'numeric', month: 'long' });
   decir(fecha + ': ' + d.texto + (d.metas && d.metas.length ? '\nMis metas: ' + d.metas.join(' · ') : ''), 'diario');
 }
+async function avisosTareas() {
+  try { const j = await apiJson('/avisos'); if (!j.avisos.length) return;
+    for (const a of j.avisos) { decir('Tarea programada: ' + a.titulo + ' (' + new Date(a.creado * 1000).toLocaleString('es-DO', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + ')'); estado.msgs.push({ de: 'bod', texto: a.texto, t: Date.now(), meta: 'tarea programada' }); linea('bod', formatear(a.texto)); }
+    guardar(); await apiJson('/avisos/vistos', { ids: j.avisos.map(a => a.id) });
+  } catch (e) {}
+}
 async function novedadesDiario() {
   try { const j = await apiJson('/diario?limite=1'); const d = j.diario[0]; if (d && d.id !== estado.vistoDiario) { decir('Mientras no estabas, estudié por mi cuenta:'); mostrarDiario(d); estado.vistoDiario = d.id; guardar(); } } catch (e) {}
 }
@@ -575,7 +637,7 @@ pintarTodo(); ponerEstado(); if (!ES_MOVIL) caja.focus();
 (async () => {
   await cargarVersion(); await vincularSiHaceFalta();
   if (!CFG.servidor || !CFG.clave) return decir(ES_MOVIL ? 'Este teléfono todavía no está conectado. En la computadora abre Asistente Bod y escribe /telefono: te sale un código QR para escanear con la cámara del teléfono.' : 'Falta la configuración del servidor. Vuelve a correr construir.ps1.', 'err');
-  novedadesDiario();
+  novedadesDiario(); avisosTareas();
 })();
 </script>
 </body>
