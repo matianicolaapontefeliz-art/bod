@@ -1,14 +1,25 @@
 {
-  "version": "3.25.2",
+  "version": "3.25.3",
   "nombre": "El estudio no se detiene",
   "fecha": "2026-12-20",
   "novedades": [
+    "Arreglo: Cerebras y Z.ai ya no se marcan como «agotadas todo el día» cuando solo llegaron a su límite por minuto; se apartan 2 minutos y vuelven.",
     "Cuando Gemini y Cloudflare ya dieron su parte, Cerebras y Z.ai toman el relevo para que Luz y yo sigamos estudiando sin parar (Cerebras te deja el 10 %).",
     "Ya no hago una carpeta por cada clase (gastaba muchos tokens): estudio una sesión de 5 clases y al terminarla hago UN trabajo en «trabajos» que usa todo lo que aprendí en esa sesión.",
-    "Mente nueva y rapidísima: Cerebras (0,3 segundos) con gpt-oss-120b e inkling-2-small, solo de su plan gratis. Sale en la batería 🔋 con su cupo exacto.",
-    "Cerebras y Z.ai ahora sí apoyan el estudio de Luz y Bod cuando las otras mentes se llenan."
+    "Mente nueva y rapidísima: Cerebras (0,3 segundos) con gpt-oss-120b e inkling-2-small, solo de su plan gratis. Sale en la batería 🔋 con su cupo exacto."
   ],
   "historial": [
+    {
+      "version": "3.25.2",
+      "nombre": "El estudio no se detiene",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Cuando Gemini y Cloudflare ya dieron su parte, Cerebras y Z.ai toman el relevo para que Luz y yo sigamos estudiando sin parar (Cerebras te deja el 10 %).",
+        "Ya no hago una carpeta por cada clase (gastaba muchos tokens): estudio una sesión de 5 clases y al terminarla hago UN trabajo en «trabajos» que usa todo lo que aprendí en esa sesión.",
+        "Mente nueva y rapidísima: Cerebras (0,3 segundos) con gpt-oss-120b e inkling-2-small, solo de su plan gratis. Sale en la batería 🔋 con su cupo exacto.",
+        "Cerebras y Z.ai ahora sí apoyan el estudio de Luz y Bod cuando las otras mentes se llenan."
+      ]
+    },
     {
       "version": "3.25.1",
       "nombre": "Un trabajo por sesión",

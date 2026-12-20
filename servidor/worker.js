@@ -1055,7 +1055,7 @@ function proveedores(env) {
 /* Mentes que fallan se apartan un rato (sin cupo o sin saldo: 30 min; caídas o lentas: 3 min) para no perder tiempo probándolas en cada mensaje */
 const enfriadas = new Map();
 /* Un límite POR MINUTO (TPM de Groq) solo necesita esperar 1 minuto; sin cupo o sin clave, 30; otro error, 3 */
-const enfriar = (clave, error) => enfriadas.set(clave, Date.now() + (/tokens per minute|\(TPM\)|request too large|\b413\b/i.test(error) ? 1 : /\b(401|402|403|429)\b|quota|insufficient|saldo|rate.?limit|no está configurado/i.test(error) ? 30 : 3) * 60000);
+const enfriar = (clave, error) => enfriadas.set(clave, Date.now() + (/tokens per minute|\(TPM\)|request too large|\b413\b/i.test(error) || /^(cerebras|zai)\//.test(clave) && /\b429\b/.test(error) ? (/^(cerebras|zai)\//.test(clave) ? 2 : 1) : /\b(401|402|403|429)\b|quota|insufficient|saldo|rate.?limit|no está configurado/i.test(error) ? 30 : 3) * 60000);
 /* Tokens por minuto que le quedan a cada modelo (Groq lo dice en sus cabeceras; se renueva cada minuto) */
 const tpmLibre = new Map();
 const fria = clave => (enfriadas.get(clave) || 0) > Date.now();
@@ -1084,7 +1084,8 @@ function leerCabecerasCupo(nombre, modelo, r) {
   const lim = +(r.headers.get('x-ratelimit-limit-requests') || r.headers.get('x-ratelimit-limit-requests-day')), resto = r.headers.get('x-ratelimit-remaining-requests') ?? r.headers.get('x-ratelimit-remaining-requests-day');
   if (lim > 0 && resto !== null && resto !== '') anotarCupo(nombre + '/' + modelo, lim, +resto);
   /* Un 429 agota SOLO ese modelo (Gemini tiene varios con cupos distintos: si uno se acaba, los otros siguen) */
-  else if (r.status === 429 && LIMITE_DIA[nombre]) anotarCupo(nombre + '/' + modelo, 0, 0, true);
+  /* Cerebras y Z.ai dan 429 por límite POR MINUTO o «una a la vez»: eso no es que se acabó el día */
+  else if (r.status === 429 && LIMITE_DIA[nombre] && nombre !== 'cerebras' && nombre !== 'zai') anotarCupo(nombre + '/' + modelo, 0, 0, true);
 }
 async function pensarProveedor(nombre, p, messages, { stream, max, tarea }) {
   let ultimo = nombre + ' no está configurado';
