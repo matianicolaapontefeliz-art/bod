@@ -1,12 +1,20 @@
 {
-  "version": "3.1",
-  "nombre": "Conectar el teléfono más fácil",
+  "version": "3.2",
+  "nombre": "PIN fácil",
   "fecha": "2026-12-20",
   "novedades": [
-    "Casilla «Conectar este teléfono» cuando el teléfono no está conectado",
-    "PIN personal (/pin en la laptop): conectas el teléfono aunque la laptop esté apagada"
+    "/pin solo (o «crea un pin») inventa un PIN seguro y te lo muestra"
   ],
   "historial": [
+    {
+      "version": "3.1",
+      "nombre": "Conectar el teléfono más fácil",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Casilla «Conectar este teléfono» cuando el teléfono no está conectado",
+        "PIN personal (/pin en la laptop): conectas el teléfono aunque la laptop esté apagada"
+      ]
+    },
     {
       "version": "3.0",
       "nombre": "Teléfono y laptop unidos",

@@ -534,8 +534,11 @@ async function comando(t) {
   if (cmd === 'pin') {
     if (ES_MOVIL) return decir('El PIN se pone desde la laptop.', 'err');
     if (/^(borrar|quitar)$/i.test(arg)) { try { await apiJson('/pin', null, 'DELETE'); decir('Quité el PIN. Ahora los teléfonos solo se conectan con /telefono.', 'ok'); } catch (e) { decir(mensajeError(e), 'err'); } return; }
-    if (!/^\d{6,12}$/.test(arg)) return decir('Escribe /pin y un número de 6 a 12 cifras que no sea fácil, por ejemplo: /pin 482915\nCon ese PIN conectas cualquier teléfono aunque la laptop esté apagada. No se lo des a nadie. Para quitarlo: /pin borrar');
-    try { await apiJson('/pin', { pin: arg }); estado.msgs = estado.msgs.filter(m => !(m.de === 'yo' && /^\/pin\s/.test(m.texto))); guardar(); decir('Listo: tu PIN quedó guardado (cifrado en el servidor). En el teléfono, escríbelo en «Conectar este teléfono».', 'ok'); } catch (e) { decir(mensajeError(e), 'err'); } return;
+    let pin = arg, nuevo = false;
+    if (!pin) { /* sin número: yo invento uno seguro */ const n = new Uint32Array(1); do { crypto.getRandomValues(n); pin = String(n[0] % 1000000).padStart(6, '0'); } while (/^(\d)\1+$/.test(pin) || '0123456789'.includes(pin) || '9876543210'.includes(pin)); nuevo = true; }
+    if (!/^\d{6,12}$/.test(pin)) return decir('El PIN son de 6 a 12 números, por ejemplo: /pin 482915 (o escribe solo /pin y yo invento uno). Para quitarlo: /pin borrar', 'err');
+    try { await apiJson('/pin', { pin });
+      if (nuevo) decir('Tu PIN para conectar teléfonos es:   ' + pin + '\nAnótalo. En el teléfono escríbelo en la casilla verde «Conectar este teléfono». Funciona aunque la laptop esté apagada. No se lo des a nadie.', 'ok'); estado.msgs = estado.msgs.filter(m => !(m.de === 'yo' && /^\/pin\s/.test(m.texto))); guardar(); if (!nuevo) decir('Listo: tu PIN quedó guardado (cifrado en el servidor). En el teléfono, escríbelo en «Conectar este teléfono».', 'ok'); } catch (e) { decir(mensajeError(e), 'err'); } return;
   }
   if (cmd === 'bots') {
     try { const j = await apiJson('/bots'); if (!j.bots.length) return decir('Todavía no hay bots. Crea uno: /bot crear profe-python: Eres un profesor paciente que enseña Python con ejemplos cortos.');
@@ -656,6 +659,7 @@ function enviar() {
   if (t.startsWith('/')) { linea('yo', esc(t)); comando(t); return; }
   const ens = t.match(/^(?:bod[,:]?\s+)?(?:aprende(?:te)?|recuerda|no olvides|memoriza|guarda)(?:\s+que|\s*:)\s*([\s\S]+)$/i);
   if (ens) { linea('yo', esc(t)); estado.msgs.push({ de: 'yo', texto: t, t: Date.now() }); return aprender(ens[1].trim()); }
+  if (!ES_MOVIL && /\bpin\b/i.test(t) && /\b(crea|crear|créame|haz|hazme|pon|ponme|poner|genera|generar|dame|cambia|cambiar|nuevo)\b/i.test(t) && t.length < 120) { linea('yo', esc(t)); return comando('/pin'); }
   conversar(t);
 }
 $('#enviar').addEventListener('click', () => { if (ocupado && parar) { parar(); return; } enviar(); caja.focus(); });
