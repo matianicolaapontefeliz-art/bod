@@ -464,6 +464,21 @@ const CALIDAD_WEB = `CALIDAD PROFESIONAL (como las mejores páginas del mundo):
 - Accesible: contraste AA, alt en imágenes, label en cada campo, landmarks (header, nav, main, footer), enlace para saltar al contenido.
 - Contenido real y concreto (precios, horarios, beneficios), llamadas a la acción claras; nada de lorem ipsum.
 - SEO: title, meta description y Open Graph. Cero errores en la consola.`;
+/* La práctica NO es en cada clase (gastaría muchos tokens): Bod estudia una SESIÓN de CLASES_POR_SESION clases y al terminarla hace UN trabajo
+   que usa todo lo de esa sesión. Si la práctica no se puede (Groq guarda su cupo, error), la sesión sigue acumulando y se reintenta en la próxima clase. */
+const CLASES_POR_SESION = 5;
+async function cerrarSesion(env, charla, tipoClase) {
+  if (!charla || charla.modo !== 'estudiar') return null;
+  const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'sesion'").first(); let s = { temas: [], aprendido: [] }; try { s = { temas: [], aprendido: [], ...JSON.parse(f.valor) }; } catch (e) {}
+  s.temas = [...s.temas, texto(charla.tema, 90)].slice(-10);
+  s.aprendido = [...s.aprendido, ...(Array.isArray(charla.aprendido) ? charla.aprendido.map(x => texto(x, 220)) : [])].slice(-16);
+  const guardar = () => env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('sesion', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(JSON.stringify(s)).run();
+  if (s.temas.length < CLASES_POR_SESION) { await guardar(); return { pendiente: 'clase ' + s.temas.length + ' de ' + CLASES_POR_SESION + ' de esta sesión; al terminar hago mi trabajo' }; }
+  const junta = { modo: 'estudiar', tema: 'esta sesión de estudio (' + s.temas.join(' · ') + ')', aprendido: s.aprendido };
+  const p = await practicarLeccion(env, junta, tipoClase === 'python' || tipoClase === 'rust' ? tipoClase : 'web');
+  if (p) { s = { temas: [], aprendido: [] }; await guardar(); return { ...p, sesion: junta.tema }; }
+  await guardar(); return { pendiente: 'la sesión está lista pero hoy no hay cupo para el trabajo; lo hago en cuanto se pueda' };
+}
 async function practicarLeccion(env, charla, tipoClase = '') {
   if (!charla || charla.modo !== 'estudiar') return null;
   const ps = proveedores(env); if (!ps.groq || !ps.groq.modelos.length) return null;
@@ -482,7 +497,7 @@ async function practicarLeccion(env, charla, tipoClase = '') {
     : tipo === 'python' ? `un programa de Python (programa.py) que use a fondo lo que aprendiste, con un ejemplo útil de la vida real (por ejemplo cuentas de una tienda, notas de un curso o un inventario)`
     : tipo === 'rust' ? `un programa de Rust (src/main.rs) que use a fondo lo que aprendiste, con un ejemplo útil de la vida real`
     : `un mini proyecto web útil y bonito (elige tú una idea original) que use a fondo «${charla.tema}»; que se note claramente lo que aprendiste`;
-  const pedido = `Hoy aprendiste con Luz: «${charla.tema}».
+  const pedido = `Aprendiste con Luz: «${charla.tema}».
 Lo que aprendiste:
 - ${aprendido.join('\n- ') || charla.tema}
 
@@ -1666,7 +1681,7 @@ async function rutas(req, env, ctx) {
     if (b.web) { try { const plan = await planParaLuz(env); if (!plan) return json({ error: 'Luz descansa: a Gemini y a Cloudflare no les queda cupo para estudiar hoy (guardo el resto para ti).' }, 429, h);
       const l = await leccionEscuela(env); const c = await charlaConLuz(env, { plan, modo: 'estudiar', tema: l.tema, ejemplo: l.ejemplo, turnos: 4 }); await anotarCfLuz(env, plan); await avanzarEscuela(env, l, c.nota);
       c.clase = l.clase + ' de ' + l.de;
-      try { c.trabajo = await practicarLeccion(env, c, l.tipo); } catch (e) { c.trabajo = { error: e.message }; }
+      try { c.trabajo = await cerrarSesion(env, c, l.tipo); } catch (e) { c.trabajo = { error: e.message }; }
       return json(c, 200, h); } catch (e) { return json({ error: e.message }, 502, h); } }
     try { return json(await charlaConLuz(env, { modo, tema: texto(b.tema || '', 120), turnos: b.turnos }), 200, h); }
     catch (e) { return json({ error: 'La charla con Luz no pudo terminar: ' + e.message }, 502, h); }
@@ -1865,7 +1880,7 @@ export default {
       await anotarCfLuz(env, plan);
       if (!libre) await avanzarEscuela(env, l, r.nota);
       console.log('luz', r.modo, r.tema, 'cloudflare', plan.gasto.cf, 'neuronas');
-      try { const p = await practicarLeccion(env, r, l.tipo); if (p) console.log('práctica lista', p.carpeta, p.modelo, p.letras); } catch (e) { console.log('práctica falló', e.message); }
+      try { const p = await cerrarSesion(env, r, l.tipo); if (p) console.log(p.carpeta ? 'práctica lista ' + p.carpeta + ' ' + p.modelo + ' ' + p.letras : 'sesión: ' + p.pendiente); } catch (e) { console.log('práctica falló', e.message); }
       } finally { await env.DB.prepare("UPDATE ajustes SET valor = '0' WHERE clave = 'luz_clase'").run(); }
     }).catch(e => console.log('luz falló', e.message)));
     if (enPunto && cuando.getUTCHours() === 7) ctx.waitUntil(estudiar(env).then(r => console.log('estudio', r.tema, r.guardado), e => console.log('estudio falló', e.message)));

@@ -1,14 +1,25 @@
 {
-  "version": "3.25",
-  "nombre": "Nueva mente: Cerebras",
+  "version": "3.25.1",
+  "nombre": "Un trabajo por sesión",
   "fecha": "2026-12-20",
   "novedades": [
+    "Ya no hago una carpeta por cada clase (gastaba muchos tokens): estudio una sesión de 5 clases y al terminarla hago UN trabajo en «trabajos» que usa todo lo que aprendí en esa sesión.",
     "Mente nueva y rapidísima: Cerebras (0,3 segundos) con gpt-oss-120b e inkling-2-small, solo de su plan gratis. Sale en la batería 🔋 con su cupo exacto.",
     "Cerebras y Z.ai ahora sí apoyan el estudio de Luz y Bod cuando las otras mentes se llenan.",
-    "Cloudflare ☁️ ya tiene su barra en la batería 🔋, con las neuronas que le quedan del día (se recarga a las 8 p. m.).",
-    "NotebookLM sale en la batería 🔋: si está conectado y cuántas veces lo usé hoy (no gasta tokens)."
+    "Cloudflare ☁️ ya tiene su barra en la batería 🔋, con las neuronas que le quedan del día (se recarga a las 8 p. m.)."
   ],
   "historial": [
+    {
+      "version": "3.25",
+      "nombre": "Nueva mente: Cerebras",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Mente nueva y rapidísima: Cerebras (0,3 segundos) con gpt-oss-120b e inkling-2-small, solo de su plan gratis. Sale en la batería 🔋 con su cupo exacto.",
+        "Cerebras y Z.ai ahora sí apoyan el estudio de Luz y Bod cuando las otras mentes se llenan.",
+        "Cloudflare ☁️ ya tiene su barra en la batería 🔋, con las neuronas que le quedan del día (se recarga a las 8 p. m.).",
+        "NotebookLM sale en la batería 🔋: si está conectado y cuántas veces lo usé hoy (no gasta tokens)."
+      ]
+    },
     {
       "version": "3.24.4",
       "nombre": "Nueva mente: Z.ai (GLM)",
