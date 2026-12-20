@@ -140,6 +140,29 @@ namespace Bod
                             return;
                         }
                     }
+                    else if (tipo == "mente")
+                    {
+                        // Preguntarle a un agente de la laptop (Antigravity o Hermes Agent) en modo de solo leer
+                        string nombre = m.ContainsKey("nombre") ? (m["nombre"] as string ?? "") : "", pregunta = m.ContainsKey("pregunta") ? (m["pregunta"] as string ?? "") : "";
+                        object idMsg = resp["id"];
+                        if (!AGENTES.ContainsKey(nombre) || pregunta.Trim().Length == 0) { resp["ok"] = false; resp["error"] = "No conozco ese ayudante."; }
+                        else
+                        {
+                            Task.Factory.StartNew(() => PreguntarAgente(nombre, pregunta)).ContinueWith(t =>
+                            {
+                                var fin = new Dictionary<string, object>();
+                                fin["id"] = idMsg; fin["ok"] = t.Result[0] == "ok"; fin["texto"] = t.Result[1]; if (t.Result[0] != "ok") fin["error"] = t.Result[1];
+                                w.PostWebMessageAsJson(js.Serialize(fin));
+                            }, TaskScheduler.FromCurrentSynchronizationContext());
+                            return;
+                        }
+                    }
+                    else if (tipo == "mentes")
+                    {
+                        var hay = new Dictionary<string, object>();
+                        foreach (var a in AGENTES) hay[a.Key] = File.Exists(Environment.ExpandEnvironmentVariables(a.Value[0]));
+                        resp["ok"] = true; resp["mentes"] = hay;
+                    }
                     else { resp["ok"] = false; resp["error"] = "No sé hacer eso."; }
                 }
                 catch (Exception ex) { resp["ok"] = false; resp["error"] = ex.Message; }
@@ -255,6 +278,28 @@ namespace Bod
                 res.Add(r);
             }
             return res;
+        }
+
+        // Agentes de la laptop: programa y argumentos ({q} = la pregunta). Corren en la carpeta de Bod, sin poder cambiar archivos.
+        static readonly Dictionary<string, string[]> AGENTES = new Dictionary<string, string[]> {
+            { "antigravity", new[] { @"%LOCALAPPDATA%\agy\bin\agy.exe", "-p {q} --mode plan --print-timeout 300s" } },
+            { "hermes", new[] { @"%LOCALAPPDATA%\hermes\bin\hermes.exe", "-t web -z {q}" } },
+        };
+        string[] PreguntarAgente(string nombre, string pregunta)
+        {
+            string exe = Environment.ExpandEnvironmentVariables(AGENTES[nombre][0]);
+            if (!File.Exists(exe)) return new[] { "error", nombre + " no está instalado en esta laptop." };
+            string tmp = Path.Combine(Path.GetTempPath(), "bod-pregunta-" + Guid.NewGuid().ToString("N") + ".txt");
+            File.WriteAllText(tmp, pregunta, new UTF8Encoding(false));
+            try
+            {
+                Directory.CreateDirectory(carpeta);
+                // La pregunta va por un archivo: así ninguna comilla de la pregunta se convierte en comando
+                string cmd = "$q = (Get-Content -Raw -Encoding UTF8 -LiteralPath '" + tmp.Replace("'", "''") + "') -replace '\"', \"'\"; & '" + exe.Replace("'", "''") + "' " + AGENTES[nombre][1].Replace("{q}", "$q");
+                int codigo; string salida = Ejecutar(cmd, carpeta, out codigo);
+                return new[] { codigo == 0 ? "ok" : "error", salida };
+            }
+            finally { try { File.Delete(tmp); } catch { } }
         }
 
         static string Ejecutar(string comando, string carpeta, out int codigo)

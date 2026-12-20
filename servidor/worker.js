@@ -67,7 +67,10 @@ async function huella(t) { const h = await crypto.subtle.digest('SHA-256', new T
 async function usarVinculo(req, env, h) {
   await prepararBase(env.DB);
   const b = await req.json().catch(() => ({}));
-  const codigo = texto(b.codigo, 100); if (codigo.length < 16) return json({ error: 'Código no válido.' }, 400, h);
+  let codigo = texto(b.codigo, 100);
+  const corto = codigo.toUpperCase().replace(/[\s-]/g, '');
+  if (/^[A-HJKMNP-Z2-9]{8}$/.test(corto)) codigo = corto;
+  else if (codigo.length < 16) return json({ error: 'Código no válido.' }, 400, h);
   const hv = await huella('vinculo:' + codigo);
   const fila = await env.DB.prepare('DELETE FROM vinculos WHERE huella = ?1 RETURNING vence').bind(hv).first(); /* un solo uso */
   if (!fila || fila.vence < ahora()) return json({ error: 'Ese enlace ya se usó o venció. En la computadora escribe /telefono para sacar otro.' }, 401, h);
@@ -324,6 +327,14 @@ Estilos: logo, foto, comercial (anuncio con look 3D) o libre (imagen:libre …).
 - ANIMACIONES 3D y comerciales: hazlas con código en un .html que se abre en el navegador: Three.js desde https://unpkg.com/three@0.170.0/build/three.module.js (con <script type="module">), o animaciones CSS/SVG. Que se vea profesional: luces, cámara que se mueve, textos que entran, música opcional. Para convertirla en video, dile a Matías que la grabe con Win+Alt+R (Xbox Game Bar).
 - Logos profesionales: además de la imagen, ofrece el logo en SVG (archivo .svg) para que se vea perfecto en cualquier tamaño.
 `;
+  if (pc) t += `
+AYUDANTES EN LA LAPTOP
+En la laptop de Matías están Google Antigravity y Hermes Agent (otros agentes de IA). Si algo no lo puedes resolver bien solo, pregúntales:
+${F}agente:antigravity
+(tu pregunta completa, con todo el contexto que necesiten)
+${F}
+(o agente:hermes). Te devuelven su respuesta en RESULTADOS; úsala y explícasela a Matías.
+`;
   t += `
 BOTS
 Puedes crear bots (asistentes con su propio nombre y tarea, como los GPTs) cuando Matías lo pida:
@@ -517,7 +528,7 @@ async function chat(req, env, ctx, h) {
   if (!pregunta) return json({ error: 'Escribe algo.' }, 400, h);
   const dia = diaHoy(), uso = await env.DB.prepare('SELECT mensajes FROM uso WHERE dia = ?1').bind(dia).first();
   if (uso && uso.mensajes >= TOPE_DIA) return json({ error: 'Por hoy ya hablamos mucho. Mañana seguimos.' }, 429, h);
-  await env.DB.batch([
+  if (!b.reintento) await env.DB.batch([
     env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, creado) VALUES (?1, ?2, ?3, ?4)').bind(chatId, 'yo', pregunta, ahora()),
     env.DB.prepare('INSERT INTO uso (dia, mensajes) VALUES (?1, 1) ON CONFLICT(dia) DO UPDATE SET mensajes = mensajes + 1').bind(dia),
   ]);
@@ -536,6 +547,8 @@ async function chat(req, env, ctx, h) {
   const messages = [{ role: 'system', content: sistema(memorias, recientes, { habilidad, metas, autonomo, herramientas, bot }) }, ...historial, { role: 'user', content: pregunta }];
   const guardar = (t, modelo) => t && ctx.waitUntil(env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(chatId, 'bod', texto(t, 20000), modelo, ahora()).run());
   const usadas = memorias.map(m => m.id);
+  /* Mentes de la laptop (Antigravity, Hermes Agent): el servidor arma el contexto y Bod.exe hace la pregunta allá */
+  if (b.soloContexto) return json({ contexto: messages, memorias: usadas, habilidad: habilidad ? habilidad.nombre : '' }, 200, h);
   try {
     const tarea = tareaDe(contexto, habilidad, autonomo);
     const r = await pensar(env, messages, { stream: b.flujo !== false, max: autonomo ? 12000 : 8000, tarea, mente: texto(b.mente, 20) });
@@ -694,8 +707,11 @@ async function rutas(req, env, ctx) {
   if (url.pathname === '/vincular' && req.method === 'POST') {
     if (!maestra) return json({ error: 'Solo la computadora puede conectar teléfonos.' }, 403, h);
     const codigo = azar(18), vence = ahora() + 600;
-    await env.DB.batch([env.DB.prepare('DELETE FROM vinculos WHERE vence < ?1').bind(ahora()), env.DB.prepare('INSERT INTO vinculos (huella, vence) VALUES (?1, ?2)').bind(await huella('vinculo:' + codigo), vence)]);
-    return json({ enlace: url.origin + '/app/#v=' + codigo, vence: vence * 1000 }, 200, h);
+    /* Código corto para iPhone: la app de la pantalla de inicio no comparte nada con Safari, así que se escribe a mano */
+    const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', bytes = crypto.getRandomValues(new Uint8Array(8));
+    const corto = [...bytes].map(x => LETRAS[x % LETRAS.length]).join('');
+    await env.DB.batch([env.DB.prepare('DELETE FROM vinculos WHERE vence < ?1').bind(ahora()), env.DB.prepare('INSERT INTO vinculos (huella, vence) VALUES (?1, ?2)').bind(await huella('vinculo:' + codigo), vence), env.DB.prepare('INSERT INTO vinculos (huella, vence) VALUES (?1, ?2)').bind(await huella('vinculo:' + corto), vence)]);
+    return json({ enlace: url.origin + '/app/#v=' + codigo, app: url.origin + '/app/', corto: corto.slice(0, 4) + '-' + corto.slice(4), vence: vence * 1000 }, 200, h);
   }
   if (url.pathname === '/dispositivos' && req.method === 'GET') {
     return json({ dispositivos: (await env.DB.prepare('SELECT id, nombre, creado, ultimo FROM dispositivos ORDER BY id').all()).results || [] }, 200, h);
@@ -719,6 +735,12 @@ async function rutas(req, env, ctx) {
   if (url.pathname.startsWith('/github/')) return github(url, req, env, h);
   if (url.pathname.startsWith('/web/') && req.method === 'POST') return web(url, req, env, h);
   if (url.pathname === '/imagen' && req.method === 'POST') return imagen(req, env, h);
+  if (url.pathname === '/respuesta' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({})); const t = texto(b.texto, 20000), c = texto(b.chat, 60);
+    if (!t || !c) return json({ error: 'Falta la respuesta.' }, 400, h);
+    await env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(c, 'bod', t, texto(b.modelo, 60) || 'laptop', ahora()).run();
+    return json({ ok: true }, 200, h);
+  }
   if (url.pathname === '/habilidad-aprendida' && req.method === 'POST') return habilidadAprendida(req, env, h);
   if (url.pathname === '/bots' && req.method === 'GET') return json({ bots: (await env.DB.prepare('SELECT nombre, titulo, instrucciones FROM bots ORDER BY nombre').all()).results || [] }, 200, h);
   if (url.pathname === '/bots' && req.method === 'POST') {

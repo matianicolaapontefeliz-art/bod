@@ -86,10 +86,12 @@ function alPrograma(msg, espera = 15000) {
 const RUTA_LARGA = /^[A-Za-z]:[\\/]/;
 /* ---------- Acciones: en la laptop (con ventana de permiso) y en GitHub (con botones) ---------- */
 function accionesDe(t) {
-  const lista = [], re = /```[ \t]*(archivo|carpeta|leer|comando|github|web|imagen|bot):[ \t]*([^\n`]*)(?:\n([\s\S]*?))?\n?```/gi; let m;
+  const lista = [], re = /```[ \t]*(archivo|carpeta|leer|comando|github|web|imagen|bot|agente):[ \t]*([^\n`]*)(?:\n([\s\S]*?))?\n?```/gi; let m;
   while ((m = re.exec(t))) {
     const tipo = m[1].toLowerCase(), cab = m[2].trim(), cuerpo = m[3] || '';
-    if (tipo === 'bot') {
+    if (tipo === 'agente') {
+      const n = cab.toLowerCase().split(/\s+/)[0], q = (cab.split(/\s+/).slice(1).join(' ') + '\n' + cuerpo).trim(); if (LAPTOP.includes(n) && q) lista.push({ donde: 'agente', nombre: n, q });
+    } else if (tipo === 'bot') {
       const bm = cab.match(/^(\S+)\s*(.*)$/); if (bm && cuerpo.trim()) lista.push({ donde: 'bot', nombre: bm[1], titulo: bm[2] || bm[1], instrucciones: cuerpo.trim() });
     } else if (tipo === 'imagen') {
       const im = cab.match(/^(logo|foto|comercial|libre)\b\s*(.*)$/i);
@@ -135,9 +137,44 @@ function preguntar(texto, opciones) {
   });
 }
 const corto = (t, n = 3000) => (t = String(t ?? '')).length > n ? t.slice(0, n) + '\n…(recortado)' : t;
+/* ---------- Mentes de la laptop: Google Antigravity y Hermes Agent (solo en el programa de la laptop) ---------- */
+const LAPTOP = ['antigravity', 'hermes'], NOMBRE_MENTE = { antigravity: 'Google Antigravity', hermes: 'Hermes Agent' };
+let mentesLaptop = null;
+async function cualesLaptop() {
+  if (!HOST) return [];
+  if (!mentesLaptop) { const r = await alPrograma({ tipo: 'mentes' }, 5000); mentesLaptop = r.ok ? LAPTOP.filter(n => r.mentes && r.mentes[n]) : []; }
+  return mentesLaptop;
+}
+async function preguntarLaptop(nombre, pregunta) {
+  ponerEstado('le pregunto a ' + NOMBRE_MENTE[nombre] + '…');
+  const r = await alPrograma({ tipo: 'mente', nombre, pregunta: pregunta.slice(0, 24000) }, 6 * 60000);
+  if (!r.ok) throw new Error(NOMBRE_MENTE[nombre] + ': ' + (r.error || 'no respondió'));
+  const t = (r.texto || '').replace(/^\s*(jetski|agy):.*$/gim, '').split(/\n\s*\n/).filter(p => !/plan\.md|antigravity-cli[\\/]brain/i.test(p)).join('\n\n').trim();
+  if (!t) throw new Error(NOMBRE_MENTE[nombre] + ' no dijo nada.');
+  return t;
+}
+/* Arma todo lo que Bod sabe (memorias, habilidades, conversación) en un solo texto y se lo pasa a una mente de la laptop */
+async function respuestaLaptop(texto, historial, op, orden) {
+  const j = await apiJson('/chat', { chat: estado.chat, mensaje: texto, historial, dispositivo: 'pc', bot: estado.bot || '', habilidad: estado.habilidad || '', autonomo: op.autonomo || null, soloContexto: true, reintento: true });
+  const sis = j.contexto[0].content, charla = j.contexto.slice(1).map(m => (m.role === 'user' ? 'Matías: ' : 'Bod: ') + m.content).join('\n\n');
+  const sisCorto = sis.length > 14000 ? sis.slice(0, 7000) + '\n[…]\n' + sis.slice(-7000) : sis;
+  const pregunta = 'Actúa como Asistente Bod. Estas son tus instrucciones y lo que recuerdas:\n<bod>\n' + sisCorto + '\n</bod>\n\nConversación (responde SOLO al último mensaje de Matías, en español, como Bod; no uses herramientas, solo responde):\n' + charla.slice(-(22000 - sisCorto.length));
+  let ultimo;
+  for (const n of orden) {
+    try { const t = await preguntarLaptop(n, pregunta); await apiJson('/respuesta', { chat: estado.chat, texto: t, modelo: 'laptop/' + n }).catch(() => {}); return { texto: t, modelo: 'laptop/' + n, habil: j.habilidad || '' }; }
+    catch (e) { ultimo = e; }
+  }
+  throw ultimo || new Error('Ninguna mente de la laptop respondió.');
+}
 async function hacerAcciones(t) {
   const lista = accionesDe(t); if (!lista.length) return null;
   const pc = lista.filter(a => a.donde === 'pc'), gh = lista.filter(a => a.donde === 'github'), res = [];
+  for (const a of lista.filter(a => a.donde === 'agente').slice(0, 2)) {
+    if (!(await cualesLaptop()).includes(a.nombre)) { res.push('• agente:' + a.nombre + ': no está disponible aquí (solo en el programa de la laptop)'); continue; }
+    decir('Le pregunto a ' + NOMBRE_MENTE[a.nombre] + '…');
+    try { const t = await preguntarLaptop(a.nombre, a.q); res.push('• agente:' + a.nombre + ' respondió:\n' + t.slice(0, 12000)); }
+    catch (e) { res.push('• agente:' + a.nombre + ': ERROR ' + e.message); }
+  }
   for (const a of lista.filter(a => a.donde === 'bot').slice(0, 3)) {
     try { const j = await apiJson('/bots', { nombre: a.nombre, titulo: a.titulo, instrucciones: a.instrucciones }); decir('Creé el bot «' + a.titulo + '». Úsalo con /bot ' + j.nombre + ' (y /bot salir para volver a Bod).', 'ok'); res.push('• bot ' + j.nombre + ': creado'); }
     catch (e) { decir('No pude crear el bot: ' + mensajeError(e), 'err'); res.push('• bot ' + a.nombre + ': ERROR ' + e.message); }
@@ -252,7 +289,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 function formatear(t) {
   const partes = String(t).split(/```/);
   return partes.map((p, i) => {
-    if (i % 2) { const m = p.match(/^([^\n`]*)\n?([\s\S]*)$/); const len = m[1].trim(), ic = { archivo: '📄 ', carpeta: '📁 ', leer: '👁 ', comando: '▶ ', github: '⎇ ', web: '🌐 ', imagen: '🖼 ', bot: '🤖 ' }, tm = len.match(/^(archivo|carpeta|leer|comando|github|web|imagen|bot):\s*(.*)$/i); return `<pre><span class="len">${esc(tm ? ic[tm[1].toLowerCase()] + (/github|web|imagen|bot/i.test(tm[1]) ? tm[1].toLowerCase() + ' ' : '') + tm[2] : len)}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; }
+    if (i % 2) { const m = p.match(/^([^\n`]*)\n?([\s\S]*)$/); const len = m[1].trim(), ic = { archivo: '📄 ', carpeta: '📁 ', leer: '👁 ', comando: '▶ ', github: '⎇ ', web: '🌐 ', imagen: '🖼 ', bot: '🤖 ', agente: '🧠 ' }, tm = len.match(/^(archivo|carpeta|leer|comando|github|web|imagen|bot|agente):\s*(.*)$/i); return `<pre><span class="len">${esc(tm ? ic[tm[1].toLowerCase()] + (/github|web|imagen|bot|agente/i.test(tm[1]) ? tm[1].toLowerCase() + ' ' : '') + tm[2] : len)}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; }
     return esc(p).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)/g, '$1<i>$2</i>').replace(/^#{1,4}\s+(.+)$/gm, '<h>$1</h>');
   }).join('');
 }
@@ -304,6 +341,9 @@ async function conversar(texto, op = {}) {
   ocupado = true; ponerEstado('pensando…');
   const ctl = new AbortController(); parar = () => ctl.abort();
   try {
+    const deLaptop = async (orden) => { const x = await respuestaLaptop(texto, historial, op, orden); todo = x.texto; modelo = x.modelo; habil = x.habil; d.innerHTML = formatear(todo); };
+    if (HOST && LAPTOP.includes(estado.mente) && (await cualesLaptop()).includes(estado.mente)) await deLaptop([estado.mente, ...LAPTOP.filter(n => n !== estado.mente)]);
+    else try {
     const r = await fetch(CFG.servidor.replace(/\/+$/, '') + '/chat', { method: 'POST', signal: ctl.signal, headers: { Authorization: 'Bearer ' + CFG.clave, 'Content-Type': 'application/json' }, body: JSON.stringify({ chat: estado.chat, mensaje: texto, historial, dispositivo: HOST ? 'pc' : 'telefono', mente: estado.mente || '', bot: estado.bot || '', habilidad: estado.habilidad || '', autonomo: op.autonomo || null }) });
     if (!r.ok) { const j = await r.json().catch(() => ({})); const e = new Error(j.error || 'Error ' + r.status); e.datos = j; throw e; }
     modelo = r.headers.get('X-Bod-Modelo') || ''; memorias = r.headers.get('X-Bod-Memorias') || ''; habil = r.headers.get('X-Bod-Habilidad') || '';
@@ -315,6 +355,14 @@ async function conversar(texto, op = {}) {
         for (const l of ls) { if (!l.startsWith('data:')) continue; try { const j = JSON.parse(l.slice(5)); if (j.t) { todo += j.t; d.innerHTML = formatear(todo); abajo(); } } catch (e) {} }
       }
     } else { const j = await r.json(); todo = j.texto || ''; modelo = j.modelo || modelo; memorias = (j.memorias || []).join(','); habil = j.habilidad || habil; d.innerHTML = formatear(todo); }
+    if (!todo.trim()) throw new Error('vacío');
+    } catch (e) {
+      /* Si las mentes de internet fallan, en la laptop le pregunto a Antigravity o a Hermes */
+      const hay = e.name === 'AbortError' ? [] : await cualesLaptop();
+      if (!hay.length) throw e;
+      decir('Mis mentes de internet no pudieron (' + mensajeError(e) + '). Le pregunto a ' + NOMBRE_MENTE[hay[0]] + ' en la laptop…');
+      todo = ''; await deLaptop(hay);
+    }
     if (!todo.trim()) throw new Error('Bod no respondió nada. Intenta otra vez.');
     const meta = [estado.bot ? 'bot: ' + estado.bot : '', modelo.split('/').pop(), habil ? 'habilidad: ' + habil : '', memorias ? 'usé ' + memorias.split(',').length + ' recuerdo(s)' : ''].filter(Boolean).join(' · ');
     estado.msgs.push({ de: 'bod', texto: todo, t: Date.now(), meta }); guardar();
@@ -380,7 +428,7 @@ const AYUDA = `Comandos:
   (en la laptop puedo crear carpetas, escribir archivos, leer e instalar cosas: siempre te pido permiso)
   /github             tus repositorios de GitHub (puedo programar en ellos con tu permiso)
   /imagen <idea>      hago una imagen (también /logo, /foto, /comercial)
-  /mente [nombre]     quién piensa: auto (cada una lo suyo), deepseek, chatgpt, gemini o cloudflare
+  /mente [nombre]     quién piensa: auto, deepseek, chatgpt, gemini, cloudflare; en la laptop también antigravity o hermes
   /bots               mis bots (asistentes con su propia tarea, como los GPTs)
   /bot crear <nombre>: <qué hace>   ·   /bot <nombre>   ·   /bot salir   ·   /bot borrar <nombre>
   /tarea <hora> <qué hago>   tarea diaria, por ejemplo: /tarea 8 dame una idea de proyecto
@@ -492,10 +540,11 @@ async function comando(t) {
   if (['imagen', 'foto', 'logo', 'comercial', 'dibuja'].includes(cmd)) return arg ? crearImagen(arg, { imagen: 'libre', dibuja: 'libre' }[cmd] || cmd) : decir('Dime qué hago: /' + cmd + ' un robot amable', 'err');
   if (cmd === 'mente' || cmd === 'mentes') {
     const n = { chatgpt: 'openai', gpt: 'openai' }[arg.toLowerCase()] || arg.toLowerCase();
+    if (LAPTOP.includes(n)) { if (!(await cualesLaptop()).includes(n)) return decir(NOMBRE_MENTE[n] + ' solo funciona en el programa de la laptop (y tiene que estar instalado).', 'err'); estado.mente = n; guardar(); return decir('Listo: ' + NOMBRE_MENTE[n] + ' piensa primero, aquí en la laptop. /mente auto para volver a las de internet.', 'ok'); }
     if (['deepseek', 'gemini', 'cloudflare', 'openai'].includes(n)) { estado.mente = n; guardar(); return decir('Listo: ' + n + ' piensa primero (si falla, ayudan las otras). /mente auto para repartir el trabajo.', 'ok'); }
     if (n === 'auto' || n === 'todas') { estado.mente = ''; guardar(); return decir('Listo: cada mente hace lo que mejor sabe. DeepSeek programa y crea, Gemini conversa y explica, Cloudflare ayuda si alguna falla.', 'ok'); }
     try { const j = await apiJson('/estado'); const m = j.mentes || {};
-      decir('Mis mentes:\n  cloudflare  ' + (m.cloudflare ? 'conectada (gratis)' : '—') + '\n  gemini      ' + (m.gemini ? 'conectada (gratis)' : 'sin conectar') + '\n  deepseek    ' + (m.deepseek ? 'conectada (de pago, muy barata)' : 'sin conectar') + '\n  chatgpt     ' + (m.openai ? 'conectada (de pago)' : 'sin conectar') + '\nAhora: ' + (estado.mente ? estado.mente + ' primero' : 'auto: DeepSeek programa y crea, Gemini conversa y explica, Cloudflare de respaldo') + '.\nCambiar: /mente auto | deepseek | chatgpt | gemini | cloudflare');
+      decir('Mis mentes:\n  cloudflare  ' + (m.cloudflare ? 'conectada (gratis)' : '—') + '\n  gemini      ' + (m.gemini ? 'conectada (gratis)' : 'sin conectar') + '\n  deepseek    ' + (m.deepseek ? 'conectada (de pago, muy barata)' : 'sin conectar') + '\n  chatgpt     ' + (m.openai ? 'conectada (de pago)' : 'sin conectar') + (await cualesLaptop()).map(n => '\n  ' + n.padEnd(12) + 'en la laptop (' + NOMBRE_MENTE[n] + ')').join('') + '\nAhora: ' + (estado.mente ? estado.mente + ' primero' : 'auto: DeepSeek programa y crea, Gemini conversa y explica, Cloudflare de respaldo') + '.\nCambiar: /mente auto | deepseek | chatgpt | gemini | cloudflare' + (HOST ? ' | antigravity | hermes' : ''));
     } catch (e) { decir(mensajeError(e), 'err'); } return;
   }
   if (cmd === 'github') {
@@ -561,6 +610,7 @@ caja.addEventListener('keydown', e => {
   e.preventDefault();
   const t = caja.value.trim(); if (!t || ocupado) return;
   historialEntradas.push(t); posHist = -1; caja.value = ''; ajustar();
+  if (ES_MOVIL && /^[A-Za-z2-9]{4}[\s-]?[A-Za-z2-9]{4}$/.test(t) && (!CFG.clave || !CFG.servidor)) { linea('yo', esc(t)); return vincularSiHaceFalta(t); }
   if (t.startsWith('/')) { linea('yo', esc(t)); comando(t); return; }
   const ens = t.match(/^(?:bod[,:]?\s+)?(?:aprende(?:te)?|recuerda|no olvides|memoriza|guarda)(?:\s+que|\s*:)\s*([\s\S]+)$/i);
   if (ens) { linea('yo', esc(t)); estado.msgs.push({ de: 'yo', texto: t, t: Date.now() }); return aprender(ens[1].trim()); }
@@ -601,7 +651,8 @@ async function conectarTelefono() {
     const l = decir('Escanea este código con la cámara del teléfono. Sirve UNA sola vez y vence en 10 minutos:', 'ok');
     const caja_ = document.createElement('div'); caja_.className = 'qr'; caja_.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 3, alt: 'Código QR para conectar el teléfono' }); l.after(caja_);
     caja_.after(botones([['copiar enlace', () => { navigator.clipboard.writeText(j.enlace); decir('Enlace copiado. Pégatelo en WhatsApp y ábrelo en el teléfono (antes de 10 minutos).', 'ok'); }]]));
-    decir('Cuando se abra en el teléfono:\n  • Android (Chrome): toca «Instalar app», o el menú ⋮ → «Instalar aplicación».\n  • iPhone (Safari): toca Compartir □↑ → «Agregar a pantalla de inicio».\nAsí te queda el ícono de Bod como una app más. Para ver o quitar teléfonos: /dispositivos');
+    decir('Android (Chrome): escanea el código y toca «Instalar app» (o el menú ⋮ → «Instalar aplicación»).');
+    decir('iPhone:\n  1. Escanea el código: se abre en Safari.\n  2. Toca Compartir □↑ → «Agregar a pantalla de inicio» → Agregar.\n  3. Abre Bod desde el ícono nuevo y escribe este código:   ' + j.corto + '\n(En iPhone la app del ícono no ve lo que hiciste en Safari: por eso el código. También vence en 10 minutos y sirve una vez.)\nPara ver o quitar teléfonos: /dispositivos', 'ok');
     abajo();
   } catch (e) { decir(mensajeError(e), 'err'); }
 }
@@ -620,9 +671,9 @@ function nombreAparato() {
   const m = u.match(/Android[^;)]*;\s*([^;)]+?)\s*(Build|\))/i); if (m && !/^(K|wv)$/.test(m[1])) return m[1].slice(0, 40);
   return /Android/i.test(u) ? 'Teléfono Android' : 'Navegador';
 }
-async function vincularSiHaceFalta() {
-  const m = ES_MOVIL && location.hash.match(/[#&]v=([\w-]{16,})/); if (!m) return;
-  history.replaceState(null, '', location.pathname); /* el código no se queda en la dirección */
+async function vincularSiHaceFalta(codigoEscrito) {
+  const m = codigoEscrito ? [0, codigoEscrito] : ES_MOVIL && location.hash.match(/[#&]v=([\w-]{16,})/); if (!m) return;
+  if (!codigoEscrito) history.replaceState(null, '', location.pathname); /* el código no se queda en la dirección */
   try {
     const r = await fetch(location.origin + '/vincular/usar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo: m[1], nombre: nombreAparato() }) });
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No pude conectar este teléfono.');
@@ -636,7 +687,7 @@ if (ES_MOVIL && innerWidth < 640) caja.placeholder = 'Escríbele a Bod…';
 pintarTodo(); ponerEstado(); if (!ES_MOVIL) caja.focus();
 (async () => {
   await cargarVersion(); await vincularSiHaceFalta();
-  if (!CFG.servidor || !CFG.clave) return decir(ES_MOVIL ? 'Este teléfono todavía no está conectado. En la computadora abre Asistente Bod y escribe /telefono: te sale un código QR para escanear con la cámara del teléfono.' : 'Falta la configuración del servidor. Vuelve a correr construir.ps1.', 'err');
+  if (!CFG.servidor || !CFG.clave) return decir(ES_MOVIL ? 'Este teléfono todavía no está conectado. En la computadora abre Asistente Bod y escribe /telefono: te sale un código QR' + (/iPhone|iPad/i.test(navigator.userAgent) ? ' y un código de 8 letras. Escribe aquí ese código (por ejemplo ABCD-EFGH).' : ' para escanear con la cámara del teléfono.') : 'Falta la configuración del servidor. Vuelve a correr construir.ps1.', 'err');
   novedadesDiario(); avisosTareas();
 })();
 </script>

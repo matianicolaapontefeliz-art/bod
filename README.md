@@ -51,7 +51,18 @@ Además guarda todas las conversaciones: con suficientes, se puede **entrenar un
   - **tareas programadas** cada día a una hora (`/tarea 8 …`), que corre el servidor cada hora aunque Bod esté cerrado;
   - **buscar en conversaciones viejas** (`/historial`), **`/otra`** y **`/deshacer`**.
 
+## Mentes en la laptop: Google Antigravity y Hermes Agent
+
+Solo en el programa de la laptop. Bod arma lo que sabe (memorias, conversación) y se lo pregunta a:
+- **Google Antigravity** (`agy -p … --mode plan`, sesión con tu cuenta de Google): no puede cambiar archivos ni ejecutar comandos.
+- **Hermes Agent** (`hermes -t web -z …`, con la clave gratis de Gemini): solo herramientas de internet.
+
+`/mente antigravity` o `/mente hermes` para que piensen primero. Si las mentes de internet fallan, Bod les pregunta solo. Bod también puede consultarlos con un bloque `agente:antigravity` o `agente:hermes`.
+
 ## En el teléfono
+
+En iPhone: escanea el QR de `/telefono`, en Safari toca Compartir → «Agregar a pantalla de inicio», abre el ícono y escribe el código de 8 letras.
+
 
 Bod también se instala en el teléfono como una app (Android y iPhone):
 
