@@ -1038,7 +1038,8 @@ const fria = clave => (enfriadas.get(clave) || 0) > Date.now();
 /* ---------- Cupos (la «batería»): cuánto le queda hoy a cada mente gratis ----------
    Groq dice el número exacto en sus cabeceras (100 al día por modelo, se recarga poco a poco).
    Gemini y OpenRouter no lo dicen: se estima con lo usado hoy, y un 429 los marca como agotados hasta mañana. */
-const LIMITE_DIA = { gemini: 1000, openrouter: 50 };
+/* Z.ai no publica su límite diario (solo «1 petición a la vez»): se cuenta una estimación prudente de 200 al día */
+const LIMITE_DIA = { gemini: 1000, openrouter: 50, zai: 200 };
 const cupos = new Map(), cuposPorGuardar = new Set(); let cuposLeidos = 0;
 function anotarCupo(clave, lim, resto, agotado) { cupos.set(clave, agotado ? { agotado: true, dia: diaHoy(), t: ahora() } : { lim, resto, t: ahora() }); cuposPorGuardar.add(clave); }
 function restoAhora(clave) {
@@ -1519,7 +1520,7 @@ async function bateria(env) {
     const c = cupos.get('groq/' + m), lim = c && c.lim || 100, r = restoAhora('groq/' + m);
     mentes.push({ mente: 'groq', nombre: 'Groq · ' + m.split('/').pop(), papel: 'habla contigo (el más rápido)', limite: lim, resto: Math.floor(r === null ? lim : r), exacto: r !== null });
   }
-  for (const [k, nombre, papel] of [['gemini', 'Gemini', 'trabajo de fondo y respaldo'], ['openrouter', 'OpenRouter (gratis)', 'trabajo de fondo y respaldo']]) {
+  for (const [k, nombre, papel] of [['gemini', 'Gemini', 'trabajo de fondo y respaldo'], ['openrouter', 'OpenRouter (gratis)', 'trabajo de fondo y respaldo'], ['zai', 'Z.ai · GLM Flash (gratis)', 'apoyo para estudiar (lento, límite sin publicar)']]) {
     if (!ps[k] || !ps[k].modelos.length) continue;
     const lim = LIMITE_DIA[k], r = ps[k].modelos.every(m => restoAhora(k + '/' + m) === 0) ? 0 : restoAhora(k);
     mentes.push({ mente: k, nombre, papel, limite: lim, resto: r === 0 ? 0 : Math.max(0, lim - (usado[k] || 0)), exacto: false });
