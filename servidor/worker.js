@@ -1824,26 +1824,28 @@ export default {
   },
   /* Una vez al día (ver [triggers] en wrangler.toml): Bod estudia solo */
   async scheduled(evento, env, ctx) {
-    /* El reloj suena cada 10 minutos. Las tareas programadas y el estudio diario siguen una vez por hora (en el minuto 0) */
-    const cuando = new Date(evento.scheduledTime), enPunto = cuando.getUTCMinutes() < 10;
+    /* El reloj suena cada minuto. Las tareas programadas y el estudio diario siguen una vez por hora (en el minuto 0) */
+    const cuando = new Date(evento.scheduledTime), enPunto = cuando.getUTCMinutes() === 0;
     if (enPunto) ctx.waitUntil(hacerTareas(env).then(n => n && console.log('tareas', n), e => console.log('tareas falló', e.message)));
     /* Cada hora: un rato con Luz (él decide si conversan o estudian), mientras a Gemini le quede más de la reserva para Matías */
     /* 3 de cada 4 horas: una lección de páginas web con una página real de internet; la otra, Bod elige (conversar o repasar lo que le salió mal) */
-    /* Estudian SIN PARAR: una clase del curso cada 10 minutos mientras quede cupo de estudio (1 de cada 6 es libre: Bod repasa lo que le salió mal o conversa) */
-    const libre = (cuando.getUTCHours() * 6 + Math.floor(cuando.getUTCMinutes() / 10)) % 6 === 5;
+    /* Estudian SIN PARAR: en cuanto termina una clase empieza la siguiente (el reloj revisa cada minuto), mientras quede cupo de estudio */
     ctx.waitUntil(planParaLuz(env).then(async plan => {
       if (!plan) return console.log('luz descansa: sin cupo de Gemini ni de Cloudflare para estudiar');
       /* que no se encimen dos clases (si una tarda mucho, la siguiente espera) */
       const ocupada = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'luz_clase'").first();
       if (ocupada && ahora() - (+ocupada.valor || 0) < 480) return console.log('luz: todavía en clase');
       await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('luz_clase', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(String(ahora())).run();
+      try {
+      /* 1 de cada 6 clases es libre: Bod repasa lo que le salió mal o conversa con Luz */
+      const libre = (((await env.DB.prepare('SELECT COUNT(*) n FROM charlas').first()) || {}).n || 0) % 6 === 5;
       const l = libre ? {} : await leccionEscuela(env);
       const r = await charlaConLuz(env, libre ? { plan } : { plan, modo: 'estudiar', tema: l.tema, ejemplo: l.ejemplo, turnos: 4 });
       await anotarCfLuz(env, plan);
       if (!libre) await avanzarEscuela(env, l, r.nota);
       console.log('luz', r.modo, r.tema, 'cloudflare', plan.gasto.cf, 'neuronas');
       try { const p = await practicarLeccion(env, r, l.tipo); if (p) console.log('práctica lista', p.carpeta, p.modelo, p.letras); } catch (e) { console.log('práctica falló', e.message); }
-      await env.DB.prepare("UPDATE ajustes SET valor = '0' WHERE clave = 'luz_clase'").run();
+      } finally { await env.DB.prepare("UPDATE ajustes SET valor = '0' WHERE clave = 'luz_clase'").run(); }
     }).catch(e => console.log('luz falló', e.message)));
     if (enPunto && cuando.getUTCHours() === 7) ctx.waitUntil(estudiar(env).then(r => console.log('estudio', r.tema, r.guardado), e => console.log('estudio falló', e.message)));
   },

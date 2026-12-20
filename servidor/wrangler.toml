@@ -37,7 +37,7 @@ fallthrough = true
 
 # Cada hora: tareas programadas; a las 07:00 UTC (3:00 a. m. en RD) también el estudio diario
 [triggers]
-crons = ["*/10 * * * *"]
+crons = ["* * * * *"]
 
 # La versión para teléfono (app instalable) se sirve en /app/ — la arma preparar.mjs antes de publicar
 [build]
