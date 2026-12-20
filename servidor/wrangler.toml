@@ -1,0 +1,22 @@
+# Servidor de Asistente Bod (Cloudflare Worker). Se sube con:  npx wrangler deploy
+# La clave (CLAVE_BOD) NO va aquí: se guarda aparte con  npx wrangler secret put CLAVE_BOD
+name = "asistente-bod"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+# La memoria de Bod
+[[d1_databases]]
+binding = "DB"
+database_name = "asistente-bod"
+database_id = "709eda25-8726-421d-9722-16b068b4524d"
+
+# El cerebro: IA gratis de Cloudflare
+[ai]
+binding = "AI"
+
+[vars]
+# Modelos en orden: si el primero falla, prueba el siguiente
+MODELOS = "@cf/qwen/qwen3.8-27b,@cf/openai/gpt-oss-120b,@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/zai-org/glm-4.7-flash"
+
+[observability]
+enabled = true

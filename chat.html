@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asistente Bod</title>
+<style>
+  :root { --fondo: #0c0c0c; --texto: #d4d4d4; --blanco: #f5f5f5; --gris: #7a7a7a; --linea: #262626; --verde: #7fbf7f; --rojo: #e06c6c; --amarillo: #e5c07b; --azul: #7fb2e5;
+    --letra: 'Cascadia Mono', 'Cascadia Code', Consolas, 'Lucida Console', 'Courier New', monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fondo); color: var(--texto); font: 14.5px/1.55 var(--letra); }
+  body { display: flex; flex-direction: column; }
+  ::selection { background: #3a3a3a; color: #fff; }
+  ::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { background: #333; } ::-webkit-scrollbar-track { background: transparent; }
+  #lista { flex: 1; overflow-y: auto; padding: 14px 22px 8px; }
+  .banner { color: var(--gris); white-space: pre; font-size: 13px; line-height: 1.35; margin-bottom: 10px; }
+  .m { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .yo { color: var(--blanco); } .yo::before { content: '> '; color: var(--verde); font-weight: 700; }
+  .bod::before { content: 'bod> '; color: var(--gris); }
+  .sis { color: var(--gris); } .sis::before { content: '· '; }
+  .ok { color: var(--verde); } .ok::before { content: '✓ '; }
+  .err { color: var(--rojo); } .err::before { content: 'bod> '; color: var(--rojo); }
+  .bod pre { background: #141414; border: 1px solid var(--linea); padding: 10px 12px; margin: 6px 0; overflow-x: auto; white-space: pre; color: #e8e8e8; position: relative; }
+  .bod pre .len { position: absolute; top: 2px; right: 8px; color: var(--gris); font-size: 11px; }
+  .bod pre button { position: absolute; bottom: 4px; right: 6px; background: none; border: 0; color: var(--amarillo); font: 12px var(--letra); cursor: pointer; }
+  .bod pre button::before { content: '['; color: var(--gris); } .bod pre button::after { content: ']'; color: var(--gris); }
+  .bod code { color: var(--amarillo); } .bod pre code { color: inherit; }
+  .bod b { color: var(--blanco); } .bod h { display: block; color: var(--blanco); font-weight: 700; margin-top: 4px; }
+  .cursor::after { content: '▌'; color: var(--blanco); margin-left: 2px; animation: parpadeo 1s steps(1) infinite; }
+  @keyframes parpadeo { 50% { opacity: 0; } }
+  .meta { color: var(--gris); font-size: 12px; margin: -8px 0 12px; }
+  #pie { border-top: 1px solid var(--linea); padding: 8px 22px 10px; display: flex; gap: 10px; align-items: flex-start; }
+  #pie::before { content: '>'; color: var(--verde); font-weight: 700; line-height: 1.55; padding-top: 2px; }
+  #caja { flex: 1; background: none; border: 0; outline: 0; resize: none; color: var(--blanco); caret-color: var(--blanco); font: inherit; padding: 2px 0; max-height: 40vh; min-height: 24px; }
+  #caja::placeholder { color: var(--gris); }
+  #estado { color: var(--gris); font-size: 12px; padding: 0 22px 6px; display: flex; justify-content: space-between; }
+  #archivos { display: none; }
+</style>
+</head>
+<body>
+<div id="lista" role="log" aria-live="polite"></div>
+<div id="pie"><textarea id="caja" rows="1" placeholder="Escríbele a Bod… (/ayuda para ver los comandos)" autocomplete="off" spellcheck="false" aria-label="Mensaje para Bod"></textarea></div>
+<div id="estado"><span id="estIzq"></span><span id="estDer"></span></div>
+<input type="file" id="archivos" multiple>
+<script>
+/* Asistente Bod: el chat. Habla con su servidor (Cloudflare) que tiene el cerebro y la memoria. */
+'use strict';
+const CFG = window.BOD_CONFIG || {};
+const $ = s => document.querySelector(s);
+const lista = $('#lista'), caja = $('#caja');
+const GUARDADO = 'bod-chat-v1';
+let estado = (() => { try { return JSON.parse(localStorage.getItem(GUARDADO)) || null; } catch (e) { return null; } })() || { chat: nuevoId(), msgs: [], desdeRepaso: 0 };
+let ocupado = false, parar = null;
+const historialEntradas = []; let posHist = -1;
+
+function nuevoId() { return new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '') + '-' + Math.random().toString(36).slice(2, 6); }
+function guardar() { estado.msgs = estado.msgs.slice(-200); try { localStorage.setItem(GUARDADO, JSON.stringify(estado)); } catch (e) {} }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* Formato sencillo: bloques de código ```, `código`, **negrita**, títulos # */
+function formatear(t) {
+  const partes = String(t).split(/```/);
+  return partes.map((p, i) => {
+    if (i % 2) { const m = p.match(/^([\w+#.-]*)\n?([\s\S]*)$/); return `<pre><span class="len">${esc(m[1] || '')}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; }
+    return esc(p).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/^#{1,4}\s+(.+)$/gm, '<h>$1</h>');
+  }).join('');
+}
+window.copiar = b => { navigator.clipboard.writeText(b.parentElement.querySelector('code').textContent); b.textContent = 'copiado'; setTimeout(() => b.textContent = 'copiar', 1200); };
+
+function abajo() { lista.scrollTop = lista.scrollHeight; }
+function linea(clase, html, meta) {
+  const d = document.createElement('div'); d.className = 'm ' + clase; d.innerHTML = html; lista.appendChild(d);
+  if (meta) { const x = document.createElement('div'); x.className = 'meta'; x.textContent = meta; lista.appendChild(x); }
+  abajo(); return d;
+}
+const decir = (t, clase = 'sis') => linea(clase, clase === 'bod' ? formatear(t) : esc(t));
+
+function pintarTodo() {
+  lista.innerHTML = `<div class="banner">┌──────────────────────────────────────────────┐
+│  ASISTENTE BOD                               │
+│  Aprendo contigo cada día: software, crear   │
+│  y todo lo que me enseñes.                   │
+│  /ayuda para ver los comandos                │
+└──────────────────────────────────────────────┘</div>`;
+  for (const m of estado.msgs) m.de === 'yo' ? linea('yo', esc(m.texto)) : linea(m.de === 'bod' ? 'bod' : m.de, m.de === 'bod' ? formatear(m.texto) : esc(m.texto), m.meta);
+  if (!estado.msgs.length) decir(saludo() + ' ¿Qué vamos a aprender o crear hoy?', 'bod');
+}
+function saludo() { const h = new Date().getHours(); return h < 12 ? '¡Buenos días, Matías!' : h < 19 ? '¡Buenas tardes, Matías!' : '¡Buenas noches, Matías!'; }
+
+/* ---------- Servidor ---------- */
+async function api(ruta, datos, metodo) {
+  if (!CFG.servidor || !CFG.clave) throw new Error('Falta la configuración del servidor (config.json). Vuelve a correr construir.ps1.');
+  const r = await fetch(CFG.servidor.replace(/\/+$/, '') + ruta, { method: metodo || (datos ? 'POST' : 'GET'), headers: { Authorization: 'Bearer ' + CFG.clave, ...(datos ? { 'Content-Type': 'application/json' } : {}) }, body: datos ? JSON.stringify(datos) : undefined, keepalive: ruta === '/reflexionar' });
+  return r;
+}
+async function apiJson(ruta, datos, metodo) {
+  const r = await api(ruta, datos, metodo); const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || 'Error ' + r.status); e.datos = j; throw e; }
+  return j;
+}
+function mensajeError(e) {
+  if (e.datos && e.datos.vuelve) return e.message + ' Vuelve a las ' + new Date(e.datos.vuelve).toLocaleTimeString('es-DO', { hour: 'numeric', minute: '2-digit' }) + ' (hora de esta computadora). Mientras tanto puedo aprender: usa /aprende o /leer.';
+  if (/Failed to fetch|NetworkError/i.test(e.message)) return 'No me pude conectar. Revisa el internet.';
+  return e.message;
+}
+
+/* ---------- Conversar ---------- */
+async function conversar(texto) {
+  const historial = estado.msgs.filter(m => m.de === 'yo' || m.de === 'bod').slice(-12).map(m => ({ rol: m.de, texto: m.texto }));
+  estado.msgs.push({ de: 'yo', texto, t: Date.now() }); guardar(); linea('yo', esc(texto));
+  const d = linea('bod cursor', ''); let todo = '', modelo = '', memorias = '';
+  ocupado = true; ponerEstado('pensando…');
+  const ctl = new AbortController(); parar = () => ctl.abort();
+  try {
+    const r = await fetch(CFG.servidor.replace(/\/+$/, '') + '/chat', { method: 'POST', signal: ctl.signal, headers: { Authorization: 'Bearer ' + CFG.clave, 'Content-Type': 'application/json' }, body: JSON.stringify({ chat: estado.chat, mensaje: texto, historial }) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); const e = new Error(j.error || 'Error ' + r.status); e.datos = j; throw e; }
+    modelo = r.headers.get('X-Bod-Modelo') || ''; memorias = r.headers.get('X-Bod-Memorias') || '';
+    if ((r.headers.get('Content-Type') || '').includes('event-stream')) {
+      const lector = r.body.getReader(), dec = new TextDecoder(); let resto = '';
+      for (;;) {
+        const { value, done } = await lector.read(); if (done) break;
+        resto += dec.decode(value, { stream: true }); const ls = resto.split('\n'); resto = ls.pop();
+        for (const l of ls) { if (!l.startsWith('data:')) continue; try { const j = JSON.parse(l.slice(5)); if (j.t) { todo += j.t; d.innerHTML = formatear(todo); abajo(); } } catch (e) {} }
+      }
+    } else { const j = await r.json(); todo = j.texto || ''; modelo = j.modelo || modelo; memorias = (j.memorias || []).join(','); d.innerHTML = formatear(todo); }
+    if (!todo.trim()) throw new Error('Bod no respondió nada. Intenta otra vez.');
+    const meta = [modelo.split('/').pop(), memorias ? 'usé ' + memorias.split(',').length + ' recuerdo(s)' : ''].filter(Boolean).join(' · ');
+    estado.msgs.push({ de: 'bod', texto: todo, t: Date.now(), meta }); guardar();
+    d.classList.remove('cursor'); if (meta) { const x = document.createElement('div'); x.className = 'meta'; x.textContent = meta; d.after(x); }
+    if (++estado.desdeRepaso >= 8) repasar(true); /* cada tanto, guarda lo importante de la charla */
+  } catch (e) {
+    d.remove();
+    if (e.name === 'AbortError') { if (todo) { estado.msgs.push({ de: 'bod', texto: todo + ' […]', t: Date.now() }); guardar(); linea('bod', formatear(todo + ' […]')); } decir('Paré.'); }
+    else { const t = mensajeError(e); estado.msgs.push({ de: 'err', texto: t, t: Date.now() }); guardar(); linea('err', esc(t)); }
+  } finally { ocupado = false; parar = null; ponerEstado(); abajo(); }
+}
+
+/* Repasar la conversación y guardar lo que vale la pena recordar */
+async function repasar(callado) {
+  estado.desdeRepaso = 0; guardar();
+  try {
+    const j = await apiJson('/reflexionar', { chat: estado.chat });
+    if (!callado || j.aprendido.length) {
+      const t = j.aprendido.length ? 'De esta conversación aprendí:\n' + j.aprendido.map(a => '  #' + a.id + ' ' + a.texto).join('\n') : 'Nada nuevo que guardar de esta conversación.';
+      estado.msgs.push({ de: 'ok', texto: t, t: Date.now() }); guardar(); decir(t, 'ok');
+    }
+  } catch (e) { if (!callado) decir(mensajeError(e), 'err'); }
+}
+
+/* ---------- Comandos ---------- */
+const AYUDA = `Comandos:
+  /aprende <algo>     me enseñas algo y lo guardo para siempre
+                      (también: «aprende que…», «recuerda que…»)
+  /leer               leo archivos de tu computadora (código, notas, documentos)
+  /leer carpeta       leo una carpeta completa (un proyecto)
+  /leer <dirección>   leo una página web y la guardo
+  /memoria [tema]     lo que sé (todo, o sobre un tema)
+  /olvida <número>    olvido un recuerdo
+  /repasa             guardo ya lo importante de esta conversación
+  /nuevo              chat nuevo (antes guardo lo importante de este)
+  /estado             cuánto sé y cuánto hemos hablado hoy
+  /exportar           bajo todas las conversaciones (sirven para entrenarme)
+  /limpiar            limpio la pantalla
+  /salir              cierro Bod
+Todo lo demás es una conversación normal. Pregúntame de programación, pídeme que cree algo, o enséñame.`;
+
+async function aprender(t) {
+  try { const j = await apiJson('/aprender', { texto: t }); decir('Aprendido y guardado (#' + j.id + '): ' + t, 'ok'); estado.msgs.push({ de: 'ok', texto: 'Aprendido (#' + j.id + '): ' + t, t: Date.now() }); guardar(); }
+  catch (e) { decir(mensajeError(e), 'err'); }
+}
+const TEXTO_EXT = /\.(txt|md|markdown|js|mjs|cjs|ts|tsx|jsx|json|html?|css|scss|py|cs|java|kt|go|rs|rb|php|c|h|cpp|hpp|sql|sh|ps1|bat|yml|yaml|toml|ini|xml|csv|vue|svelte|dart|swift|lua|r)$/i;
+const IGNORAR = /(^|\/)(node_modules|\.git|dist|build|bin|obj|\.next|vendor|__pycache__|\.venv|venv)(\/|$)/;
+async function leerArchivos(archivos) {
+  const ok = [...archivos].filter(f => TEXTO_EXT.test(f.name) && !IGNORAR.test(f.webkitRelativePath || f.name) && f.size < 1500000);
+  const saltados = archivos.length - ok.length;
+  if (!ok.length) return decir('No encontré archivos de texto o código para leer' + (saltados ? ' (salté ' + saltados + ': imágenes, programas o muy grandes).' : '.'), 'err');
+  decir('Leyendo ' + ok.length + ' archivo(s)…');
+  let partes = 0, hechos = 0;
+  for (const f of ok.slice(0, 300)) {
+    try { const t = await f.text(); const j = await apiJson('/aprender', { tipo: 'documento', texto: t, fuente: f.webkitRelativePath || f.name }); partes += j.guardado; hechos++; ponerEstado('leyendo ' + hechos + '/' + Math.min(ok.length, 300)); }
+    catch (e) { decir(f.name + ': ' + mensajeError(e), 'err'); }
+  }
+  ponerEstado();
+  const t = 'Leí ' + hechos + ' archivo(s) y guardé ' + partes + ' pedazos de conocimiento.' + (saltados ? ' Salté ' + saltados + ' que no eran texto.' : '') + (ok.length > 300 ? ' (Solo los primeros 300.)' : '');
+  estado.msgs.push({ de: 'ok', texto: t, t: Date.now() }); guardar(); decir(t, 'ok');
+}
+const inArch = $('#archivos');
+inArch.addEventListener('change', () => { const f = inArch.files; if (f && f.length) leerArchivos(f); inArch.value = ''; inArch.removeAttribute('webkitdirectory'); caja.focus(); });
+
+async function comando(t) {
+  const [c, ...resto] = t.slice(1).split(/\s+/); const arg = t.slice(1 + c.length).trim(), cmd = c.toLowerCase();
+  if (cmd === 'ayuda' || cmd === 'help' || cmd === '?') return decir(AYUDA);
+  if (cmd === 'aprende' || cmd === 'aprender' || cmd === 'recuerda') return arg ? aprender(arg) : decir('Dime qué aprendo: /aprende <algo>', 'err');
+  if (cmd === 'leer' || cmd === 'lee') {
+    if (/^https?:\/\//i.test(arg)) { decir('Leyendo ' + arg + '…'); try { const j = await apiJson('/leer', { url: arg }); const m = 'Leí «' + j.fuente + '» y guardé ' + j.guardado + ' pedazos de conocimiento.'; estado.msgs.push({ de: 'ok', texto: m, t: Date.now() }); guardar(); decir(m, 'ok'); } catch (e) { decir(mensajeError(e), 'err'); } return; }
+    if (/^carpeta|^proyecto/i.test(arg)) inArch.setAttribute('webkitdirectory', ''); else inArch.removeAttribute('webkitdirectory');
+    return inArch.click();
+  }
+  if (cmd === 'memoria' || cmd === 'sabes') {
+    try { const j = await apiJson('/memoria?limite=30' + (arg ? '&q=' + encodeURIComponent(arg) : '')); if (!j.memorias.length) return decir(arg ? 'No sé nada de «' + arg + '» todavía. Enséñame.' : 'Todavía no he aprendido nada. Enséñame con /aprende.');
+      decir((arg ? 'Lo que sé de «' + arg + '»:' : 'Lo último que aprendí:') + '\n' + j.memorias.map(m => '  #' + m.id + ' [' + m.tipo + (m.fuente && m.tipo === 'documento' ? ': ' + m.fuente : '') + '] ' + m.texto.replace(/\s+/g, ' ').slice(0, 220)).join('\n'));
+    } catch (e) { decir(mensajeError(e), 'err'); } return;
+  }
+  if (cmd === 'olvida' || cmd === 'olvidar') {
+    const id = parseInt(arg, 10); if (!id) return decir('Dime el número: /olvida 12 (los números salen en /memoria).', 'err');
+    try { const j = await apiJson('/memoria/' + id, null, 'DELETE'); decir(j.borrado ? 'Olvidé el recuerdo #' + id + '.' : 'No tenía el recuerdo #' + id + '.', j.borrado ? 'ok' : 'err'); } catch (e) { decir(mensajeError(e), 'err'); } return;
+  }
+  if (cmd === 'repasa' || cmd === 'repasar') { decir('Repasando la conversación…'); return repasar(false); }
+  if (cmd === 'nuevo' || cmd === 'nueva') { const tenia = estado.msgs.some(m => m.de === 'yo'); if (tenia) await repasar(true); estado = { chat: nuevoId(), msgs: [], desdeRepaso: 0 }; guardar(); return pintarTodo(); }
+  if (cmd === 'limpiar' || cmd === 'clear' || cmd === 'cls') { estado.msgs = []; guardar(); return pintarTodo(); }
+  if (cmd === 'estado') {
+    try { const j = await apiJson('/estado'); const tipos = Object.fromEntries((j.porTipo || []).map(x => [x.tipo, x.n]));
+      decir(`Sé ${j.memorias} cosas: ${tipos['enseñado'] || 0} que me enseñaste, ${tipos['conversación'] || 0} que aprendí conversando y ${tipos['documento'] || 0} pedazos de documentos.\nHemos hablado ${j.mensajes} mensajes en ${j.chats} conversaciones. Hoy: ${j.hoy.mensajes} de ${j.tope}${j.hoy.sin_ia ? ' (hoy se acabó la IA gratis)' : ''}.\nCerebro: ${j.modelos[0].split('/').pop()} (gratis de Cloudflare).`);
+    } catch (e) { decir(mensajeError(e), 'err'); } return;
+  }
+  if (cmd === 'exportar') {
+    try { const r = await api('/exportar'); if (!r.ok) throw new Error('Error ' + r.status); const b = await r.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'bod-conversaciones.jsonl'; a.click(); decir('Listo: bajé las conversaciones (bod-conversaciones.jsonl). Con muchas de estas se puede entrenar un modelo.', 'ok'); } catch (e) { decir(mensajeError(e), 'err'); } return;
+  }
+  if (cmd === 'salir' || cmd === 'exit' || cmd === 'quit') { if (estado.msgs.some(m => m.de === 'yo')) await repasar(true); return window.close(); }
+  decir('No conozco «/' + c + '». Escribe /ayuda.', 'err');
+}
+
+/* ---------- Escribir ---------- */
+function ponerEstado(t) { $('#estIzq').textContent = t || (ocupado ? '' : 'Enter envía · Shift+Enter nueva línea · Esc para parar'); $('#estDer').textContent = 'Asistente Bod'; }
+function ajustar() { caja.style.height = 'auto'; caja.style.height = Math.min(caja.scrollHeight, innerHeight * 0.4) + 'px'; }
+caja.addEventListener('input', ajustar);
+caja.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && parar) { parar(); return; }
+  if (e.key === 'ArrowUp' && !caja.value.includes('\n') && caja.selectionStart === 0 && historialEntradas.length) { e.preventDefault(); posHist = Math.min(historialEntradas.length - 1, posHist + 1); caja.value = historialEntradas[historialEntradas.length - 1 - posHist]; return; }
+  if (e.key === 'ArrowDown' && posHist >= 0 && !caja.value.includes('\n')) { e.preventDefault(); posHist--; caja.value = posHist >= 0 ? historialEntradas[historialEntradas.length - 1 - posHist] : ''; return; }
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  e.preventDefault();
+  const t = caja.value.trim(); if (!t || ocupado) return;
+  historialEntradas.push(t); posHist = -1; caja.value = ''; ajustar();
+  if (t.startsWith('/')) { linea('yo', esc(t)); comando(t); return; }
+  const ens = t.match(/^(?:bod[,:]?\s+)?(?:aprende(?:te)?|recuerda|no olvides|memoriza|guarda)(?:\s+que|\s*:)\s*([\s\S]+)$/i);
+  if (ens) { linea('yo', esc(t)); estado.msgs.push({ de: 'yo', texto: t, t: Date.now() }); return aprender(ens[1].trim()); }
+  conversar(t);
+});
+addEventListener('click', () => { if (!getSelection().toString()) caja.focus(); });
+addEventListener('beforeunload', () => { if (estado.desdeRepaso >= 2) { try { api('/reflexionar', { chat: estado.chat }); } catch (e) {} } });
+
+pintarTodo(); ponerEstado(); caja.focus();
+if (!CFG.servidor) decir('Falta la configuración del servidor. Vuelve a correr construir.ps1.', 'err');
+</script>
+</body>
+</html>

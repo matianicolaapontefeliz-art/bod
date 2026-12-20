@@ -1,4 +1,4 @@
-# Construye Bod.exe e instala el programa en esta computadora.
+# Construye Asistente Bod (Bod.exe) e instala el programa en esta computadora.
 # No necesita instalar nada: usa el compilador de C# y el motor de Edge (WebView2) que ya trae Windows 10/11.
 # Solo descarga una vez las piezas de WebView2 (unos 10 MB) desde NuGet, el sitio oficial de Microsoft.
 # Uso:  clic derecho > "Ejecutar con PowerShell"   o   pwsh -File construir.ps1
@@ -33,22 +33,27 @@ $salida = Join-Path $obra 'salida'
   /r:"$salida\Microsoft.Web.WebView2.Core.dll" /r:"$salida\Microsoft.Web.WebView2.WinForms.dll" `
   /r:System.Windows.Forms.dll /r:System.Drawing.dll "$origen\Bod.cs"
 if ($LASTEXITCODE) { throw 'No se pudo armar Bod.exe' }
-Copy-Item "$origen\terminal.css", "$origen\terminal.js" $salida -Force
+Copy-Item "$origen\chat.html" $salida -Force
 
 Write-Host '3/4  Instalando en' $destino
 Get-Process Bod -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$destino*" } | Stop-Process -Force
 Start-Sleep -Milliseconds 500
 New-Item -ItemType Directory -Force $destino | Out-Null
+Remove-Item (Join-Path $destino 'terminal.css'), (Join-Path $destino 'terminal.js') -ErrorAction SilentlyContinue
 Copy-Item "$salida\*" $destino -Force
 
 Write-Host '4/4  Accesos directos...'
 $shell = New-Object -ComObject WScript.Shell
 foreach ($carpeta in [Environment]::GetFolderPath('Desktop'), (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs')) {
-  $acceso = $shell.CreateShortcut((Join-Path $carpeta 'Bod.lnk'))
+  Remove-Item (Join-Path $carpeta 'Bod.lnk') -ErrorAction SilentlyContinue
+  $acceso = $shell.CreateShortcut((Join-Path $carpeta 'Asistente Bod.lnk'))
   $acceso.TargetPath = Join-Path $destino 'Bod.exe'
   $acceso.WorkingDirectory = $destino
   $acceso.IconLocation = (Join-Path $destino 'Bod.exe') + ',0'
-  $acceso.Description = 'Bod - asistente de Empanadas Real'
+  $acceso.Description = 'Asistente Bod: aprende contigo cada día'
   $acceso.Save()
 }
-Write-Host 'Listo. Bod quedó en el escritorio y en el menú Inicio.'
+Write-Host 'Listo. Asistente Bod quedó en el escritorio y en el menú Inicio.'
+if (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'Bod\config.json'))) {
+  Write-Warning 'Falta %LOCALAPPDATA%\Bod\config.json con la dirección del servidor y la clave: {"servidor": "https://...workers.dev", "clave": "..."}'
+}
