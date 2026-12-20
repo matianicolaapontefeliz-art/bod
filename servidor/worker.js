@@ -1013,7 +1013,7 @@ function separarPensamiento(t) {
 async function guardarPensamiento(env, chat, pensamiento, modelo) {
   if (pensamiento) await env.DB.prepare('INSERT INTO pensamientos (chat, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4)').bind(chat, texto(pensamiento, 1000), modelo || '', ahora()).run();
 }
-const LIMITES = { gemini: 'gratis: unas 1.000 peticiones al día (Flash Lite)', cloudflare: 'gratis: 10.000 neuronas al día (las comparte con Empanadas Real)', openrouter: 'gratis: 50 peticiones al día', groq: 'gratis: unas 1.000 peticiones al día', zai: 'gratis: GLM Flash (1 petición a la vez)', openai: 'de pago: según tu saldo', deepseek: 'de pago: según tu saldo', laptop: 'en la laptop: Antigravity (plan Starter) y Hermes (usa Gemini)' };
+const LIMITES = { gemini: 'gratis: unas 1.000 peticiones al día (Flash Lite)', cloudflare: 'gratis: 10.000 neuronas al día (las comparte con Empanadas Real)', openrouter: 'gratis: 50 peticiones al día', groq: 'gratis: unas 1.000 peticiones al día', zai: 'gratis: GLM Flash (1 petición a la vez)', cerebras: 'gratis: 1 millón de tokens al día (rapidísima, 5 a 15 por minuto)', openai: 'de pago: según tu saldo', deepseek: 'de pago: según tu saldo', laptop: 'en la laptop: Antigravity (plan Starter) y Hermes (usa Gemini)' };
 const sinCupo = m => /4006|daily free allocation|neurons/i.test(m || '');
 /* Si Cloudflare dijo «sin cupo» hoy, no se le vuelve a preguntar hasta mañana (día UTC) */
 let cloudflareSinCupo = -1;
@@ -1031,6 +1031,9 @@ function proveedores(env) {
     openrouter: env.OPENROUTER_CLAVE && { url: 'https://openrouter.ai/api/v1/chat/completions', clave: env.OPENROUTER_CLAVE, modelos: lista(env.OPENROUTER_MODELOS).filter(m => m.endsWith(':free')) /* solo modelos gratis: nunca gasta saldo */, extra: {}, maxTope: 8000, cabeceras: { 'HTTP-Referer': 'https://asistente-bod.whatsapp-servidor.workers.dev', 'X-Title': 'Asistente Bod' } },
     /* Z.ai: solo los modelos «-flash», que son gratis (los otros GLM piden saldo: nunca se usan). Sin razonar, para ir rápido */
     zai: env.ZAI_CLAVE && { url: 'https://api.z.ai/api/paas/v4/chat/completions', clave: env.ZAI_CLAVE, modelos: lista(env.ZAI_MODELOS).filter(m => /-flash$/.test(m)), extra: { thinking: { type: 'disabled' } }, maxTope: 8000 },
+    /* Cerebras: la más veloz (≈0,3 s). Solo modelos del plan gratis; gpt-oss piensa por dentro: «low» para conversar, «medium» para programar */
+    cerebras: env.CEREBRAS_CLAVE && { url: 'https://api.cerebras.ai/v1/chat/completions', clave: env.CEREBRAS_CLAVE, modelos: lista(env.CEREBRAS_MODELOS).filter(m => /^(gpt-oss-120b|inkling-2-small)$/.test(m)), extra: {}, maxTope: 8000, tpm: 30000,
+      extraModelo: (m, tarea) => /gpt-oss/.test(m) ? { reasoning_effort: tarea === 'codigo' ? 'medium' : 'low' } : {} },
     deepseek: env.DEEPSEEK_CLAVE && { url: 'https://api.deepseek.com/chat/completions', clave: env.DEEPSEEK_CLAVE, modelos: lista(env.DEEPSEEK_MODELOS || 'deepseek-chat'), extra: {}, maxTope: 8000 },
   };
 }
@@ -1045,7 +1048,7 @@ const fria = clave => (enfriadas.get(clave) || 0) > Date.now();
    Groq dice el número exacto en sus cabeceras (100 al día por modelo, se recarga poco a poco).
    Gemini y OpenRouter no lo dicen: se estima con lo usado hoy, y un 429 los marca como agotados hasta mañana. */
 /* Z.ai no publica su límite diario (solo «1 petición a la vez»): se cuenta una estimación prudente de 200 al día */
-const LIMITE_DIA = { gemini: 1000, openrouter: 50, zai: 200 };
+const LIMITE_DIA = { gemini: 1000, openrouter: 50, zai: 200, cerebras: 900 };
 const cupos = new Map(), cuposPorGuardar = new Set(); let cuposLeidos = 0;
 function anotarCupo(clave, lim, resto, agotado) { cupos.set(clave, agotado ? { agotado: true, dia: diaHoy(), t: ahora() } : { lim, resto, t: ahora() }); cuposPorGuardar.add(clave); }
 function restoAhora(clave) {
@@ -1063,7 +1066,7 @@ async function guardarCupos(env) {
   try { await env.DB.batch(ks.map(k => env.DB.prepare('INSERT INTO ajustes (clave, valor) VALUES (?1, ?2) ON CONFLICT(clave) DO UPDATE SET valor = ?2').bind('cupo:' + k, JSON.stringify(cupos.get(k))))); } catch (e) {}
 }
 function leerCabecerasCupo(nombre, modelo, r) {
-  const lim = +r.headers.get('x-ratelimit-limit-requests'), resto = r.headers.get('x-ratelimit-remaining-requests');
+  const lim = +(r.headers.get('x-ratelimit-limit-requests') || r.headers.get('x-ratelimit-limit-requests-day')), resto = r.headers.get('x-ratelimit-remaining-requests') ?? r.headers.get('x-ratelimit-remaining-requests-day');
   if (lim > 0 && resto !== null && resto !== '') anotarCupo(nombre + '/' + modelo, lim, +resto);
   /* Un 429 agota SOLO ese modelo (Gemini tiene varios con cupos distintos: si uno se acaba, los otros siguen) */
   else if (r.status === 429 && LIMITE_DIA[nombre]) anotarCupo(nombre + '/' + modelo, 0, 0, true);
@@ -1105,9 +1108,9 @@ async function pensarProveedor(nombre, p, messages, { stream, max, tarea }) {
 /* Reparto del trabajo: cada mente hace lo que mejor sabe.
    Programar y crear → DeepSeek; conversar, explicar y español → Gemini; Cloudflare de respaldo (y para lo rápido). */
 /* Medido el 20-dic: Groq ≈1 s, Gemini Flash Lite ≈2 s, Gemini grandes 3–5 s, OpenRouter gratis lento. Groq va primero en todo. */
-const ORDEN = { codigo: ['groq', 'deepseek', 'gemini', 'zai', 'openrouter', 'openai', 'cloudflare'], general: ['groq', 'gemini', 'openrouter', 'zai', 'cloudflare', 'openai', 'deepseek'], rapido: ['groq', 'gemini', 'cloudflare', 'openrouter', 'zai', 'openai', 'deepseek'],
+const ORDEN = { codigo: ['groq', 'cerebras', 'deepseek', 'gemini', 'zai', 'openrouter', 'openai', 'cloudflare'], general: ['groq', 'cerebras', 'gemini', 'openrouter', 'zai', 'cloudflare', 'openai', 'deepseek'], rapido: ['groq', 'cerebras', 'gemini', 'cloudflare', 'openrouter', 'zai', 'openai', 'deepseek'],
   /* Trabajo de fondo (traducir, estudiar, reflexionar, aprender, tareas programadas): lo hacen Gemini, OpenRouter y Cloudflare, para que Groq —el más rápido— quede libre para hablar con Matías */
-  fondo: ['gemini', 'openrouter', 'cloudflare', 'zai', 'groq', 'openai', 'deepseek'] };
+  fondo: ['gemini', 'openrouter', 'cloudflare', 'cerebras', 'zai', 'groq', 'openai', 'deepseek'] };
 const ES_CODIGO = /\b(rust|cargo|codigo|programa|programar|programacion|funcion|javascript|typescript|python|html|css|react|node|api|error|bug|script|app|aplicacion|pagina|web|servidor|base de datos|sql|github|repositorio|instala|comando|archivo|carpeta|crea|creame|hazme|construye|desarrolla|logo|animacion|3d)\b/;
 function tareaDe(t, habilidad, autonomo) {
   if (autonomo || (habilidad && habilidad.nombre !== 'espanol')) return 'codigo';
@@ -1509,7 +1512,8 @@ async function planParaLuz(env) {
   const geminiOk = c > LIMITE_DIA.gemini * RESERVA_LUZ, cfOk = cloudflareSinCupo !== diaUTC() && usado < CF_DIA * CF_LUZ;
   if (!geminiOk && !cfOk) return null;
   /* Luz habla con Cloudflare y Bod con Gemini; si una no tiene cupo, la otra hace las dos voces. OpenRouter solo de respaldo de Gemini */
-  const solo = [...(geminiOk ? ['gemini'] : []), ...(cfOk ? ['cloudflare'] : []), ...(geminiOk && !cfOk ? ['openrouter'] : [])];
+  /* Cerebras y Z.ai apoyan el estudio como respaldo cuando las otras no pueden (Groq queda para Matías) */
+  const solo = [...(geminiOk ? ['gemini'] : []), ...(cfOk ? ['cloudflare'] : []), ...(geminiOk && !cfOk ? ['openrouter'] : []), 'cerebras', 'zai'];
   return { luz: cfOk ? 'cloudflare' : 'gemini', bod: geminiOk ? 'gemini' : 'cloudflare', solo, gasto: { cf: 0 }, usado, gemini: c };
 }
 async function anotarCfLuz(env, plan) {
@@ -1525,6 +1529,10 @@ async function bateria(env) {
   if (ps.groq) for (const m of ps.groq.modelos) {
     const c = cupos.get('groq/' + m), lim = c && c.lim || 100, r = restoAhora('groq/' + m);
     mentes.push({ mente: 'groq', nombre: 'Groq · ' + m.split('/').pop(), papel: 'habla contigo (el más rápido)', limite: lim, resto: Math.floor(r === null ? lim : r), exacto: r !== null });
+  }
+  if (ps.cerebras) for (const m of ps.cerebras.modelos) {
+    const c = cupos.get('cerebras/' + m), lim = c && c.lim || (m === 'gpt-oss-120b' ? 2400 : 900), r = restoAhora('cerebras/' + m);
+    mentes.push({ mente: 'cerebras', nombre: 'Cerebras · ' + m, papel: 'respaldo rapidísimo (1 millón de tokens al día)', limite: lim, resto: Math.floor(r === null ? lim : r), exacto: r !== null });
   }
   for (const [k, nombre, papel] of [['gemini', 'Gemini', 'trabajo de fondo y respaldo'], ['openrouter', 'OpenRouter (gratis)', 'trabajo de fondo y respaldo'], ['zai', 'Z.ai · GLM Flash (gratis)', 'apoyo para estudiar (lento, límite sin publicar)']]) {
     if (!ps[k] || !ps[k].modelos.length) continue;

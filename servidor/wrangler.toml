@@ -27,6 +27,8 @@ OPENROUTER_MODELOS = "z-ai/glm-5.3:free,nvidia/nemotron-3.5-super-vl:free,google
 GROQ_MODELOS = "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b"
 # Z.ai (GLM «Flash»: gratis; la clave va en el secreto ZAI_CLAVE). Los demás GLM piden saldo y no se usan
 ZAI_MODELOS = "glm-4.5-flash,glm-4.7-flash"
+# Cerebras (rapidísima; la clave va en el secreto CEREBRAS_CLAVE). Solo los modelos con plan gratis (1 millón de tokens al día). qwen-3.8-27b NO: sus límites parecen de pago
+CEREBRAS_MODELOS = "gpt-oss-120b,inkling-2-small"
 
 [observability]
 enabled = true
