@@ -17,6 +17,8 @@ binding = "AI"
 [vars]
 # Modelos en orden: si el primero falla, prueba el siguiente
 MODELOS = "@cf/qwen/qwen3.8-27b,@cf/openai/gpt-oss-120b,@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/zai-org/glm-4.7-flash"
+# Mente de respaldo cuando se acaba la IA gratis de Cloudflare (la clave va en el secreto GEMINI_CLAVE)
+GEMINI_MODELOS = "gemini-4-helium,gemini-helium,gemini-flash-lite-latest"
 
 [observability]
 enabled = true

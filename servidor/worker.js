@@ -109,7 +109,7 @@ async function todasHabilidades(db) {
     .map(h => ({ ...h, titulo: h.descripcion.slice(0, 80), claves: [...new Set(sinAcentos(h.nombre + ' ' + h.descripcion).match(/[a-z0-9ñ]{4,}/g) || [])].filter(w => !VACIAS.has(w)), base: false }));
   return [...BASE.filter(b => !propias.some(p => p.nombre === b.nombre)), ...propias];
 }
-const VERBO_CREAR = /\b(crea|crear|creame|haz|hazme|hacer|construye|construir|disena|disenar|programa|programar|desarrolla|desarrollar|arma|armar|mejora|mejorar)\b/;
+const VERBO_CREAR = /\b(crea|crear|creame|haz|hazme|hacer|construye|construir|disena|disenar|programa|programar|desarrolla|desarrollar|arma|armar|mejora|mejorar|corrige|corregir|corrigeme|revisa|revisar|escribe|escribeme|redacta|redactar|conjuga|conjugar)\b/;
 function elegirHabilidad(lista, t, forzada) {
   if (forzada === 'ninguna') return null;
   if (forzada) return lista.find(h => h.nombre === forzada) || null;
@@ -207,9 +207,31 @@ function normalizarFlujo(entrada, alTerminar) {
   }));
 }
 const sinCupo = m => /4006|daily free allocation|neurons/i.test(m || '');
+/* Si Cloudflare dijo «sin cupo» hoy, no se le vuelve a preguntar hasta mañana (día UTC) */
+let cloudflareSinCupo = -1;
+const diaUTC = () => Math.floor(Date.now() / 86400000);
+
+/* Mente de respaldo: Google Gemini (gratis), por su puerta compatible con OpenAI */
+const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+async function pensarGemini(env, messages, { stream, max }) {
+  const lista = String(env.GEMINI_MODELOS || '').split(',').map(s => s.trim()).filter(Boolean);
+  let ultimo = 'Gemini no está configurado';
+  for (const modelo of lista) {
+    try {
+      const r = await fetch(GEMINI_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + env.GEMINI_CLAVE, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: modelo, messages, max_tokens: max, temperature: 0.4, stream, reasoning_effort: 'low' }) });
+      if (!r.ok) throw new Error('Gemini ' + r.status + ': ' + (await r.text()).slice(0, 200));
+      if (stream) return { modelo: 'gemini/' + modelo, flujo: r.body };
+      const t = textoDe(await r.json()); if (!t.trim()) throw new Error('respuesta vacía');
+      return { modelo: 'gemini/' + modelo, texto: t };
+    } catch (e) { ultimo = e.message || String(e); console.log('gemini', modelo, ultimo); }
+  }
+  throw new Error(ultimo);
+}
+
 async function pensar(env, messages, { stream = false, max = 2048 } = {}) {
-  const lista = String(env.MODELOS || MODELOS_INICIALES).split(',').map(s => s.trim()).filter(Boolean);
-  let ultimo = '';
+  const lista = cloudflareSinCupo === diaUTC() ? [] : String(env.MODELOS || MODELOS_INICIALES).split(',').map(s => s.trim()).filter(Boolean);
+  let ultimo = cloudflareSinCupo === diaUTC() ? 'daily free allocation (4006)' : '';
   for (const modelo of lista) {
     try {
       const opciones = { messages, max_tokens: max, temperature: 0.4, stream };
@@ -218,7 +240,11 @@ async function pensar(env, messages, { stream = false, max = 2048 } = {}) {
       if (stream && r instanceof ReadableStream) return { modelo, flujo: r };
       const t = textoDe(r); if (!t.trim()) throw new Error('respuesta vacía');
       return { modelo, texto: t };
-    } catch (e) { ultimo = e.message || String(e); console.log('modelo', modelo, ultimo); if (sinCupo(ultimo)) break; }
+    } catch (e) { ultimo = e.message || String(e); console.log('modelo', modelo, ultimo); if (sinCupo(ultimo)) { cloudflareSinCupo = diaUTC(); break; } }
+  }
+  if (env.GEMINI_CLAVE && env.GEMINI_MODELOS) {
+    try { return await pensarGemini(env, messages, { stream, max }); }
+    catch (e) { console.log('respaldo falló', e.message); }
   }
   const err = new Error(ultimo || 'ningún modelo respondió'); err.sinCupo = sinCupo(ultimo); throw err;
 }
@@ -282,7 +308,7 @@ ${charla}` },
   ];
   let lista = [];
   try {
-    let r; try { r = await env.AI.run(MODELO_REFLEXION, { messages: pedido, max_tokens: 600, temperature: 0.2 }); } catch (e) { if (sinCupo(e.message)) throw e; r = (await pensar(env, pedido, { max: 600 })).texto; }
+    let r; try { if (cloudflareSinCupo === diaUTC()) throw new Error('sin cupo'); r = await env.AI.run(MODELO_REFLEXION, { messages: pedido, max_tokens: 600, temperature: 0.2 }); } catch (e) { if (sinCupo(e.message)) cloudflareSinCupo = diaUTC(); r = (await pensar(env, pedido, { max: 600 })).texto; }
     const t = textoDe(r), m = t.match(/\{[\s\S]*\}/);
     lista = m ? (JSON.parse(m[0]).aprendizajes || []) : [];
   } catch (e) {
@@ -441,7 +467,7 @@ async function rutas(req, env, ctx) {
       env.DB.prepare('SELECT mensajes, sin_ia FROM uso WHERE dia = ?1').bind(diaHoy()),
       env.DB.prepare('SELECT COUNT(*) n FROM diario'),
     ]);
-    return json({ version: VERSION.version, memorias: mem.results[0].n, porTipo: tipos.results, mensajes: msgs.results[0].n, chats: msgs.results[0].chats, hoy: uso.results[0] || { mensajes: 0, sin_ia: 0 }, dias: dias.results[0].n, habilidades: (await todasHabilidades(env.DB)).length, tope: TOPE_DIA, modelos: String(env.MODELOS || MODELOS_INICIALES).split(',') }, 200, h);
+    return json({ version: VERSION.version, memorias: mem.results[0].n, porTipo: tipos.results, mensajes: msgs.results[0].n, chats: msgs.results[0].chats, hoy: uso.results[0] || { mensajes: 0, sin_ia: 0 }, dias: dias.results[0].n, habilidades: (await todasHabilidades(env.DB)).length, tope: TOPE_DIA, modelos: String(env.MODELOS || MODELOS_INICIALES).split(','), respaldo: env.GEMINI_CLAVE && env.GEMINI_MODELOS ? String(env.GEMINI_MODELOS).split(',').map(m => 'gemini/' + m.trim()) : [] }, 200, h);
   }
   if (url.pathname === '/exportar' && req.method === 'GET') {
     /* Las conversaciones en formato para entrenar un modelo (JSONL: una conversación por línea) */

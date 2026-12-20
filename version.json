@@ -1,13 +1,22 @@
 {
-  "version": "2.2",
-  "nombre": "Número de versión y español",
+  "version": "2.3",
+  "nombre": "Mente de respaldo (Gemini)",
   "fecha": "2026-12-20",
   "novedades": [
-    "Cada actualización tiene su número: se ve arriba en el chat, abajo a la derecha y con /version",
-    "Cuando me actualizo, te digo qué hay de nuevo",
-    "Aprendí español: una guía de gramática, ortografía y redacción, y 27 reglas en mi memoria"
+    "Cuando se acaba la IA gratis de Cloudflare, ahora respondo con Google Gemini (gratis): ya no me quedo callado",
+    "Debajo de la respuesta dice qué mente usé (por ejemplo: gemini/gemini-4-helium)"
   ],
   "historial": [
+    {
+      "version": "2.2",
+      "nombre": "Número de versión y español",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Cada actualización tiene su número: se ve arriba en el chat, abajo a la derecha y con /version",
+        "Cuando me actualizo, te digo qué hay de nuevo",
+        "Aprendí español: una guía de gramática, ortografía y redacción, y 27 reglas en mi memoria"
+      ]
+    },
     {
       "version": "2.1",
       "nombre": "Skills, carpeta propia, modo autónomo y estudio diario",

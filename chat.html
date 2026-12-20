@@ -25,7 +25,7 @@
   .bod pre button { position: absolute; bottom: 4px; right: 6px; background: none; border: 0; color: var(--amarillo); font: 12px var(--letra); cursor: pointer; }
   .bod pre button::before { content: '['; color: var(--gris); } .bod pre button::after { content: ']'; color: var(--gris); }
   .bod code { color: var(--amarillo); } .bod pre code { color: inherit; }
-  .bod b { color: var(--blanco); } .bod h { display: block; color: var(--blanco); font-weight: 700; margin-top: 4px; }
+  .bod b { color: var(--blanco); } .bod i { color: var(--blanco); font-style: italic; } .bod h { display: block; color: var(--blanco); font-weight: 700; margin-top: 4px; }
   .cursor::after { content: '▌'; color: var(--blanco); margin-left: 2px; animation: parpadeo 1s steps(1) infinite; }
   @keyframes parpadeo { 50% { opacity: 0; } }
   .meta { color: var(--gris); font-size: 12px; margin: -8px 0 12px; }
@@ -112,7 +112,7 @@ function formatear(t) {
   const partes = String(t).split(/```/);
   return partes.map((p, i) => {
     if (i % 2) { const m = p.match(/^([^\n`]*)\n?([\s\S]*)$/); const len = m[1].trim(); return `<pre><span class="len">${esc(/^archivo:/i.test(len) ? '📄 ' + len.slice(8).trim() : len)}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; }
-    return esc(p).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/^#{1,4}\s+(.+)$/gm, '<h>$1</h>');
+    return esc(p).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)/g, '$1<i>$2</i>').replace(/^#{1,4}\s+(.+)$/gm, '<h>$1</h>');
   }).join('');
 }
 window.copiar = b => { navigator.clipboard.writeText(b.parentElement.querySelector('code').textContent); b.textContent = 'copiado'; setTimeout(() => b.textContent = 'copiar', 1200); };
