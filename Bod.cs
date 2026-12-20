@@ -164,7 +164,7 @@ namespace Bod
                     }
                     else if (tipo == "mente")
                     {
-                        // Preguntarle a un agente de la laptop (Antigravity o Hermes Agent) en modo de solo leer
+                        // Preguntarle a un agente de la laptop (Antigravity, Hermes Agent o Gemini CLI) en modo de solo leer
                         string nombre = m.ContainsKey("nombre") ? (m["nombre"] as string ?? "") : "", pregunta = m.ContainsKey("pregunta") ? (m["pregunta"] as string ?? "") : "";
                         object idMsg = resp["id"];
                         if (!AGENTES.ContainsKey(nombre) || pregunta.Trim().Length == 0) { resp["ok"] = false; resp["error"] = "No conozco ese ayudante."; }
@@ -419,6 +419,7 @@ namespace Bod
         static readonly Dictionary<string, string[]> AGENTES = new Dictionary<string, string[]> {
             { "antigravity", new[] { @"%LOCALAPPDATA%\agy\bin\agy.exe", "-p {q} --mode plan --print-timeout 300s" } },
             { "hermes", new[] { @"%LOCALAPPDATA%\hermes\bin\hermes.exe", "-t web -z {q}" } },
+            { "geminicli", new[] { @"%APPDATA%\npm\gemini.ps1", "--approval-mode plan -o text -p {q}" } },
         };
         string[] PreguntarAgente(string nombre, string pregunta)
         {

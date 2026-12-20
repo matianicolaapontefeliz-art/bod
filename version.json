@@ -1,12 +1,21 @@
 {
-  "version": "3.19",
-  "nombre": "Le pregunto a GPT",
+  "version": "3.19.1",
+  "nombre": "Gemini CLI de ayudante",
   "fecha": "2026-12-20",
   "novedades": [
-    "Cuando lo necesito le pido una segunda opinión a GPT (gpt-oss-120b, de OpenAI, gratis): en problemas difíciles, para comprobar un dato o cuando tú me lo pidas.",
-    "Tú también puedes preguntarle directo con /gpt y tu pregunta."
+    "Nuevo ayudante en la laptop: Gemini CLI, de Google y gratis. Le pregunto cuando lo necesito, como a Antigravity y Hermes (solo puede leer, no cambia tus archivos).",
+    "También puedes usarlo como mente principal con /mente geminicli."
   ],
   "historial": [
+    {
+      "version": "3.19",
+      "nombre": "Le pregunto a GPT",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Cuando lo necesito le pido una segunda opinión a GPT (gpt-oss-120b, de OpenAI, gratis): en problemas difíciles, para comprobar un dato o cuando tú me lo pidas.",
+        "Tú también puedes preguntarle directo con /gpt y tu pregunta."
+      ]
+    },
     {
       "version": "3.18.1",
       "nombre": "Entrada y barra de escribir como Claude",

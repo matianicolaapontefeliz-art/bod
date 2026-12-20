@@ -526,11 +526,11 @@ Estilos: logo, foto, comercial (anuncio con look 3D) o libre (imagen:libre …).
 `;
   if (pc) t += `
 AYUDANTES EN LA LAPTOP
-En la laptop de Matías están Google Antigravity y Hermes Agent (otros agentes de IA). Si algo no lo puedes resolver bien solo, pregúntales:
+En la laptop de Matías están Google Antigravity, Hermes Agent y Gemini CLI (otros agentes de IA; Gemini CLI es el de Google, bueno para leer mucho código y documentos). Si algo no lo puedes resolver bien solo, pregúntales:
 ${F}agente:antigravity
 (tu pregunta completa, con todo el contexto que necesiten)
 ${F}
-(o agente:hermes). Te devuelven su respuesta en RESULTADOS; úsala y explícasela a Matías.
+(o agente:hermes, o agente:geminicli). Te devuelven su respuesta en RESULTADOS; úsala y explícasela a Matías.
 `;
   t += `
 SEGUNDA OPINIÓN DE GPT (de OpenAI, la empresa de ChatGPT; gratis; funciona en la laptop y en el teléfono)
