@@ -1,15 +1,27 @@
 {
-  "version": "3.38",
-  "nombre": "Ingeniero multilenguaje",
+  "version": "3.39",
+  "nombre": "Sin terminal: solo Visual Studio Code",
   "fecha": "2026-12-21",
   "novedades": [
-    "Nuevo módulo servidor/ingenieria.js (25 pruebas): identifica el lenguaje de un archivo por extensión, #! o sintaxis (28 lenguajes), frameworks, dependencias y versiones (package.json, requirements.txt, Cargo.toml, go.mod…), entiende proyectos con varios lenguajes y detecta tecnologías que no conoce.",
-    "Elige tecnologías por capas y solo agrega las que hacen falta (una página simple no lleva servidor ni framework); pide permiso si hay costos externos (pagos, IA de pago, contratos).",
-    "Memoria técnica en el servidor (/ingenieria/memoria): distingue «comprobado» (su programa de prueba corrió de verdad y dio XIOM-OK 42), «estudiado», «falló la prueba» y «pendiente»; guarda errores y soluciones. /ingenieria/aprender estudia la documentación de una tecnología nueva con el Centro de Evaluación.",
-    "El chat recibe una nota de ingeniería (stack recomendado y lenguajes comprobados) cuando le pides construir algo, y reglas de ingeniero de software en su prompt. No se tocó nada de lo anterior.",
-    "Comprobados: 9 en la laptop (Python, JavaScript, Rust, C, C++, C#, PowerShell, Perl, SQL) y 17 en el servicio gratis (Python, JavaScript, TypeScript, Java, C, C++, C#, PHP, Rust, Ruby, Lua, SQL, R, Bash, Perl, Haskell, Julia). Fallan en el servicio gratis: Go (tiempo), Swift, Scala y Elixir. Sin ejecución posible aquí: HTML, CSS, Kotlin, Dart, MATLAB y Solidity."
+    "XIOM.IA ya no tiene terminal: no puede ejecutar comandos de PowerShell en tu laptop. De todos los comandos solo puede ABRIR Visual Studio Code. Sigue pudiendo crear carpetas y archivos, leer, mirar la pantalla y probar código de un archivo con ejecutar:LENGUAJE (eso corre en un servicio público, no en tu laptop).",
+    "Para correr un programa, XIOM.IA te escribe el comando y lo corres tú en la terminal de VS Code.",
+    "La regla se aplica en 4 sitios: el prompt de XIOM.IA y sus dos habilidades de proyectos, el servidor (rechaza los encargos con comandos), el chat de la laptop y Bod.cs. La práctica automática de XIOM.IA ya no ejecuta python ni cargo.",
+    "Para devolverle la terminal: escribir «on» en %LOCALAPPDATA%\\Bod\\comandos.txt (necesita Bod.exe reconstruido).",
+    "Pendiente: Bod.exe instalado todavía es el anterior; mientras tanto la regla vale por el servidor y el chat."
   ],
   "historial": [
+    {
+      "version": "3.38",
+      "nombre": "Ingeniero multilenguaje",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "Nuevo módulo servidor/ingenieria.js (25 pruebas): identifica el lenguaje de un archivo por extensión, #! o sintaxis (28 lenguajes), frameworks, dependencias y versiones (package.json, requirements.txt, Cargo.toml, go.mod…), entiende proyectos con varios lenguajes y detecta tecnologías que no conoce.",
+        "Elige tecnologías por capas y solo agrega las que hacen falta (una página simple no lleva servidor ni framework); pide permiso si hay costos externos (pagos, IA de pago, contratos).",
+        "Memoria técnica en el servidor (/ingenieria/memoria): distingue «comprobado» (su programa de prueba corrió de verdad y dio XIOM-OK 42), «estudiado», «falló la prueba» y «pendiente»; guarda errores y soluciones. /ingenieria/aprender estudia la documentación de una tecnología nueva con el Centro de Evaluación.",
+        "El chat recibe una nota de ingeniería (stack recomendado y lenguajes comprobados) cuando le pides construir algo, y reglas de ingeniero de software en su prompt. No se tocó nada de lo anterior.",
+        "Comprobados: 9 en la laptop (Python, JavaScript, Rust, C, C++, C#, PowerShell, Perl, SQL) y 17 en el servicio gratis (Python, JavaScript, TypeScript, Java, C, C++, C#, PHP, Rust, Ruby, Lua, SQL, R, Bash, Perl, Haskell, Julia). Fallan en el servicio gratis: Go (tiempo), Swift, Scala y Elixir. Sin ejecución posible aquí: HTML, CSS, Kotlin, Dart, MATLAB y Solidity."
+      ]
+    },
     {
       "version": "3.37.2",
       "nombre": "Proyectos en varios archivos y lenguajes",

@@ -469,6 +469,8 @@ function alPrograma(msg, espera = 15000) {
   return new Promise(res => { const id = sigId++; pendientes.set(id, res); HOST.postMessage({ ...msg, id }); setTimeout(() => { if (pendientes.delete(id)) res({ ok: false, error: 'El programa no respondió.' }); }, espera); });
 }
 const RUTA_LARGA = /^[A-Za-z]:[\\/]/;
+/* XIOM.IA ya no tiene terminal: de todos los comandos solo puede abrir Visual Studio Code (la misma regla está en el servidor y en Bod.exe) */
+const ABRE_VSCODE = /^\s*&?\s*["']?(\$env:LOCALAPPDATA\\Programs\\Microsoft VS Code\\bin\\code\.cmd|code(\.cmd)?)["']?\s+(-r\s+)?(\.|[\w.\-\\/:]+)(\s+-g\s+["']?[\w .\-\\/:]+["']?)?\s*(;\s*Start-Sleep\s+\d+)?\s*(;\s*\(New-Object -ComObject WScript\.Shell\)\.AppActivate\("Visual Studio Code"\)\s*\|\s*Out-Null)?\s*;?\s*$/i;
 /* ---------- Acciones: en la laptop (con ventana de permiso) y en GitHub (con botones) ---------- */
 function accionesDe(t) {
   const lista = [], re = /```[ \t]*(archivo|carpeta|leer|comando|pantalla|github|web|imagen|bot|agente|gpt|ejecutar|correo|calendario|drive|youtube|cuaderno|clima|noticias):[ \t]*([^\n`]*)(?:\n([\s\S]*?))?\n?```/gi; let m;
@@ -634,7 +636,8 @@ async function respuestaLaptop(texto, historial, op, orden) {
 }
 async function hacerAcciones(t) {
   const lista = accionesDe(t); if (!lista.length) return null;
-  const pc = lista.filter(a => a.donde === 'pc'), gh = lista.filter(a => a.donde === 'github'), res = [];
+  const pcTodo = lista.filter(a => a.donde === 'pc'), pc = pcTodo.filter(a => a.tipo !== 'comando' || ABRE_VSCODE.test(a.contenido || '')), gh = lista.filter(a => a.donde === 'github'), res = [];
+  if (pc.length < pcTodo.length) { const n = pcTodo.length - pc.length; decir('🚫 XIOM.IA ya no tiene terminal: ' + n + ' comando(s) no se ejecutaron (solo puede abrir Visual Studio Code). Córrelos tú en la terminal de VS Code.', 'err'); res.push('Matías te quitó la terminal: ' + n + ' comando(s) NO se ejecutaron. Solo puedes abrir VS Code con code.cmd. Dile a Matías el comando exacto para que lo corra él en la terminal de Visual Studio Code, y no los repitas.'); }
   for (const a of lista.filter(a => a.donde === 'agente').slice(0, 2)) {
     if (!(await cualesLaptop()).includes(a.nombre)) { res.push('• agente:' + a.nombre + ': no está disponible aquí (solo en el programa de la laptop)'); continue; }
     reportar('🤖', 'XIOM.IA le está preguntando a ' + NOMBRE_MENTE[a.nombre]); decir('Le pregunto a ' + NOMBRE_MENTE[a.nombre] + '…');

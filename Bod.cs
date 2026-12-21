@@ -386,6 +386,7 @@ namespace Bod
                     }
                     else if (a.Tipo == "comando")
                     {
+                        if (!ComandosActivados() && !AbreVSCode(a.Contenido ?? "")) throw new Exception("XIOM.IA ya no tiene terminal: solo puede abrir Visual Studio Code. Corre el comando tú en la terminal de VS Code.");
                         if (!Directory.Exists(full)) throw new Exception("la carpeta no existe");
                         int codigo; r["salida"] = TerminalVisible() ? EjecutarVisible(a.Contenido ?? "", full, out codigo) : Ejecutar(a.Contenido ?? "", full, out codigo); r["codigo"] = codigo;
                     }
@@ -448,6 +449,10 @@ namespace Bod
 
         // La terminal que se ve: cada comando de XIOM.IA corre en una ventana de PowerShell que Matías puede mirar (se apaga con /terminal off)
         static readonly string rutaTerminal = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bod", "terminal.txt");
+        // XIOM.IA ya no tiene terminal: de todos los comandos solo puede abrir Visual Studio Code. Para devolvérsela: escribir «on» en %LOCALAPPDATA%\Bod\comandos.txt
+        static readonly System.Text.RegularExpressions.Regex reVsCode = new System.Text.RegularExpressions.Regex(@"^\s*&?\s*[""']?(\$env:LOCALAPPDATA\\Programs\\Microsoft VS Code\\bin\\code\.cmd|code(\.cmd)?)[""']?\s+(-r\s+)?(\.|[\w.\-\\/:]+)(\s+-g\s+[""']?[\w .\-\\/:]+[""']?)?\s*(;\s*Start-Sleep\s+\d+)?\s*(;\s*\(New-Object -ComObject WScript\.Shell\)\.AppActivate\(""Visual Studio Code""\)\s*\|\s*Out-Null)?\s*;?\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        static bool AbreVSCode(string c) { return reVsCode.IsMatch(c ?? ""); }
+        static bool ComandosActivados() { try { string r = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bod", "comandos.txt"); return File.Exists(r) && File.ReadAllText(r).Trim().ToLower() == "on"; } catch { return false; } }
         static bool TerminalVisible() { try { return !(File.Exists(rutaTerminal) && File.ReadAllText(rutaTerminal).Trim().ToLower() == "off"); } catch { return true; } }
         static string EjecutarVisible(string comando, string carpeta, out int codigo)
         {
