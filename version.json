@@ -1,12 +1,21 @@
 {
-  "version": "3.37",
-  "nombre": "Foco en Matías",
+  "version": "3.37.1",
+  "nombre": "Proyectos con varios lenguajes",
   "fecha": "2026-12-21",
   "novedades": [
-    "Cuando hablas con XIOM.IA (chat, voz, ejecutar código o encargos), Luz y XIOM.IA dejan de estudiar solas: no empiezan clases nuevas, no repasan y no hacen el estudio diario. Así el cupo gratis y el tiempo son tuyos. Vuelven 15 minutos después de tu último mensaje.",
-    "Límite: una clase que ya estaba empezada cuando escribes termina antes de parar."
+    "Nueva habilidad «proyectos-multilenguaje»: XIOM.IA sabe crear archivos nuevos en VS Code (un archivo por tarea y lenguaje), dividir el trabajo entre Python, C, C++, Java, SQL, Rust y JavaScript con un contrato claro, y combinarlos de forma efectiva (entrada y salida estándar con JSON, SQLite compartido, DLL con ctypes, API HTTP). Las combinaciones SQL, Python, Node, C y Rust están probadas en esta laptop; Java solo corre aparte, en el servicio gratis.",
+    "La corrección por significado de las habilidades ahora exige más seguridad para cambiar una elección hecha por palabras."
   ],
   "historial": [
+    {
+      "version": "3.37",
+      "nombre": "Foco en Matías",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "Cuando hablas con XIOM.IA (chat, voz, ejecutar código o encargos), Luz y XIOM.IA dejan de estudiar solas: no empiezan clases nuevas, no repasan y no hacen el estudio diario. Así el cupo gratis y el tiempo son tuyos. Vuelven 15 minutos después de tu último mensaje.",
+        "Límite: una clase que ya estaba empezada cuando escribes termina antes de parar."
+      ]
+    },
     {
       "version": "3.36.1",
       "nombre": "Terminal visible",

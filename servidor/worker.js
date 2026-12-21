@@ -1963,8 +1963,9 @@ async function chat(req, env, ctx, h) {
   if (!b.habilidad && pregunta.length > 12 && !pregunta.startsWith('/')) {
     /* Las palabras eligen primero; el significado corrige si las palabras no encontraron nada o eligieron algo que no se parece a lo pedido */
     try {
-      const s = await habilidadesPorSignificado(env, contexto, 3);
-      if (s && s[0] && s[0].p >= UMBRAL_HABILIDAD && (!habilidad || !s.some(x => x.nombre === habilidad.nombre || (habilidad.apoyo && x.nombre === habilidad.apoyo.nombre)))) { const nueva = lista.find(x => x.nombre === s[0].nombre); if (nueva) { viaMemoria = ' (por significado ' + s[0].p.toFixed(2) + (habilidad ? ', en vez de ' + habilidad.nombre : '') + ')'; habilidad = nueva; } }
+      const s = await habilidadesPorSignificado(env, contexto, 5);
+      /* sin elección por palabras basta el umbral; para corregir una elección por palabras se exige más seguridad y que esa elección no esté entre las 5 más cercanas */
+      if (s && s[0] && s[0].p >= UMBRAL_HABILIDAD + (habilidad ? 0.07 : 0) && (!habilidad || !s.some(x => x.nombre === habilidad.nombre || (habilidad.apoyo && x.nombre === habilidad.apoyo.nombre)))) { const nueva = lista.find(x => x.nombre === s[0].nombre); if (nueva) { viaMemoria = ' (por significado ' + s[0].p.toFixed(2) + (habilidad ? ', en vez de ' + habilidad.nombre : '') + ')'; habilidad = nueva; } }
     } catch (e) { console.log('habilidad por significado', e.message); }
   }
   if (viaMemoria) console.log('habilidad ' + habilidad.nombre + viaMemoria);
