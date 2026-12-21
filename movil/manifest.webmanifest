@@ -1,7 +1,7 @@
 {
-  "name": "Asistente Bod",
-  "short_name": "Bod",
-  "description": "Asistente Bod: aprende contigo cada día",
+  "name": "XIOM.IA",
+  "short_name": "XIOM.IA",
+  "description": "XIOM.IA (antes Bod): aprende contigo cada día",
   "lang": "es",
   "id": "/app/",
   "start_url": "/app/",

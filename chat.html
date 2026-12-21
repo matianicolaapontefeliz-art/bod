@@ -7,14 +7,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="Bod">
-<title>Asistente Bod</title>
+<meta name="apple-mobile-web-app-title" content="XIOM.IA">
+<title>XIOM.IA</title>
+<!-- XIOM.IA (antes Asistente Bod). Esta frase la necesita el programa de escritorio viejo para aceptar el chat nuevo: Asistente Bod -->
 <script>/* En el teléfono: app instalable (en la computadora no hace falta) */
 if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="iconos/apple-180.png"><link rel="icon" href="iconos/favicon-32.png">');</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-  /* Asistente Bod · diseño estilo chat de Claude, con los colores de Bod (fondo negro, verde, ámbar) */
+  /* XIOM.IA · diseño estilo chat de Claude, con los colores de XIOM.IA (fondo negro, verde, ámbar) */
   :root { --fondo: #0c0c0c; --panel: #141414; --panel2: #1b1b1b; --burbuja: #1f1f1f; --texto: #d9d9d9; --blanco: #f5f5f5; --gris: #8a8a8a; --linea: #262626; --linea2: #333;
     --verde: #7fbf7f; --rojo: #e06c6c; --amarillo: #e5c07b; --azul: #7fb2e5;
     --ui: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif; --lectura: 'Source Serif 4', Georgia, 'Times New Roman', serif;
@@ -27,7 +28,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
   button { font-family: var(--ui); }
   a { color: var(--azul); text-underline-offset: 2px; }
 
-  /* ---------- Actividad en vivo: qué está haciendo Bod ahora ---------- */
+  /* ---------- Actividad en vivo: qué está haciendo XIOM.IA ahora ---------- */
   #actBoton { position: relative; }
   #actBoton .punto { position: absolute; top: 7px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: #555; }
   #actBoton.activo .punto { background: var(--verde); animation: latido 1.4s ease-in-out infinite; }
@@ -106,7 +107,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
   .meta button { background: none; border: 0; color: var(--gris); font-size: 12.5px; padding: 5px 8px; border-radius: 7px; cursor: pointer; }
   .meta button:hover, .meta button:focus-visible { background: var(--panel2); color: var(--blanco); outline: none; }
   .meta span { padding: 0 6px; }
-  /* Avisos de Bod (resultados, errores, tablas de config): letra de código, discretos */
+  /* Avisos de XIOM.IA (resultados, errores, tablas de config): letra de código, discretos */
   .sis, .ok, .err, .diario { font: 13px/1.55 var(--letra); white-space: pre-wrap; padding: 9px 13px; border-radius: 10px; background: var(--panel); border: 1px solid var(--linea); }
   .sis { color: var(--gris); } .ok { color: var(--verde); } .ok::before { content: '✓ '; }
   .err { color: var(--rojo); border-color: #3a1f1f; background: #160f0f; } .diario { color: var(--azul); }
@@ -215,7 +216,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
   .app.grande .cab { padding-top: calc(6px + env(safe-area-inset-top)); }
   .app.grande iframe { flex: 1; height: auto; resize: none; }
 
-  /* ---------- Inicio: solo el logo de Bod en el centro (como Claude en el teléfono) ---------- */
+  /* ---------- Inicio: solo el logo de XIOM.IA en el centro (como Claude en el teléfono) ---------- */
   #intro { position: fixed; inset: 0; z-index: 100; background: var(--fondo); display: grid; place-items: center; transition: opacity .32s ease, visibility .32s; }
   #intro.fuera { opacity: 0; visibility: hidden; }
   #intro svg { width: 88px; height: 88px; color: var(--verde); animation: logoEntra .55s cubic-bezier(.2,.8,.2,1) both; }
@@ -244,10 +245,10 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 </head>
 <body>
 <div id="intro" role="presentation"><svg viewBox="80 70 352 330" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"><line x1="256" y1="118" x2="256" y2="152"/><rect x="122" y="152" width="268" height="224" rx="56"/><line x1="98" y1="236" x2="98" y2="292"/><line x1="414" y1="236" x2="414" y2="292"/></g><g fill="currentColor"><circle cx="256" cy="104" r="20"/><rect x="190" y="222" width="34" height="46" rx="6"/><rect x="288" y="222" width="34" height="46" rx="6"/><rect x="226" y="306" width="60" height="18" rx="4"/></g></svg></div>
-<div id="barra"><button type="button" class="icono" id="abrirMenu" aria-label="Abrir el menú" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><div class="marca"><span class="logo" aria-hidden="true">B</span><span>Bod</span><small id="barraEst">v…</small></div><button type="button" class="icono" id="actBoton" aria-label="Qué está haciendo Bod" title="Qué está haciendo Bod"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="punto"></span></button><button type="button" id="bateria" class="bateria" data-cmd="/bateria" aria-label="Energía de hoy" title="Energía de hoy"><span class="bat-cuerpo"><span class="bat-num">··</span><span class="bat-nivel"><span class="bat-num">··</span></span></span><span class="bat-tapa"></span></button><button type="button" class="icono" data-cmd="/nuevo" aria-label="Conversación nueva" title="Conversación nueva"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></div>
+<div id="barra"><button type="button" class="icono" id="abrirMenu" aria-label="Abrir el menú" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><div class="marca"><span class="logo" aria-hidden="true">X</span><span>XIOM.IA</span><small id="barraEst">v…</small></div><button type="button" class="icono" id="actBoton" aria-label="Qué está haciendo XIOM.IA" title="Qué está haciendo XIOM.IA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="punto"></span></button><button type="button" id="bateria" class="bateria" data-cmd="/bateria" aria-label="Energía de hoy" title="Energía de hoy"><span class="bat-cuerpo"><span class="bat-num">··</span><span class="bat-nivel"><span class="bat-num">··</span></span></span><span class="bat-tapa"></span></button><button type="button" class="icono" data-cmd="/nuevo" aria-label="Conversación nueva" title="Conversación nueva"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></div>
 <div id="velo"></div>
-<aside id="actividad" role="dialog" aria-label="Actividad de Bod" aria-hidden="true"><div class="cab"><span>⚡ Qué está haciendo Bod</span><button type="button" class="icono" id="cerrarAct" aria-label="Cerrar">✕</button></div><div id="actAhora"><div class="grande"><span class="ico">…</span><span>Mirando…</span></div></div><div id="actLista" aria-live="polite"></div></aside>
-<nav id="menu" aria-label="Menú de Bod"><div class="titulo"><span class="logo" aria-hidden="true">B</span>Asistente Bod<button type="button" class="icono" id="cerrarMenu" aria-label="Cerrar el menú">✕</button></div>
+<aside id="actividad" role="dialog" aria-label="Actividad de XIOM.IA" aria-hidden="true"><div class="cab"><span>⚡ Qué está haciendo XIOM.IA</span><button type="button" class="icono" id="cerrarAct" aria-label="Cerrar">✕</button></div><div id="actAhora"><div class="grande"><span class="ico">…</span><span>Mirando…</span></div></div><div id="actLista" aria-live="polite"></div></aside>
+<nav id="menu" aria-label="Menú de XIOM.IA"><div class="titulo"><span class="logo" aria-hidden="true">X</span>XIOM.IA<button type="button" class="icono" id="cerrarMenu" aria-label="Cerrar el menú">✕</button></div>
 <button type="button" class="nuevo" data-cmd="/nuevo"><span>＋</span>Conversación nueva</button>
 <button type="button" data-cmd="/pensamientos"><span>💭</span>Pensamientos</button>
 <button type="button" data-cmd="/charlas"><span>✨</span>Luz, mi maestra</button>
@@ -256,16 +257,16 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 <button type="button" data-cmd="/google"><span>✉</span>Google: correo, calendario, Drive</button>
 <button type="button" data-cmd="/pantalla"><span>👀</span>Mirar la pantalla de la laptop</button>
 <button type="button" data-cmd="/perceptron"><span>🧠</span>Red neuronal (perceptrón multicapa)</button>
-<button type="button" data-cmd="/examen"><span>📝</span>Examen (¿qué tan listo es Bod?)</button>
+<button type="button" data-cmd="/examen"><span>📝</span>Examen (¿qué tan listo es XIOM.IA?)</button>
 <button type="button" data-cmd="/memoria"><span>🗂</span>Memoria (limpiar y buscar por significado)</button>
 <button type="button" data-cmd="/reglas"><span>📏</span>Reglas que aprendí de mis errores</button>
 <button type="button" data-cmd="/cnn"><span>🖼</span>Red convolucional (CNN, imágenes)</button>
 <button type="button" data-cmd="/rnn"><span>🔁</span>Redes recurrentes (RNN, LSTM, GRU)</button>
 <button type="button" data-cmd="/transformer"><span>✨</span>Atención y Transformers</button>
 <button type="button" data-cmd="/hf"><span>🤗</span>Hugging Face (modelos de ML)</button>
-<button type="button" data-cmd="/nivel"><span>📈</span>Prueba de nivel (¿mejora Bod?)</button>
+<button type="button" data-cmd="/nivel"><span>📈</span>Prueba de nivel (¿mejora XIOM.IA?)</button>
 <button type="button" data-cmd="/apuntes"><span>📒</span>Mi cuaderno de clases</button>
-<button type="button" id="actMenu"><span>⚡</span>Actividad en vivo (qué hace Bod)</button>
+<button type="button" id="actMenu"><span>⚡</span>Actividad en vivo (qué hace XIOM.IA)</button>
 <button type="button" data-cmd="/laptop"><span>💻</span>¿Está prendida la laptop?</button>
 <button type="button" data-cmd="/imagenes"><span>🖼</span>Galería de imágenes</button>
 <button type="button" data-cmd="/bateria"><span>🔋</span>Batería de hoy (energía)</button>
@@ -273,15 +274,15 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 <button type="button" class="solo-pc" data-cmd="/telefono"><span>📱</span>Conectar el teléfono</button>
 <button type="button" data-cmd="/configuracion"><span>⚙</span>Configuración</button>
 <button type="button" data-cmd="/ayuda"><span>?</span>Ayuda y comandos</button>
-<div class="pie-menu" id="versionMenu">Asistente Bod</div></nav>
+<div class="pie-menu" id="versionMenu">XIOM.IA</div></nav>
 <div id="lista" role="log" aria-live="polite"></div>
-<div id="conectar" role="form" aria-label="Conectar este teléfono"><b>Conectar este teléfono</b><p>Escribe el código de 8 letras que te da la laptop con /telefono, o tu PIN de Bod (funciona aunque la laptop esté apagada).</p><div class="fila"><input id="codigoConexion" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH o PIN" aria-label="Código o PIN"><button type="button" id="botonConectar">Conectar</button></div><div class="msj" id="msjConexion"></div></div>
-<div id="pie"><div class="compositor"><textarea id="caja" rows="1" placeholder="Escríbele a Bod" autocomplete="off" spellcheck="false" aria-label="Mensaje para Bod"></textarea><div class="botones-caja"><button type="button" class="icono" id="adjuntar" aria-label="Darle archivos a Bod para que los lea" title="Darle archivos para leer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><span class="espacio"></span><button id="micro" type="button" aria-label="Hablarle a Bod con el micrófono" title="Hablar (Ctrl+M)">hablar</button><button id="enviar" type="button" aria-label="Enviar">enviar</button></div><div class="grabacion"><button type="button" id="microCancelar" aria-label="Cancelar la grabación" title="Cancelar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="ondas" aria-hidden="true"></div><span id="microTiempo">0:00</span><button type="button" id="microListo" aria-label="Listo: mandar a Bod" title="Mandar (Ctrl+M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div></div><div id="estado"><span id="estIzq"></span><span id="estDer"></span></div></div>
+<div id="conectar" role="form" aria-label="Conectar este teléfono"><b>Conectar este teléfono</b><p>Escribe el código de 8 letras que te da la laptop con /telefono, o tu PIN de XIOM.IA (funciona aunque la laptop esté apagada).</p><div class="fila"><input id="codigoConexion" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH o PIN" aria-label="Código o PIN"><button type="button" id="botonConectar">Conectar</button></div><div class="msj" id="msjConexion"></div></div>
+<div id="pie"><div class="compositor"><textarea id="caja" rows="1" placeholder="Escríbele a XIOM.IA" autocomplete="off" spellcheck="false" aria-label="Mensaje para XIOM.IA"></textarea><div class="botones-caja"><button type="button" class="icono" id="adjuntar" aria-label="Darle archivos a XIOM.IA para que los lea" title="Darle archivos para leer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><span class="espacio"></span><button id="micro" type="button" aria-label="Hablarle a XIOM.IA con el micrófono" title="Hablar (Ctrl+M)">hablar</button><button id="enviar" type="button" aria-label="Enviar">enviar</button></div><div class="grabacion"><button type="button" id="microCancelar" aria-label="Cancelar la grabación" title="Cancelar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="ondas" aria-hidden="true"></div><span id="microTiempo">0:00</span><button type="button" id="microListo" aria-label="Listo: mandar a XIOM.IA" title="Mandar (Ctrl+M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div></div><div id="estado"><span id="estIzq"></span><span id="estDer"></span></div></div>
 <input type="file" id="archivos" multiple>
 <script>
 /* Asistente Bod: el chat. Habla con su servidor (Cloudflare) que tiene el cerebro y la memoria. */
 'use strict';
-/* ---------- Inicio: el logo de Bod aparece y se va solo (tocar lo salta) ---------- */
+/* ---------- Inicio: el logo de XIOM.IA aparece y se va solo (tocar lo salta) ---------- */
 (function inicio() {
   const intro = document.getElementById('intro'); if (!intro) return;
   let fin = false;
@@ -305,7 +306,7 @@ const HOST = window.chrome && window.chrome.webview;
 const pendientes = new Map(); let sigId = 1;
 if (HOST) HOST.addEventListener('message', e => { const d = e.data || {}; const f = pendientes.get(d.id); if (f) { pendientes.delete(d.id); f(d); } });
 function alPrograma(msg, espera = 15000) {
-  if (!HOST) return Promise.resolve({ ok: false, error: 'Para guardar archivos abre Bod desde su programa (Asistente Bod).' });
+  if (!HOST) return Promise.resolve({ ok: false, error: 'Para guardar archivos abre XIOM.IA desde su programa (XIOM.IA).' });
   return new Promise(res => { const id = sigId++; pendientes.set(id, res); HOST.postMessage({ ...msg, id }); setTimeout(() => { if (pendientes.delete(id)) res({ ok: false, error: 'El programa no respondió.' }); }, espera); });
 }
 const RUTA_LARGA = /^[A-Za-z]:[\\/]/;
@@ -457,12 +458,12 @@ async function preguntarLaptop(nombre, pregunta) {
   if (!t) throw new Error(NOMBRE_MENTE[nombre] + ' no dijo nada.');
   return t;
 }
-/* Arma todo lo que Bod sabe (memorias, habilidades, conversación) en un solo texto y se lo pasa a una mente de la laptop */
+/* Arma todo lo que XIOM.IA sabe (memorias, habilidades, conversación) en un solo texto y se lo pasa a una mente de la laptop */
 async function respuestaLaptop(texto, historial, op, orden) {
   const j = await apiJson('/chat', { chat: estado.chat, mensaje: texto, historial, dispositivo: 'pc', bot: estado.bot || '', habilidad: estado.habilidad || '', autonomo: op.autonomo || null, soloContexto: true, reintento: true });
-  const sis = j.contexto[0].content, charla = j.contexto.slice(1).map(m => (m.role === 'user' ? 'Matías: ' : 'Bod: ') + m.content).join('\n\n');
+  const sis = j.contexto[0].content, charla = j.contexto.slice(1).map(m => (m.role === 'user' ? 'Matías: ' : 'XIOM.IA: ') + m.content).join('\n\n');
   const sisCorto = sis.length > 14000 ? sis.slice(0, 7000) + '\n[…]\n' + sis.slice(-7000) : sis;
-  const pregunta = 'Actúa como Asistente Bod. Estas son tus instrucciones y lo que recuerdas:\n<bod>\n' + sisCorto + '\n</bod>\n\nConversación (responde SOLO al último mensaje de Matías, en español, como Bod; no uses herramientas, solo responde):\n' + charla.slice(-(22000 - sisCorto.length));
+  const pregunta = 'Actúa como XIOM.IA. Estas son tus instrucciones y lo que recuerdas:\n<bod>\n' + sisCorto + '\n</bod>\n\nConversación (responde SOLO al último mensaje de Matías, en español, como XIOM.IA; no uses herramientas, solo responde):\n' + charla.slice(-(22000 - sisCorto.length));
   let ultimo;
   for (const n of orden) {
     try { const t = await preguntarLaptop(n, pregunta); await apiJson('/respuesta', { chat: estado.chat, texto: t, modelo: 'laptop/' + n }).catch(() => {}); return { texto: t, modelo: 'laptop/' + n, habil: j.habilidad || '' }; }
@@ -475,26 +476,26 @@ async function hacerAcciones(t) {
   const pc = lista.filter(a => a.donde === 'pc'), gh = lista.filter(a => a.donde === 'github'), res = [];
   for (const a of lista.filter(a => a.donde === 'agente').slice(0, 2)) {
     if (!(await cualesLaptop()).includes(a.nombre)) { res.push('• agente:' + a.nombre + ': no está disponible aquí (solo en el programa de la laptop)'); continue; }
-    reportar('🤖', 'Bod le está preguntando a ' + NOMBRE_MENTE[a.nombre]); decir('Le pregunto a ' + NOMBRE_MENTE[a.nombre] + '…');
+    reportar('🤖', 'XIOM.IA le está preguntando a ' + NOMBRE_MENTE[a.nombre]); decir('Le pregunto a ' + NOMBRE_MENTE[a.nombre] + '…');
     try { const t = await preguntarLaptop(a.nombre, a.q); res.push('• agente:' + a.nombre + ' respondió:\n' + t.slice(0, 12000)); }
     catch (e) { res.push('• agente:' + a.nombre + ': ERROR ' + e.message); }
   }
   for (const a of lista.filter(a => a.donde === 'gpt').slice(0, 2)) {
     decir('Le pregunto a GPT (OpenAI)…');
-    reportar('🤝', 'Bod le está preguntando a GPT'); try { const j = await apiJson('/gpt', { q: a.q }); res.push('• gpt (' + j.modelo + ') respondió:\n' + corto(j.texto, 12000)); }
+    reportar('🤝', 'XIOM.IA le está preguntando a GPT'); try { const j = await apiJson('/gpt', { q: a.q }); res.push('• gpt (' + j.modelo + ') respondió:\n' + corto(j.texto, 12000)); }
     catch (e) { decir('GPT: ' + mensajeError(e), 'err'); res.push('• gpt: ERROR ' + e.message); }
   }
   for (const a of lista.filter(a => a.donde === 'bot').slice(0, 3)) {
-    try { const j = await apiJson('/bots', { nombre: a.nombre, titulo: a.titulo, instrucciones: a.instrucciones }); decir('Creé el bot «' + a.titulo + '». Úsalo con /bot ' + j.nombre + ' (y /bot salir para volver a Bod).', 'ok'); res.push('• bot ' + j.nombre + ': creado'); }
+    try { const j = await apiJson('/bots', { nombre: a.nombre, titulo: a.titulo, instrucciones: a.instrucciones }); decir('Creé el bot «' + a.titulo + '». Úsalo con /bot ' + j.nombre + ' (y /bot salir para volver a XIOM.IA).', 'ok'); res.push('• bot ' + j.nombre + ': creado'); }
     catch (e) { decir('No pude crear el bot: ' + mensajeError(e), 'err'); res.push('• bot ' + a.nombre + ': ERROR ' + e.message); }
   }
   for (const a of lista.filter(a => a.donde === 'imagen').slice(0, 4)) {
-    reportar('🎨', 'Bod está dibujando: ' + String(a.prompt).slice(0, 80)); const r = await crearImagen(a.prompt, a.estilo, a.formato);
+    reportar('🎨', 'XIOM.IA está dibujando: ' + String(a.prompt).slice(0, 80)); const r = await crearImagen(a.prompt, a.estilo, a.formato);
     res.push('• imagen:' + a.estilo + ' ' + a.formato + ' ' + a.prompt.slice(0, 120) + ': ' + (r.ok ? 'creada con ' + r.fuente + (r.ruta ? ' y guardada en Proyectos de Bod/' + r.ruta : '') : 'ERROR ' + r.error));
   }
   for (const a of lista.filter(a => a.donde === 'web').slice(0, 6)) {
     try {
-      reportar('🔎', 'Bod está ' + (a.tipo === 'buscar' ? 'buscando en internet: ' : a.tipo === 'hf' ? 'mirando Hugging Face: ' : 'leyendo en internet: ') + String(a.q).slice(0, 80));
+      reportar('🔎', 'XIOM.IA está ' + (a.tipo === 'buscar' ? 'buscando en internet: ' : a.tipo === 'hf' ? 'mirando Hugging Face: ' : 'leyendo en internet: ') + String(a.q).slice(0, 80));
       if (a.tipo === 'buscar') { decir('Buscando en internet: ' + a.q); const j = await apiJson('/web/buscar', { q: a.q }); res.push('• web:buscar ' + a.q + '\n' + (j.resultados.length ? j.resultados.map(r => '- ' + r.titulo + ' — ' + r.url + '\n  ' + r.resumen.slice(0, 200)).join('\n') : '(sin resultados)')); }
       else if (a.tipo === 'hf') { decir('Mirando Hugging Face: ' + a.q); const j = await apiJson('/web/hf', { q: a.q }); res.push('• web:hf ' + a.q + '\n' + corto(j.texto, 5000)); }
       else if (a.tipo === 'estructura') { decir('Mirando cómo está hecha: ' + a.q); const j = await apiJson('/web/estructura', { url: a.q }); res.push('• web:estructura ' + j.url + '\n' + j.estructura); }
@@ -514,7 +515,7 @@ async function hacerAcciones(t) {
         const acc = largas.map(({ tipo, ruta, contenido }) => ({ tipo, ruta, contenido }));
         const j = await apiJson('/encargos', { chat: estado.chat, acciones: acc });
         if (j.estado === 'aprobado') {
-          decir('📦 Encargo #' + j.id + ' para la laptop:\n' + textoAcciones(acc) + '\n' + (laptopEstado && laptopEstado.prendida ? 'Tu laptop está prendida: lo hace sola en menos de un minuto.' : 'Tu laptop está apagada o con Bod cerrado: lo hace sola en cuanto la prendas.') + ' El resultado llega a este chat.', 'ok');
+          decir('📦 Encargo #' + j.id + ' para la laptop:\n' + textoAcciones(acc) + '\n' + (laptopEstado && laptopEstado.prendida ? 'Tu laptop está prendida: lo hace sola en menos de un minuto.' : 'Tu laptop está apagada o con XIOM.IA cerrado: lo hace sola en cuanto la prendas.') + ' El resultado llega a este chat.', 'ok');
           res.push('Las acciones quedaron ENCARGADAS (#' + j.id + ') y la laptop las hace sola, sin preguntar. ' + (laptopEstado && laptopEstado.prendida ? 'La laptop está prendida: tarda menos de un minuto.' : 'La laptop está apagada: se harán cuando la prenda.') + ' No las repitas y NO digas que ya se hicieron: el resultado llegará a este chat.');
         } else if (j.estado === 'por_aprobar') {
           tarjetaPermiso({ id: j.id, acciones: acc });
@@ -554,7 +555,7 @@ async function hacerAcciones(t) {
     } catch (e) { decir('GitHub: ' + mensajeError(e), 'err'); res.push('• github:' + a.tipo + ' ' + a.repo + '/' + a.ruta + ': ERROR ' + e.message); }
   }
   if (cambios.length) {
-    const op = await preguntar('Bod quiere cambiar en GitHub (hace un commit en la rama principal):\n' + cambios.map(a => '  • ' + a.repo + ' → ' + a.ruta + ' (' + a.contenido.length + ' letras)').join('\n') + '\n¿Le das permiso?', ['Sí, hacer los cambios', 'No']);
+    const op = await preguntar('XIOM.IA quiere cambiar en GitHub (hace un commit en la rama principal):\n' + cambios.map(a => '  • ' + a.repo + ' → ' + a.ruta + ' (' + a.contenido.length + ' letras)').join('\n') + '\n¿Le das permiso?', ['Sí, hacer los cambios', 'No']);
     if (op !== 0) { decir('No diste permiso: no cambié nada en GitHub.', 'err'); res.push('Matías NO dio permiso para cambiar GitHub: no se hizo nada.'); }
     else for (const a of cambios) {
       try {
@@ -562,7 +563,7 @@ async function hacerAcciones(t) {
         const l = decir('GitHub: ' + (j.nuevo ? 'creé ' : 'actualicé ') + a.repo + '/' + j.ruta, 'ok');
         l.after(botones([...(j.commit ? [['ver el cambio', () => open(j.commit, '_blank')]] : []), ['deshacer', async ev => {
           ev.target.disabled = true;
-          try { if (j.nuevo) await apiJson('/github/borrar', { repo: a.repo, ruta: a.ruta }); else if (j.anterior != null) await apiJson('/github/escribir', { repo: a.repo, ruta: a.ruta, contenido: j.anterior, mensaje: 'Bod deshace el cambio en ' + j.ruta }); else throw new Error('No guardé la versión anterior (era muy grande).'); decir('Deshice el cambio en ' + j.ruta + '.', 'ok'); }
+          try { if (j.nuevo) await apiJson('/github/borrar', { repo: a.repo, ruta: a.ruta }); else if (j.anterior != null) await apiJson('/github/escribir', { repo: a.repo, ruta: a.ruta, contenido: j.anterior, mensaje: 'XIOM.IA deshace el cambio en ' + j.ruta }); else throw new Error('No guardé la versión anterior (era muy grande).'); decir('Deshice el cambio en ' + j.ruta + '.', 'ok'); }
           catch (e) { decir('No pude deshacer: ' + mensajeError(e), 'err'); }
         }]]));
         res.push('• github:archivo ' + a.repo + '/' + a.ruta + ': ' + (j.nuevo ? 'creado' : 'actualizado') + ' (commit hecho)');
@@ -582,7 +583,7 @@ function botones(lista) {
   return d;
 }
 const abrir = ruta => alPrograma({ tipo: 'abrir', ruta: ruta || '' }).then(r => { if (!r.ok) decir('No pude abrir: ' + r.error, 'err'); });
-/* ---------- Apps visibles: la página que Bod crea se ve y se usa dentro del chat ---------- */
+/* ---------- Apps visibles: la página que XIOM.IA crea se ve y se usa dentro del chat ---------- */
 /* Junta el .html con sus .css y .js de la misma respuesta, para que funcione sin servidor */
 function paginaCompleta(lista) {
   const html = lista.find(a => /(^|\/)index\.html?$/i.test(a.ruta)) || lista.find(a => /\.html?$/i.test(a.ruta));
@@ -605,7 +606,7 @@ function vistaPrevia(lista, despuesDe) {
   const fr = document.createElement('iframe');
   /* Aislada: la app no puede tocar tu chat, tu clave ni la laptop */
   fr.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock');
-  fr.setAttribute('title', 'App que creó Bod: ' + p.nombre);
+  fr.setAttribute('title', 'App que creó XIOM.IA: ' + p.nombre);
   fr.srcdoc = p.doc;
   const grande = () => { caja.classList.toggle('grande'); bG.textContent = caja.classList.contains('grande') ? 'achicar' : 'pantalla completa'; };
   const acc = botones([['pantalla completa', grande], ['reiniciar', () => { fr.srcdoc = p.doc; }], ['cerrar', () => { caja.remove(); }]]);
@@ -615,7 +616,7 @@ function vistaPrevia(lista, despuesDe) {
   abajo(true); return caja;
 }
 addEventListener('keydown', e => { if (e.key === 'Escape') { const g = document.querySelector('.app.grande'); if (g) { g.classList.remove('grande'); const b = g.querySelector('.cab .acc button'); if (b) b.textContent = 'pantalla completa'; } } }, true);
-/* Guarda los archivos que Bod escribió en su respuesta. Devuelve los que quedaron. */
+/* Guarda los archivos que XIOM.IA escribió en su respuesta. Devuelve los que quedaron. */
 /* En el teléfono no hay carpeta: los archivos se ven o se descargan */
 function archivosEnTelefono(lista) {
   const l = decir('Creé ' + lista.length + ' archivo(s): ' + lista.map(a => a.ruta).join(', ') + '. En el teléfono puedes verlos o descargarlos (en la computadora se guardan solos en «Proyectos de Bod»).', 'ok');
@@ -702,7 +703,7 @@ function markdown(p) {
   cerrar();
   return html;
 }
-/* El pensamiento de Bod no se muestra en la respuesta: se guarda en «pensamientos» */
+/* El pensamiento de XIOM.IA no se muestra en la respuesta: se guarda en «pensamientos» */
 function sinPensamiento(t) {
   t = String(t || '').replace(/<pensamiento>[\s\S]*?<\/pensamiento>\s*/i, '');
   const i = t.search(/<pensamiento>/i); if (i >= 0) t = t.slice(0, i); /* llegando todavía */
@@ -730,7 +731,7 @@ function linea(clase, html, meta) {
   if (meta) { const x = document.createElement('div'); x.className = 'meta'; x.textContent = meta; lista.appendChild(x); }
   abajo(); return d;
 }
-/* Debajo de cada respuesta de Bod: Copiar · Otra respuesta · qué mente respondió */
+/* Debajo de cada respuesta de XIOM.IA: Copiar · Otra respuesta · qué mente respondió */
 function metaDe(d, meta) {
   const x = document.createElement('div'); x.className = 'meta';
   const b = (t, fn, et) => { const e = document.createElement('button'); e.type = 'button'; e.textContent = t; e.setAttribute('aria-label', et || t); e.onclick = fn; return e; };
@@ -785,13 +786,13 @@ function mensajeError(e) {
 function faltaConectar() {
   if (CFG.servidor && CFG.clave) return false;
   mostrarConectar();
-  decir(ES_MOVIL ? 'Este teléfono todavía no está conectado a Bod. Escribe el código de la laptop (/telefono) o tu PIN en la casilla verde «Conectar este teléfono».' : 'Falta la configuración del servidor. Vuelve a correr construir.ps1.', 'err');
+  decir(ES_MOVIL ? 'Este teléfono todavía no está conectado a XIOM.IA. Escribe el código de la laptop (/telefono) o tu PIN en la casilla verde «Conectar este teléfono».' : 'Falta la configuración del servidor. Vuelve a correr construir.ps1.', 'err');
   return true;
 }
 async function conversar(texto, op = {}) {
   if (faltaConectar()) return null;
   const historial = estado.msgs.filter(m => m.de === 'yo' || m.de === 'bod').slice(-12).map(m => ({ rol: m.de, texto: m.texto }));
-  estado.msgs.push({ de: 'yo', texto, t: Date.now(), ...(op.interno ? { interno: true } : {}) }); guardar(); op.interno ? linea('sis', 'Le paso a Bod los resultados para que siga…') : linea('yo', esc(texto));
+  estado.msgs.push({ de: 'yo', texto, t: Date.now(), ...(op.interno ? { interno: true } : {}) }); guardar(); op.interno ? linea('sis', 'Le paso a XIOM.IA los resultados para que siga…') : linea('yo', esc(texto));
   const d = linea('bod cursor', ''); let todo = '', modelo = '', memorias = '', habil = '';
   ocupado = true; ponerEstado('pensando…');
   const ctl = new AbortController(); parar = () => ctl.abort();
@@ -818,7 +819,7 @@ async function conversar(texto, op = {}) {
       decir('Mis mentes de internet no pudieron (' + mensajeError(e) + '). Le pregunto a ' + NOMBRE_MENTE[hay[0]] + ' en la laptop…');
       todo = ''; await deLaptop(hay);
     }
-    if (!todo.trim()) throw new Error('Bod no respondió nada. Intenta otra vez.');
+    if (!todo.trim()) throw new Error('XIOM.IA no respondió nada. Intenta otra vez.');
     if (pintando) { cancelAnimationFrame(pintando); pintando = 0; }
     const sp = separarPensamiento(todo); todo = sp.texto || todo; d.innerHTML = formatear(todo);
     const meta = [estado.bot ? 'bot: ' + estado.bot : '', modelo.split('/').pop(), habil ? 'habilidad: ' + habil : '', memorias ? 'usé ' + memorias.split(',').length + ' recuerdo(s)' : ''].filter(Boolean).join(' · ');
@@ -826,7 +827,7 @@ async function conversar(texto, op = {}) {
     d.classList.remove('cursor'); metaDe(d, meta);
     ocupado = false; await guardarArchivos(todo, !op.autonomo);
     if (++estado.desdeRepaso >= 8) repasar(true); /* cada tanto, guarda lo importante de la charla */
-    /* Si pidió acciones: se hacen (con permiso) y los resultados vuelven a Bod para que siga, como un programador */
+    /* Si pidió acciones: se hacen (con permiso) y los resultados vuelven a XIOM.IA para que siga, como un programador */
     const resultados = cancelado ? null : await hacerAcciones(todo);
     if (!resultados && (op.ronda || 0) >= 2 && !cancelado) aprenderDelTrabajo(habil); /* como Hermes Agent: un trabajo largo deja una habilidad */
     if (resultados && !cancelado) {
@@ -843,7 +844,7 @@ async function conversar(texto, op = {}) {
   return null;
 }
 
-/* Modo autónomo: Bod decide y trabaja solo, paso a paso, hasta terminar */
+/* Modo autónomo: XIOM.IA decide y trabaja solo, paso a paso, hasta terminar */
 async function crearSolo(meta, pasos = 5) {
   cancelado = false; ocupado = true;
   decir('Modo autónomo: trabajo solo hasta ' + pasos + ' pasos. Yo decido el plan, el diseño y los archivos. Esc para pararme.');
@@ -929,7 +930,7 @@ const AYUDA = `Comandos:
   /imagenes [n]       tu galería: las últimas imágenes que dibujé (en la laptop y en el teléfono)
   /dispositivos       teléfonos conectados (y /dispositivos quitar <número>)
   /instalar           instalarme como app (en el teléfono)
-  /salir              cierro Bod
+  /salir              cierro XIOM.IA
 Todo lo demás es una conversación normal. Si me pides crear algo, guardo los archivos solo en mi carpeta.
 Cada día estudio por mi cuenta a las 3 de la mañana, aunque no me hables.`;
 
@@ -993,22 +994,22 @@ async function comando(t) {
   }
   if (cmd === 'bots') {
     try { const j = await apiJson('/bots'); if (!j.bots.length) return decir('Todavía no hay bots. Crea uno: /bot crear profe-python: Eres un profesor paciente que enseña Python con ejemplos cortos.');
-      decir('Mis bots' + (estado.bot ? ' (ahora habla: ' + estado.bot + ')' : '') + ':\n' + j.bots.map(b => '  ' + b.nombre.padEnd(18) + b.titulo).join('\n') + '\nUsar: /bot <nombre>   ·   volver a Bod: /bot salir'); } catch (e) { decir(mensajeError(e), 'err'); } return;
+      decir('Mis bots' + (estado.bot ? ' (ahora habla: ' + estado.bot + ')' : '') + ':\n' + j.bots.map(b => '  ' + b.nombre.padEnd(18) + b.titulo).join('\n') + '\nUsar: /bot <nombre>   ·   volver a XIOM.IA: /bot salir'); } catch (e) { decir(mensajeError(e), 'err'); } return;
   }
   if (cmd === 'bot') {
     const cr = arg.match(/^crear\s+([^:]+):\s*([\s\S]+)$/i), bo = arg.match(/^(borrar|quitar)\s+(\S+)$/i);
     if (cr) { try { const j = await apiJson('/bots', { nombre: cr[1].trim(), titulo: cr[1].trim(), instrucciones: cr[2].trim() }); decir('Creé el bot «' + cr[1].trim() + '». Úsalo con /bot ' + j.nombre, 'ok'); } catch (e) { decir(mensajeError(e), 'err'); } return; }
     if (bo) { try { const j = await apiJson('/bots/' + encodeURIComponent(bo[2].toLowerCase()), null, 'DELETE'); if (estado.bot === bo[2].toLowerCase()) { estado.bot = ''; guardar(); } decir(j.borrado ? 'Borré el bot.' : 'No encontré ese bot.', j.borrado ? 'ok' : 'err'); } catch (e) { decir(mensajeError(e), 'err'); } return; }
-    if (!arg || /^(salir|ninguno|bod)$/i.test(arg)) { estado.bot = ''; guardar(); return decir('Volví a ser Bod.', 'ok'); }
+    if (!arg || /^(salir|ninguno|bod)$/i.test(arg)) { estado.bot = ''; guardar(); return decir('Volví a ser XIOM.IA.', 'ok'); }
     try { const j = await apiJson('/bots'); const b = j.bots.find(x => x.nombre === arg.toLowerCase()); if (!b) return decir('No tengo el bot «' + arg + '». Mira /bots o créalo: /bot crear ' + arg + ': <qué hace>', 'err');
-      estado.bot = b.nombre; guardar(); decir('Ahora te habla el bot «' + b.titulo + '». Para volver a Bod: /bot salir', 'ok'); } catch (e) { decir(mensajeError(e), 'err'); } return;
+      estado.bot = b.nombre; guardar(); decir('Ahora te habla el bot «' + b.titulo + '». Para volver a XIOM.IA: /bot salir', 'ok'); } catch (e) { decir(mensajeError(e), 'err'); } return;
   }
   if (cmd === 'tarea' || cmd === 'tareas') {
     const bo = arg.match(/^(borrar|quitar)\s+(\d+)$/i), nu = arg.match(/^(?:cada\s+d[ií]a\s+)?(?:a\s+las\s+)?(\d{1,2})(?::00)?\s*(a\.?\s?m\.?|p\.?\s?m\.?|am|pm)?\s+([\s\S]{5,})$/i);
     try {
       if (bo) { const j = await apiJson('/tareas/' + bo[2], null, 'DELETE'); return decir(j.borrado ? 'Borré esa tarea.' : 'No encontré esa tarea.', j.borrado ? 'ok' : 'err'); }
       if (nu) { let h = +nu[1]; const ap = (nu[2] || '').toLowerCase(); if (/p/.test(ap) && h < 12) h += 12; if (/a/.test(ap) && h === 12) h = 0; if (h > 23) return decir('La hora va de 0 a 23.', 'err');
-        await apiJson('/tareas', { hora: h, instruccion: nu[3].trim() }); return decir('Listo: cada día a las ' + (h % 12 || 12) + ':00 ' + (h < 12 ? 'a. m.' : 'p. m.') + ' (hora de RD) haré: «' + nu[3].trim() + '». Te lo muestro cuando abras Bod (aquí o en el teléfono).', 'ok'); }
+        await apiJson('/tareas', { hora: h, instruccion: nu[3].trim() }); return decir('Listo: cada día a las ' + (h % 12 || 12) + ':00 ' + (h < 12 ? 'a. m.' : 'p. m.') + ' (hora de RD) haré: «' + nu[3].trim() + '». Te lo muestro cuando abras XIOM.IA (aquí o en el teléfono).', 'ok'); }
       const j = await apiJson('/tareas'); if (!j.tareas.length) return decir('No tengo tareas programadas. Ejemplo: /tarea 8 dame una idea de proyecto para practicar');
       decir('Mis tareas de cada día:\n' + j.tareas.map(t => '  #' + t.id + '  ' + ((t.hora % 12) || 12) + ':00 ' + (t.hora < 12 ? 'a. m.' : 'p. m.') + '  ' + t.instruccion).join('\n') + '\nBorrar: /tarea borrar <número>');
     } catch (e) { decir(mensajeError(e), 'err'); } return;
@@ -1016,7 +1017,7 @@ async function comando(t) {
   if (cmd === 'historial' || cmd === 'buscar') {
     if (arg.length < 3) return decir('Dime qué busco: /historial empanadas', 'err');
     try { const j = await apiJson('/conversaciones?q=' + encodeURIComponent(arg)); if (!j.resultados.length) return decir('No encontré «' + arg + '» en nuestras conversaciones.');
-      decir('Encontré «' + arg + '» en:\n' + j.resultados.map(r => '  ' + new Date(r.creado * 1000).toLocaleDateString('es-DO', { day: 'numeric', month: 'short' }) + ' · ' + (r.rol === 'yo' ? 'tú' : 'Bod') + ': …' + r.trozo.replace(/\s+/g, ' ') + '…').join('\n')); } catch (e) { decir(mensajeError(e), 'err'); } return;
+      decir('Encontré «' + arg + '» en:\n' + j.resultados.map(r => '  ' + new Date(r.creado * 1000).toLocaleDateString('es-DO', { day: 'numeric', month: 'short' }) + ' · ' + (r.rol === 'yo' ? 'tú' : 'XIOM.IA') + ': …' + r.trozo.replace(/\s+/g, ' ') + '…').join('\n')); } catch (e) { decir(mensajeError(e), 'err'); } return;
   }
   if (cmd === 'otra' || cmd === 'reintentar') {
     let i = estado.msgs.length - 1; while (i >= 0 && estado.msgs[i].de !== 'yo') i--;
@@ -1047,7 +1048,7 @@ async function comando(t) {
       if (/^(desconectar|salir|quitar)$/i.test(arg)) { await apiJson('/google', null, 'DELETE'); return decir('Listo: desconecté tu cuenta de Google. Ya no puedo ver tu correo, calendario ni Drive.', 'ok'); }
       const e = await apiJson('/google');
       if (/^conectar$/i.test(arg) || (!e.conectado && !arg)) {
-        if (!e.app) return decir('Todavía falta crear la «app» de Bod en Google Cloud (es una sola vez). Pídeselo a Claude o sigue la guía que te dio.', 'err');
+        if (!e.app) return decir('Todavía falta crear la «app» de XIOM.IA en Google Cloud (es una sola vez). Pídeselo a Claude o sigue la guía que te dio.', 'err');
         const j = await apiJson('/google/conectar', {});
         decir('🔑 Abre este enlace e inicia sesión con tu cuenta de Google (dura 10 minutos):\n' + j.url + '\nSi Google dice «Google no verificó esta app», toca «Configuración avanzada» → «Ir a Asistente Bod». Es tu propia app.', 'ok');
         const l = lista.lastElementChild; l.after(botones([['abrir inicio de sesión de Google', () => window.open(j.url, '_blank')]]));
@@ -1066,7 +1067,7 @@ async function comando(t) {
     try { const j = await apiJson('/' + cmd, { q: arg }); return decir(textoGoogle({}, j), 'diario'); } catch (e) { return decir(mensajeError(e), 'err'); }
   }
   if (cmd === 'pantalla' || cmd === 'mira' || cmd === 'ojos') {
-    if (ES_MOVIL) { try { const j = await apiJson('/encargos', { chat: estado.chat, acciones: [{ tipo: 'pantalla', ruta: 'pantalla', contenido: arg }] }); return decir('👀 Le pedí a la laptop una foto de su pantalla (encargo #' + j.id + '). ' + (laptopEstado && laptopEstado.prendida ? 'Llega a este chat en menos de un minuto.' : 'Llega cuando prendas la laptop y abras Bod.'), 'ok'); } catch (e) { return decir(mensajeError(e), 'err'); } }
+    if (ES_MOVIL) { try { const j = await apiJson('/encargos', { chat: estado.chat, acciones: [{ tipo: 'pantalla', ruta: 'pantalla', contenido: arg }] }); return decir('👀 Le pedí a la laptop una foto de su pantalla (encargo #' + j.id + '). ' + (laptopEstado && laptopEstado.prendida ? 'Llega a este chat en menos de un minuto.' : 'Llega cuando prendas la laptop y abras XIOM.IA.'), 'ok'); } catch (e) { return decir(mensajeError(e), 'err'); } }
     const r = await alPrograma({ tipo: 'acciones', acciones: [{ tipo: 'pantalla', ruta: 'pantalla', contenido: arg }] }, 60000);
     const x = r.ok && r.resultados && r.resultados[0];
     if (!x || !x.ok) return decir('No pude mirar la pantalla: ' + (x ? x.error : r.error), 'err');
@@ -1101,7 +1102,7 @@ async function comando(t) {
     if (ES_MOVIL) return decir('🛡 El reporte de seguridad solo se ve en la laptop (es la que tiene la llave maestra).', 'sis');
     try {
       const j = await apiJson('/seguridad'), f = x => new Date(x * 1000).toLocaleString('es-DO', { dateStyle: 'short', timeStyle: 'short' });
-      return decir('🛡 Escudo de Bod\n' + (j.fallos24h ? '⚠ ' + j.fallos24h + ' intento(s) con clave equivocada en las últimas 24 horas (' + j.fallos7d + ' en 7 días).' : '✓ Nadie intentó entrar con una clave equivocada en las últimas 24 horas' + (j.fallos7d ? ' (' + j.fallos7d + ' intento(s) en 7 días).' : ' ni en la última semana.')) +
+      return decir('🛡 Escudo de XIOM.IA\n' + (j.fallos24h ? '⚠ ' + j.fallos24h + ' intento(s) con clave equivocada en las últimas 24 horas (' + j.fallos7d + ' en 7 días).' : '✓ Nadie intentó entrar con una clave equivocada en las últimas 24 horas' + (j.fallos7d ? ' (' + j.fallos7d + ' intento(s) en 7 días).' : ' ni en la última semana.')) +
         (j.bloqueadas.length ? '\n⛔ Bloqueadas ahora (15 min): ' + j.bloqueadas.join(', ') : '') +
         (j.ips.length ? '\nDe dónde vinieron (7 días):\n' + j.ips.map(x => '  • ' + x.ip + ': ' + x.n + ' intento(s), el último ' + f(x.ultimo)).join('\n') : '') +
         '\nTeléfonos conectados (' + j.dispositivos.length + '):\n' + j.dispositivos.map(d => '  • #' + d.id + ' ' + d.nombre + ', visto ' + f(d.ultimo)).join('\n') + '\n  Si ves uno que no es tuyo, quítalo con /dispositivos.' +
@@ -1128,12 +1129,12 @@ async function comando(t) {
     const CAT = { calculo: 'Cálculo', logica: 'Lógica', codigo: 'Código', instrucciones: 'Instrucciones', espanol: 'Español y datos' }, barra = k => '█'.repeat(k.ok) + '░'.repeat(k.de - k.ok);
     const mostrar = (r, titulo) => titulo + '\n' + Object.entries(CAT).filter(([k]) => r.resumen[k]).map(([k, n]) => '  ' + n.padEnd(16) + barra(r.resumen[k]) + ' ' + r.resumen[k].ok + '/' + r.resumen[k].de).join('\n') + '\n  TOTAL ' + r.resumen.total.ok + '/' + r.resumen.total.de + ' (' + Math.round(100 * r.resumen.total.ok / Math.max(1, r.resumen.total.de)) + ' %) · ' + (r.ms / 1000).toFixed(1) + ' s por respuesta' + (r.errores ? ' · ' + r.errores + ' sin responder (' + (r.erroresTexto[0] || '') + ')' : '') + (r.fallas.length ? '\n  Falló: ' + r.fallas.map(f => f.id + ' «' + String(f.resp).slice(0, 24) + '»').join(', ') : '');
     const correr = async (modo, mente, set) => { const c = await apiJson('/examen', { modo, mente, set }); let r = { hechas: 0 }; do { ponerEstado('examen' + (modo === 'piensa' ? ' (razonando)' : '') + (mente ? ' · ' + mente : '') + ' ' + r.hechas + '/' + c.total); r = await apiJson('/examen/seguir', { id: c.id }); } while (r.estado === 'en curso'); if (r.estado === 'fallido') throw new Error('Casi todas las mentes estaban sin cupo o descansando (' + (r.erroresTexto[0] || 'sin detalle').slice(0, 90) + '). Mira /bateria y repite el examen más tarde.'); return r; };
-    const nombre = mente => mente || 'Bod tal como está';
+    const nombre = mente => mente || 'XIOM.IA tal como está';
     if (/^(resultados|historial|ver)$/i.test(arg)) {
       try { const j = await apiJson('/examen'); if (!j.examenes.length) return decir('Todavía no hay exámenes. Escribe /examen.'); return decir('Últimos exámenes:\n' + j.examenes.filter(e => e.estado === 'listo').map(e => '#' + e.id + ' ' + (e.modo === 'piensa' ? 'razonando' : 'directo') + ' · ' + nombre(e.mente) + ' · ' + (e.conjunto === 'completo' ? 'completo' : 'corto') + ' → ' + e.resumen.total.ok + '/' + e.resumen.total.de + ' (' + (e.ms / 1000).toFixed(1) + ' s)').join('\n'), 'ok'); } catch (e) { return decir(mensajeError(e), 'err'); }
     }
     if (ocupado) return decir('Estoy ocupado con otra cosa. Espera a que termine.', 'err');
-    ocupado = true; reportar('📝', 'Bod está haciendo su examen');
+    ocupado = true; reportar('📝', 'XIOM.IA está haciendo su examen');
     try {
       if (/^mentes?$/i.test(arg)) {
         const j = await apiJson('/examen'); decir('Voy a examinar a cada mente gratis (' + j.mentes.join(', ') + '). Son 15 preguntas difíciles por mente, unos minutos en total. Gasta un poco del cupo gratis de cada una.', 'ok'); const filas = [];
@@ -1149,7 +1150,7 @@ async function comando(t) {
         const d = b.resumen.total.ok - a.resumen.total.ok; return decir(d > 0 ? 'Razonar con verificación acertó ' + d + ' más (' + a.resumen.total.ok + ' → ' + b.resumen.total.ok + ' de ' + a.resumen.total.de + ').' + (b.ms > a.ms * 2 ? ' A cambio tarda ' + (b.ms / a.ms).toFixed(1) + ' veces más y gasta unas 3 veces más cupo.' : '') : d < 0 ? 'Razonar con verificación acertó ' + (-d) + ' menos. En este examen no ayudó.' : 'Acertó lo mismo (' + a.resumen.total.ok + ' de ' + a.resumen.total.de + '). Con 15 preguntas no se nota diferencia.', 'ok');
       }
       const completo = arg === 'completo', facil = arg === 'facil', r = await correr('directo', '', completo ? 'completo' : facil ? 'corto' : 'dificil');
-      decir(mostrar(r, 'Examen de Bod (' + (completo ? '52' : facil ? '17 fáciles' : '15 difíciles') + ' preguntas, corregidas por un programa, no por una IA)') + (ant ? '\n  Antes: ' + ant.resumen.total.ok + '/' + ant.resumen.total.de + ' → ahora ' + r.resumen.total.ok + '/' + r.resumen.total.de : '\n  Es el primero: queda como punto de partida.') + '\nOtros: /examen piensa · /examen mentes · /examen facil · /examen completo · /examen resultados', 'ok');
+      decir(mostrar(r, 'Examen de XIOM.IA (' + (completo ? '52' : facil ? '17 fáciles' : '15 difíciles') + ' preguntas, corregidas por un programa, no por una IA)') + (ant ? '\n  Antes: ' + ant.resumen.total.ok + '/' + ant.resumen.total.de + ' → ahora ' + r.resumen.total.ok + '/' + r.resumen.total.de : '\n  Es el primero: queda como punto de partida.') + '\nOtros: /examen piensa · /examen mentes · /examen facil · /examen completo · /examen resultados', 'ok');
     } catch (e) { decir('El examen se cortó: ' + mensajeError(e), 'err'); } finally { ocupado = false; ponerEstado(); }
     return;
   }
@@ -1184,7 +1185,7 @@ async function comando(t) {
   if (cmd === 'piensa' || cmd === 'razona') {
     if (!arg) return decir('Escribe la pregunta: /piensa <pregunta>. La resuelvo dos veces por caminos distintos y un revisor comprueba los pasos. Va más lento, pero se equivoca menos en cálculos, lógica y código.');
     if (ocupado) return decir('Estoy ocupado con otra cosa. Espera a que termine.', 'err');
-    ocupado = true; ponerEstado('razonando con verificación…'); reportar('🧩', 'Bod está razonando con verificación');
+    ocupado = true; ponerEstado('razonando con verificación…'); reportar('🧩', 'XIOM.IA está razonando con verificación');
     try { const j = await apiJson('/razonar', { pregunta: arg }); decir(j.texto, 'bod'); decir('✓ ' + j.pasos.join(' · ') + ' · ' + j.modelo, 'ok'); } catch (e) { decir(mensajeError(e), 'err'); } finally { ocupado = false; ponerEstado(); }
     return;
   }
@@ -1199,12 +1200,12 @@ async function comando(t) {
   }
   if (cmd === 'hf' || cmd === 'huggingface') {
     if (!arg) return decir('Hugging Face es como GitHub, pero para machine learning: ahí se publican modelos, datasets (datos para entrenar) y Spaces (demos). Búscalos con:\n  /hf modelos sentimiento español\n  /hf datasets mnist\n  /hf spaces imágenes\n  /hf distilbert/distilbert-base-uncased   (la ficha de un modelo)\nLa búsqueda es literal y casi todo está en inglés: «/hf modelos sentiment spanish» da más resultados que en español. Solo busco y leo fichas (público y gratis); no ejecuto los modelos.');
-    try { reportar('🤗', 'Bod está mirando Hugging Face: ' + arg.slice(0, 60)); const j = await apiJson('/web/hf', { q: arg }); return decir(j.texto, 'ok'); } catch (e) { return decir(mensajeError(e), 'err'); }
+    try { reportar('🤗', 'XIOM.IA está mirando Hugging Face: ' + arg.slice(0, 60)); const j = await apiJson('/web/hf', { q: arg }); return decir(j.texto, 'ok'); } catch (e) { return decir(mensajeError(e), 'err'); }
   }
   if (cmd === 'nivel' || cmd === 'prueba') {
     try {
-      if (/^(ahora|hazla|haz)/i.test(arg)) { decir('Bod hace su prueba de nivel ahora (tarda un par de minutos)…'); ocupado = true; ponerEstado('prueba de nivel…'); try { const t = await apiJson('/pruebas', {}); decir('Prueba lista: ' + t.puntaje + '/100. Escribe /nivel para ver el detalle.', 'ok'); } finally { ocupado = false; ponerEstado(); } return; }
-      const j = await apiJson('/pruebas'); if (!j.pruebas.length) return decir('Todavía no hay pruebas. Bod hace una cada 10 clases anotadas, o ahora con /nivel ahora.\nLa prueba es siempre la misma página (una panadería) y la puntúa un programa fijo, no una IA.');
+      if (/^(ahora|hazla|haz)/i.test(arg)) { decir('XIOM.IA hace su prueba de nivel ahora (tarda un par de minutos)…'); ocupado = true; ponerEstado('prueba de nivel…'); try { const t = await apiJson('/pruebas', {}); decir('Prueba lista: ' + t.puntaje + '/100. Escribe /nivel para ver el detalle.', 'ok'); } finally { ocupado = false; ponerEstado(); } return; }
+      const j = await apiJson('/pruebas'); if (!j.pruebas.length) return decir('Todavía no hay pruebas. XIOM.IA hace una cada 10 clases anotadas, o ahora con /nivel ahora.\nLa prueba es siempre la misma página (una panadería) y la puntúa un programa fijo, no una IA.');
       const u = j.pruebas[j.pruebas.length - 1], ant = j.pruebas[j.pruebas.length - 2];
       const barra = n => '█'.repeat(Math.round(n / 5)) + '░'.repeat(20 - Math.round(n / 5));
       const flojas = u.detalle.filter(x => x.p < x.max * 0.7).sort((a, b) => (a.p / a.max) - (b.p / b.max)).slice(0, 5);
@@ -1260,7 +1261,7 @@ async function comando(t) {
   if (cmd === 'limpiar' || cmd === 'clear' || cmd === 'cls') { estado.msgs = []; guardar(); return pintarTodo(); }
   if (cmd === 'version' || cmd === 'versión' || cmd === 'novedades') {
     const todas = [VER, ...(VER.historial || [])].filter(v => v.version);
-    return decir('Soy Asistente Bod versión ' + VER.version + '.\n' + todas.map(v => '\n' + v.version + ' — ' + v.nombre + ' (' + v.fecha + ')\n' + v.novedades.map(n => '  • ' + n).join('\n')).join('\n'));
+    return decir('Soy XIOM.IA versión ' + VER.version + '.\n' + todas.map(v => '\n' + v.version + ' — ' + v.nombre + ' (' + v.fecha + ')\n' + v.novedades.map(n => '  • ' + n).join('\n')).join('\n'));
   }
   if (cmd === 'estado') {
     try { const j = await apiJson('/estado'); const tipos = Object.fromEntries((j.porTipo || []).map(x => [x.tipo, x.n]));
@@ -1277,8 +1278,8 @@ async function comando(t) {
 /* ---------- Escribir ---------- */
 function ponerEstado(t) {
   const bt = $('#enviar'); if (bt) { bt.textContent = ocupado ? 'parar' : 'enviar'; bt.classList.toggle('parar', ocupado); bt.setAttribute('aria-label', ocupado ? 'Parar la respuesta' : 'Enviar'); const co = document.querySelector('.compositor'); if (co) co.classList.toggle('ocupado', !!ocupado); }
-  const vm = $('#versionMenu'); if (vm) vm.textContent = 'Asistente Bod' + (VER.version ? ' v' + VER.version : '') + (VER.nombre ? ' · ' + VER.nombre : '');
-  const be = $('#barraEst'); if (be) be.textContent = t || ((VER.version ? 'v' + VER.version : '') + (CFG.clave ? (ES_MOVIL && laptopEstado ? (laptopEstado.prendida ? ' · 💻 laptop prendida' : ' · 💻 laptop apagada') : '') : ' · sin conectar')); $('#estIzq').textContent = t || (ocupado ? 'Bod está respondiendo… (Esc para parar)' : 'Enter envía · Shift+Enter nueva línea · Ctrl+M para hablar'); $('#estDer').textContent = 'Bod puede equivocarse: revisa lo importante.'; }
+  const vm = $('#versionMenu'); if (vm) vm.textContent = 'XIOM.IA' + (VER.version ? ' v' + VER.version : '') + (VER.nombre ? ' · ' + VER.nombre : '');
+  const be = $('#barraEst'); if (be) be.textContent = t || ((VER.version ? 'v' + VER.version : '') + (CFG.clave ? (ES_MOVIL && laptopEstado ? (laptopEstado.prendida ? ' · 💻 laptop prendida' : ' · 💻 laptop apagada') : '') : ' · sin conectar')); $('#estIzq').textContent = t || (ocupado ? 'XIOM.IA está respondiendo… (Esc para parar)' : 'Enter envía · Shift+Enter nueva línea · Ctrl+M para hablar'); $('#estDer').textContent = 'XIOM.IA puede equivocarse: revisa lo importante.'; }
 function ajustar() { caja.style.height = 'auto'; caja.style.height = Math.min(caja.scrollHeight, innerHeight * 0.4) + 'px'; const c = document.querySelector('.compositor'); if (c) c.classList.toggle('con-texto', !!caja.value.trim()); }
 caja.addEventListener('input', ajustar);
 if (ES_MOVIL && window.visualViewport) { /* iPhone: que el teclado no tape lo que escribes */
@@ -1332,7 +1333,7 @@ async function empezarMicro() {
   if (!CFG.servidor || !CFG.clave) return faltaConectar();
   let flujo;
   try { flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-  catch (e) { return decir(ES_MOVIL ? 'No tengo permiso para el micrófono. En el iPhone: Ajustes → Safari (o la app de Bod) → Micrófono → Permitir, y vuelve a tocar el micrófono.' : 'No pude abrir el micrófono: ' + e.message + '. Revisa que esté conectado y que Windows le dé permiso a Bod.', 'err'); }
+  catch (e) { return decir(ES_MOVIL ? 'No tengo permiso para el micrófono. En el iPhone: Ajustes → Safari (o la app de XIOM.IA) → Micrófono → Permitir, y vuelve a tocar el micrófono.' : 'No pude abrir el micrófono: ' + e.message + '. Revisa que esté conectado y que Windows le dé permiso a XIOM.IA.', 'err'); }
   const tipo = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
   grabadora = new MediaRecorder(flujo, tipo ? { mimeType: tipo } : undefined); trozos = []; descartar = false;
   grabadora.ondataavailable = e => { if (e.data && e.data.size) trozos.push(e.data); };
@@ -1389,15 +1390,15 @@ let sincronizando = false;
 function textoLaptopCorto(l) {
   const f = t => new Date(t * 1000).toLocaleString('es-DO', { weekday: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   if (!l) return 'Todavía no sé nada de la laptop.';
-  return l.prendida ? '💻 Tu laptop está PRENDIDA con Bod abierto (desde ' + f(l.desde) + '). Lo que me pidas para la laptop se hace en menos de un minuto.'
-    : '💻 Tu laptop está APAGADA, dormida o con Bod cerrado.' + (l.visto ? ' La última vez que la vi: ' + f(l.visto) + '.' : '') + ' Lo que me pidas para la laptop se hará cuando la prendas y abras Bod.';
+  return l.prendida ? '💻 Tu laptop está PRENDIDA con XIOM.IA abierto (desde ' + f(l.desde) + '). Lo que me pidas para la laptop se hace en menos de un minuto.'
+    : '💻 Tu laptop está APAGADA, dormida o con XIOM.IA cerrado.' + (l.visto ? ' La última vez que la vi: ' + f(l.visto) + '.' : '') + ' Lo que me pidas para la laptop se hará cuando la prendas y abras XIOM.IA.';
 }
 async function sincronizar() {
   if (sincronizando || ocupado || !CFG.servidor || !CFG.clave || document.hidden) return;
   sincronizando = true;
   try {
     const j = await apiJson('/sincronizar?chat=' + encodeURIComponent(estado.chat) + '&desde=' + (estado.ultimoId || 0));
-    if (j.laptop && ES_MOVIL) { const antes = laptopEstado; laptopEstado = j.laptop; if (!ocupado) ponerEstado(); if (antes && antes.prendida !== j.laptop.prendida) decir(j.laptop.prendida ? '💻 Tu laptop se acaba de prender (Bod abierto).' : '💻 Tu laptop se apagó o cerró Bod.', 'sis'); }
+    if (j.laptop && ES_MOVIL) { const antes = laptopEstado; laptopEstado = j.laptop; if (!ocupado) ponerEstado(); if (antes && antes.prendida !== j.laptop.prendida) decir(j.laptop.prendida ? '💻 Tu laptop se acaba de prender (XIOM.IA abierto).' : '💻 Tu laptop se apagó o cerró XIOM.IA.', 'sis'); }
     if (!j.actual || ocupado) return;
     const aMsg = f => f.rol === 'yo' ? { de: 'yo', texto: f.texto, t: f.creado * 1000, ...(/^RESULTADOS DE TUS ACCIONES/.test(f.texto) ? { interno: true } : {}) } : { de: 'bod', texto: f.texto, t: f.creado * 1000, meta: (f.modelo || '').split('/').pop() };
     const maxId = j.mensajes.reduce((m, f) => Math.max(m, f.id), estado.ultimoId || 0);
@@ -1425,7 +1426,7 @@ function mostrarDiario(d) {
   const fecha = new Date(d.creado * 1000).toLocaleDateString('es-DO', { weekday: 'long', day: 'numeric', month: 'long' });
   decir(fecha + ': ' + d.texto + (d.metas && d.metas.length ? '\nMis metas: ' + d.metas.join(' · ') : ''), 'diario');
 }
-/* ---------- Configuración: tokens de cada mente y estado de Bod ---------- */
+/* ---------- Configuración: tokens de cada mente y estado de XIOM.IA ---------- */
 const miles = n => Math.round(n || 0).toLocaleString('es-DO');
 const barra = (v, max, ancho = 14) => { const f = Math.max(0, Math.min(ancho, Math.round(ancho * v / max))); return '█'.repeat(f) + '░'.repeat(ancho - f); };
 async function verConfiguracion() {
@@ -1436,9 +1437,9 @@ async function verConfiguracion() {
     const orden = ['gemini', 'openrouter', 'groq', 'cerebras', 'cloudflare', 'zai', 'deepseek', 'laptop'].filter(m => j.conectadas[m] || hoy[m] || m === 'laptop' && HOST);
     const total = j.hoy.reduce((a, x) => a + x.entrada + x.salida, 0), maxT = Math.max(1, ...j.hoy.map(x => x.entrada + x.salida));
     let t = 'CONFIGURACIÓN\n\n';
-    t += '  Versión       ' + j.version + '\n  Este aparato  ' + (ES_MOVIL ? nombreAparato() : 'laptop (programa Bod)') + '\n';
+    t += '  Versión       ' + j.version + '\n  Este aparato  ' + (ES_MOVIL ? nombreAparato() : 'laptop (programa XIOM.IA)') + '\n';
     t += '  Mente         ' + (estado.mente || 'auto (cada una lo suyo)') + '   → cambiar: /mente\n';
-    t += '  Bot           ' + (estado.bot || 'ninguno (hablas con Bod)') + '\n';
+    t += '  Bot           ' + (estado.bot || 'ninguno (hablas con XIOM.IA)') + '\n';
     t += '  PIN           ' + (j.pin ? 'puesto ✓' : 'sin PIN   → /pin en la laptop') + '\n  Teléfonos     ' + j.telefonos + ' conectado(s)   → /dispositivos\n\n';
     t += 'TOKENS DE HOY (aprox.: 1 token ≈ 4 letras)   total: ' + miles(total) + '\n\n';
     for (const m of orden) {
@@ -1456,7 +1457,7 @@ async function verConfiguracion() {
     decir(t);
   } catch (e) { decir(mensajeError(e), 'err'); }
 }
-/* ---------- Pensamientos de Bod ---------- */
+/* ---------- Pensamientos de XIOM.IA ---------- */
 async function verPensamientos() {
   try {
     const j = await apiJson('/pensamientos');
@@ -1467,13 +1468,13 @@ async function verPensamientos() {
     }).join('\n\n'), 'diario');
   } catch (e) { decir(mensajeError(e), 'err'); }
 }
-/* ---------- Luz: la amiga y maestra de Bod ---------- */
+/* ---------- Luz: la amiga y maestra de XIOM.IA ---------- */
 function pintarCharla(c, titulo) {
   let t = titulo + '\n\n';
   if (c.pensamiento || c.razon) t += '💭 Pensé: ' + [c.pensamiento, c.razon && 'Decidí ' + (c.modo === 'estudiar' ? 'estudiar «' + c.tema + '»' : 'conversar') + '. Por qué: ' + c.razon].filter(Boolean).join(' ') + '\n\n';
   if (c.opciones && c.opciones.length) t += 'Opciones que pesé:\n' + c.opciones.map(o => '  · ' + o).join('\n') + '\n\n';
   if (c.luz && (c.luz.pensamiento || c.luz.plan)) t += '🌟 Luz pensó: ' + [c.luz.pensamiento, c.luz.plan && 'Su plan: ' + c.luz.plan].filter(Boolean).join(' ') + '\n\n';
-  t += c.mensajes.map(m => (m.de === 'luz' ? 'Luz> ' : 'Bod> ') + m.texto).join('\n\n');
+  t += c.mensajes.map(m => (m.de === 'luz' ? 'Luz> ' : 'XIOM.IA> ') + m.texto).join('\n\n');
   if (c.aprendido && c.aprendido.length) t += '\n\nLO QUE APRENDÍ (ya lo guardé en mi memoria):\n' + c.aprendido.map(a => '  • ' + a).join('\n');
   if (c.luz && c.luz.nota) t += '\n\nNOTA DE LUZ: ' + '★'.repeat(c.luz.nota) + '☆'.repeat(5 - c.luz.nota) + ' (' + c.luz.nota + '/5)';
   if (c.luz && c.luz.corregidos && c.luz.corregidos.length) t += '\nLuz me corrigió: ' + c.luz.corregidos.join(' | ');
@@ -1484,9 +1485,9 @@ function pintarCharla(c, titulo) {
 async function verMemoriaLuz() {
   try {
     const j = await apiJson('/luz/memoria');
-    if (!j.memoria.length) return decir('Luz todavía no recuerda nada. Después de su primera charla con Bod empieza a guardar lo que sabe de él.');
+    if (!j.memoria.length) return decir('Luz todavía no recuerda nada. Después de su primera charla con XIOM.IA empieza a guardar lo que sabe de él.');
     const p = j.progreso;
-    decir('LA MEMORIA DE LUZ\n\n  Lecciones evaluadas: ' + p.lecciones + (p.promedio ? '   promedio de Bod: ' + p.promedio + '/5' : '') + '\n  Por repasar: ' + (j.porRepasar.join(', ') || 'nada, ¡va bien!') + '\n\n' +
+    decir('LA MEMORIA DE LUZ\n\n  Lecciones evaluadas: ' + p.lecciones + (p.promedio ? '   promedio de XIOM.IA: ' + p.promedio + '/5' : '') + '\n  Por repasar: ' + (j.porRepasar.join(', ') || 'nada, ¡va bien!') + '\n\n' +
       j.memoria.map(m => '  [' + m.tipo + (m.nota ? ' ' + m.nota + '/5' : '') + '] ' + m.texto).join('\n'), 'diario');
   } catch (e) { decir(mensajeError(e), 'err'); }
 }
@@ -1516,7 +1517,7 @@ async function verCharlas() {
     decir(pintarCharla(u, 'MI ÚLTIMA CHARLA CON LUZ · ' + fecha(u)) + (resto.length ? '\n\nANTES:\n' + resto.map(c => '  ' + fecha(c) + '  ' + (c.modo === 'estudiar' ? 'estudiamos «' + c.tema + '»' : 'conversamos') + ' · aprendí ' + c.aprendido.length).join('\n') : ''), 'diario');
   } catch (e) { decir(mensajeError(e), 'err'); }
 }
-/* ---------- Ojos: Bod mira la pantalla de la laptop ---------- */
+/* ---------- Ojos: XIOM.IA mira la pantalla de la laptop ---------- */
 async function mirarFoto(imagen, pregunta, mostrar) {
   if (mostrar) { const l = decir('👀 Miré tu pantalla:', 'sis'); const im = document.createElement('img'); im.className = 'foto'; im.alt = 'Foto de la pantalla de la laptop'; im.src = imagen; l.after(im); abajo(); }
   ponerEstado('mirando lo que hay en la pantalla…');
@@ -1531,12 +1532,12 @@ const tarjetasVistas = new Set();
 function tarjetaPermiso(e) {
   if (tarjetasVistas.has(e.id) && document.getElementById('permiso-' + e.id)) return;
   tarjetasVistas.add(e.id);
-  const d = decir('🔐 Bod pide permiso para hacer esto en tu laptop (encargo #' + e.id + '):\n' + textoAcciones(e.acciones) + '\n¿Le das permiso?', 'sis');
+  const d = decir('🔐 XIOM.IA pide permiso para hacer esto en tu laptop (encargo #' + e.id + '):\n' + textoAcciones(e.acciones) + '\n¿Le das permiso?', 'sis');
   const caja = document.createElement('div'); caja.id = 'permiso-' + e.id; d.after(caja);
   const contestar = async (si, pin) => {
     try {
       await apiJson('/encargos/' + e.id + '/permiso', { si, pin });
-      caja.replaceChildren(); decir(si ? '✅ Permiso dado. La laptop lo hace en cuanto esté prendida con Bod abierto; el resultado llega solo a este chat.' : '❌ Listo: no hago nada.', si ? 'ok' : 'sis');
+      caja.replaceChildren(); decir(si ? '✅ Permiso dado. La laptop lo hace en cuanto esté prendida con XIOM.IA abierto; el resultado llega solo a este chat.' : '❌ Listo: no hago nada.', si ? 'ok' : 'sis');
     } catch (er) { decir(mensajeError(er), 'err'); if (/ya no espera/.test(er.message)) caja.replaceChildren(); }
   };
   const inicio = () => caja.replaceChildren(botones([['✅ Permitir', pedirPin], ['❌ No', () => contestar(false)]]));
@@ -1597,10 +1598,10 @@ function haceActividad(seg) { seg = Math.max(0, seg); if (seg < 5) return 'ahora
 function pintarActividad() {
   const ahoraS = Date.now() / 1000 + actDesfase, a = actLog[0];
   const vivo = !!a && a.i !== '💤' && ahoraS - a.t < 150;
-  const b = $('#actBoton'); if (b) { b.classList.toggle('activo', vivo); b.title = vivo ? a.x : 'Qué está haciendo Bod (ahora descansa)'; }
+  const b = $('#actBoton'); if (b) { b.classList.toggle('activo', vivo); b.title = vivo ? a.x : 'Qué está haciendo XIOM.IA (ahora descansa)'; }
   if (!actAbierta) return;
   const caja = $('#actAhora'); caja.classList.toggle('vivo', vivo);
-  caja.innerHTML = a ? '<div class="grande"><span class="ico">' + esc(vivo ? a.i : '💤') + '</span><span>' + esc(vivo ? a.x : 'Bod está descansando') + '</span></div><div class="sub">' + (vivo ? '● en vivo · ' : 'Lo último que hizo: ' + esc(a.x) + ' · ') + haceActividad(ahoraS - a.t) + '</div>' : '<div class="grande"><span class="ico">💤</span><span>Todavía no hay actividad anotada.</span></div>';
+  caja.innerHTML = a ? '<div class="grande"><span class="ico">' + esc(vivo ? a.i : '💤') + '</span><span>' + esc(vivo ? a.x : 'XIOM.IA está descansando') + '</span></div><div class="sub">' + (vivo ? '● en vivo · ' : 'Lo último que hizo: ' + esc(a.x) + ' · ') + haceActividad(ahoraS - a.t) + '</div>' : '<div class="grande"><span class="ico">💤</span><span>Todavía no hay actividad anotada.</span></div>';
   $('#actLista').innerHTML = actLog.slice(vivo ? 1 : 0).map(x => '<div class="fila"><span>' + esc(x.i) + '</span><span>' + esc(x.x) + '<small>' + haceActividad(ahoraS - x.t) + ' · ' + new Date(x.t * 1000).toLocaleTimeString('es-DO', { hour: 'numeric', minute: '2-digit', second: '2-digit' }) + '</small></span></div>').join('');
 }
 async function revisarActividad() {
@@ -1618,7 +1619,7 @@ setTimeout(revisarActividad, 2000);
 async function avisosTareas() {
   try { const j = await apiJson('/avisos'); if (!j.avisos.length) return;
     for (const a of j.avisos) {
-      if (a.tarea === 0) { decir(a.titulo); estado.msgs.push({ de: 'bod', texto: a.texto, t: Date.now(), meta: 'aviso de Bod' }); linea('bod', formatear(a.texto)); notificar(a.titulo, a.texto); continue; }
+      if (a.tarea === 0) { decir(a.titulo); estado.msgs.push({ de: 'bod', texto: a.texto, t: Date.now(), meta: 'aviso de XIOM.IA' }); linea('bod', formatear(a.texto)); notificar(a.titulo, a.texto); continue; }
       decir('Tarea programada: ' + a.titulo + ' (' + new Date(a.creado * 1000).toLocaleString('es-DO', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + ')'); estado.msgs.push({ de: 'bod', texto: a.texto, t: Date.now(), meta: 'tarea programada' }); linea('bod', formatear(a.texto));
     }
     guardar(); await apiJson('/avisos/vistos', { ids: j.avisos.map(a => a.id) });
@@ -1670,7 +1671,7 @@ async function conectarTelefono() {
     const caja_ = document.createElement('div'); caja_.className = 'qr'; caja_.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 3, alt: 'Código QR para conectar el teléfono' }); l.after(caja_);
     caja_.after(botones([['copiar enlace', () => { navigator.clipboard.writeText(j.enlace); decir('Enlace copiado. Pégatelo en WhatsApp y ábrelo en el teléfono (antes de 10 minutos).', 'ok'); }]]));
     decir('Android (Chrome): escanea el código y toca «Instalar app» (o el menú ⋮ → «Instalar aplicación»).');
-    decir('iPhone:\n  1. Escanea el código: se abre en Safari.\n  2. Toca Compartir □↑ → «Agregar a pantalla de inicio» → Agregar.\n  3. Abre Bod desde el ícono nuevo y escribe este código:   ' + j.corto + '\n(En iPhone la app del ícono no ve lo que hiciste en Safari: por eso el código. También vence en 10 minutos y sirve una vez.)\nPara ver o quitar teléfonos: /dispositivos', 'ok');
+    decir('iPhone:\n  1. Escanea el código: se abre en Safari.\n  2. Toca Compartir □↑ → «Agregar a pantalla de inicio» → Agregar.\n  3. Abre XIOM.IA desde el ícono nuevo y escribe este código:   ' + j.corto + '\n(En iPhone la app del ícono no ve lo que hiciste en Safari: por eso el código. También vence en 10 minutos y sirve una vez.)\nPara ver o quitar teléfonos: /dispositivos', 'ok');
     abajo();
   } catch (e) { decir(mensajeError(e), 'err'); }
 }
@@ -1680,7 +1681,7 @@ const instalado = () => matchMedia('(display-mode: standalone)').matches || navi
 async function instalarApp() {
   if (!ES_MOVIL) return decir('Aquí ya estoy instalado como programa. Para el teléfono escribe /telefono.');
   if (instalado()) return decir('Ya estoy instalado como app en este teléfono.', 'ok');
-  if (pedidoInstalar) { pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice; pedidoInstalar = null; return decir(r.outcome === 'accepted' ? '¡Listo! Ya tienes el ícono de Bod en tu teléfono.' : 'No me instalé. Cuando quieras, escribe /instalar.', r.outcome === 'accepted' ? 'ok' : 'sis'); }
+  if (pedidoInstalar) { pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice; pedidoInstalar = null; return decir(r.outcome === 'accepted' ? '¡Listo! Ya tienes el ícono de XIOM.IA en tu teléfono.' : 'No me instalé. Cuando quieras, escribe /instalar.', r.outcome === 'accepted' ? 'ok' : 'sis'); }
   decir(/iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'En iPhone: abre esta página en Safari, toca Compartir □↑ y luego «Agregar a pantalla de inicio».' : 'En Android: toca el menú ⋮ de Chrome y luego «Instalar aplicación» o «Agregar a pantalla principal».');
 }
 function nombreAparato() {
@@ -1697,7 +1698,7 @@ async function vincularSiHaceFalta(codigoEscrito) {
     const r = await fetch(location.origin + '/vincular/usar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...dato, nombre: nombreAparato() }) });
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No pude conectar este teléfono.');
     CFG.servidor = location.origin; CFG.clave = j.clave; localStorage.setItem('bod-movil', JSON.stringify({ servidor: CFG.servidor, clave: CFG.clave }));
-    decir('¡Listo! Este teléfono quedó conectado a Bod. Aquí ves la misma conversación que en la laptop.' + (instalado() ? '' : ' Para tenerme como app, escribe /instalar.'), 'ok');
+    decir('¡Listo! Este teléfono quedó conectado a XIOM.IA. Aquí ves la misma conversación que en la laptop.' + (instalado() ? '' : ' Para tenerme como app, escribe /instalar.'), 'ok');
     ponerEstado(); mostrarConectar(); sincronizar(); novedadesDiario(); avisosTareas();
   } catch (e) { decir(mensajeError(e), 'err'); const mc = $('#msjConexion'); if (mc) { mc.textContent = mensajeError(e); mc.style.color = 'var(--rojo)'; } }
 }
@@ -1713,12 +1714,12 @@ $('#botonConectar').addEventListener('click', async () => {
 $('#codigoConexion').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#botonConectar').click(); } });
 if (ES_MOVIL && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-if (ES_MOVIL && innerWidth < 640) caja.placeholder = 'Escríbele a Bod';
+if (ES_MOVIL && innerWidth < 640) caja.placeholder = 'Escríbele a XIOM.IA';
 pintarTodo(); ponerEstado(); mostrarConectar(); if (!ES_MOVIL) caja.focus();
 (async () => {
   await cargarVersion(); await vincularSiHaceFalta();
   mostrarConectar();
-  if (!CFG.servidor || !CFG.clave) return decir(ES_MOVIL ? 'Este teléfono todavía no está conectado. Usa la casilla verde de abajo: el código de 8 letras de la laptop (/telefono) o tu PIN de Bod.' : 'Falta la configuración del servidor. Vuelve a correr construir.ps1.', 'err');
+  if (!CFG.servidor || !CFG.clave) return decir(ES_MOVIL ? 'Este teléfono todavía no está conectado. Usa la casilla verde de abajo: el código de 8 letras de la laptop (/telefono) o tu PIN de XIOM.IA.' : 'Falta la configuración del servidor. Vuelve a correr construir.ps1.', 'err');
   novedadesDiario(); avisosTareas(); sincronizar(); setTimeout(revisarActualizacion, 3000);
 })();
 </script>

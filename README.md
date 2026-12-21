@@ -1,8 +1,10 @@
-<p align="center"><img src="iconos/bod-512.png" width="120" alt="Asistente Bod"></p>
+<p align="center"><img src="iconos/bod-512.png" width="120" alt="XIOM.IA"></p>
 
-# Asistente Bod
+# XIOM.IA
 
-**Asistente Bod** es una inteligencia artificial que **aprende constantemente**.
+> XIOM.IA es el nuevo nombre de Bod (antes «Asistente Bod»). Por dentro conserva los nombres de siempre (Bod.exe, la carpeta «Proyectos de Bod», el servidor `asistente-bod` y el repositorio) para no romper nada.
+
+**XIOM.IA** es una inteligencia artificial que **aprende constantemente**.
 Su propósito: aprender a **desarrollar software y a crear**, hasta llegar a ser muy inteligente y saber de todo.
 
 Es un programa de escritorio para Windows con un chat estilo terminal: fondo negro, letra de consola y nada más.
@@ -17,7 +19,7 @@ bod> Una closure es una función que recuerda las variables del lugar donde se c
 
 ## Cómo aprende
 
-El «cerebro» es un modelo de IA (gratis, de Cloudflare). Ese modelo no cambia solo; lo que crece es **la memoria de Bod**, que es suya y no tiene límite:
+El «cerebro» es un modelo de IA (gratis, de Cloudflare). Ese modelo no cambia solo; lo que crece es **la memoria de XIOM.IA**, que es suya y no tiene límite:
 
 1. **Lo que le enseñas**: `/aprende …`, «aprende que…», «recuerda que…».
 2. **Lo que aprende conversando**: cada tanto (y al empezar un chat nuevo o al salir) repasa la conversación y guarda lo importante: decisiones, soluciones que funcionaron, conceptos.
@@ -28,11 +30,11 @@ Además guarda todas las conversaciones: con suficientes, se puede **entrenar un
 
 ## Crea cosas y decide solo
 
-- **Carpeta propia**: cuando le pides crear algo, Bod guarda los archivos él solo en `Documentos\Proyectos de Bod` y te abre la página nueva.
+- **Carpeta propia**: cuando le pides crear algo, XIOM.IA guarda los archivos él solo en `Documentos\Proyectos de Bod` y te abre la página nueva.
   Solo puede escribir **dentro de esa carpeta** y nunca programas (`.exe`, `.bat`, `.ps1`…). No ejecuta nada.
-- **Modo autónomo**: `/crea <idea>` y Bod decide el plan, el diseño y los archivos, y trabaja solo hasta 5 pasos (Esc lo para).
+- **Modo autónomo**: `/crea <idea>` y XIOM.IA decide el plan, el diseño y los archivos, y trabaja solo hasta 5 pasos (Esc lo para).
 - **Estudia solo**: cada día a las 3:00 a. m. (hora de RD) escribe su diario, se pone metas y estudia un tema que él elige
-  (documentación de MDN o Wikipedia). Al abrir Bod te cuenta lo que estudió.
+  (documentación de MDN o Wikipedia). Al abrir XIOM.IA te cuenta lo que estudió.
 - **No es consciente**: tiene iniciativa, metas y diario, pero es un programa. Se le pidió que sea honesto con eso.
 
 ## Tres mentes, imágenes y animaciones
@@ -46,9 +48,9 @@ Además guarda todas las conversaciones: con suficientes, se puede **entrenar un
 ## Bots e ideas de Hermes Agent
 
 - **Bots** (como los GPTs): asistentes con su nombre y sus instrucciones. `/bot crear profe: Eres…`, `/bot profe`, `/bot salir`, `/bots`.
-- Ideas tomadas de [Hermes Agent](https://github.com/NousResearch/hermes-agent) (Nous Research, MIT), hechas a la manera de Bod:
-  - después de un trabajo con varias rondas de acciones, Bod guarda el procedimiento como **habilidad** (o mejora la que usó);
-  - **tareas programadas** cada día a una hora (`/tarea 8 …`), que corre el servidor cada hora aunque Bod esté cerrado;
+- Ideas tomadas de [Hermes Agent](https://github.com/NousResearch/hermes-agent) (Nous Research, MIT), hechas a la manera de XIOM.IA:
+  - después de un trabajo con varias rondas de acciones, XIOM.IA guarda el procedimiento como **habilidad** (o mejora la que usó);
+  - **tareas programadas** cada día a una hora (`/tarea 8 …`), que corre el servidor cada hora aunque XIOM.IA esté cerrado;
   - **buscar en conversaciones viejas** (`/historial`), **`/otra`** y **`/deshacer`**.
 
 ## Teléfono y laptop unidos, y se actualiza solo
@@ -58,20 +60,20 @@ Además guarda todas las conversaciones: con suficientes, se puede **entrenar un
 
 ## Mentes en la laptop: Google Antigravity y Hermes Agent
 
-Solo en el programa de la laptop. Bod arma lo que sabe (memorias, conversación) y se lo pregunta a:
+Solo en el programa de la laptop. XIOM.IA arma lo que sabe (memorias, conversación) y se lo pregunta a:
 - **Google Antigravity** (`agy -p … --mode plan`, sesión con tu cuenta de Google): no puede cambiar archivos ni ejecutar comandos.
 - **Hermes Agent** (`hermes -t web -z …`, con la clave gratis de Gemini): solo herramientas de internet.
 
-`/mente antigravity` o `/mente hermes` para que piensen primero. Si las mentes de internet fallan, Bod les pregunta solo. Bod también puede consultarlos con un bloque `agente:antigravity` o `agente:hermes`.
+`/mente antigravity` o `/mente hermes` para que piensen primero. Si las mentes de internet fallan, XIOM.IA les pregunta solo. XIOM.IA también puede consultarlos con un bloque `agente:antigravity` o `agente:hermes`.
 
 ## En el teléfono
 
 En iPhone: escanea el QR de `/telefono`, en Safari toca Compartir → «Agregar a pantalla de inicio», abre el ícono y escribe el código de 8 letras.
 
 
-Bod también se instala en el teléfono como una app (Android y iPhone):
+XIOM.IA también se instala en el teléfono como una app (Android y iPhone):
 
-1. En la computadora, en Bod, escribe `/telefono`: sale un **código QR** y un enlace.
+1. En la computadora, en XIOM.IA, escribe `/telefono`: sale un **código QR** y un enlace.
 2. Escanéalo con la cámara del teléfono (o mándate el enlace por WhatsApp). Sirve **una sola vez** y vence en 10 minutos.
 3. Android: «Instalar app». iPhone (Safari): Compartir → «Agregar a pantalla de inicio».
 
@@ -80,15 +82,15 @@ Cada teléfono recibe su **propia llave** (la clave maestra nunca sale de la com
 
 ## Habilidades (skills)
 
-Guías de programación que Bod usa cuando el tema lo pide (las elige solo; debajo de la respuesta dice cuál usó):
+Guías de programación que XIOM.IA usa cuando el tema lo pide (las elige solo; debajo de la respuesta dice cuál usó):
 
 | Habilidad | Para qué |
 |---|---|
 | `frontend-design` | páginas y apps web con buen diseño |
 | `web-artifacts-builder` | apps web grandes con React, Tailwind y shadcn/ui |
 | `mcp-builder` | crear conectores MCP |
-| `skill-creator` | crear habilidades nuevas: si Bod escribe `habilidades/<nombre>/SKILL.md` en su carpeta, se instala sola |
-| `espanol` | gramática, ortografía y redacción del español (propia de Bod; se instala con `POST /habilidades`) |
+| `skill-creator` | crear habilidades nuevas: si XIOM.IA escribe `habilidades/<nombre>/SKILL.md` en su carpeta, se instala sola |
+| `espanol` | gramática, ortografía y redacción del español (propia de XIOM.IA; se instala con `POST /habilidades`) |
 
 Las cuatro primeras son las skills oficiales y gratuitas de Anthropic ([anthropics/skills](https://github.com/anthropics/skills)), con licencia Apache 2.0 (ver `LICENSE.txt` en cada carpeta de `habilidades/`).
 
@@ -109,7 +111,7 @@ Las cuatro primeras son las skills oficiales y gratuitas de Anthropic ([anthropi
 | `/estado` | cuánto sabe y cuánto han hablado hoy |
 | `/version` | número de versión y qué cambió en cada actualización |
 | `/exportar` | baja las conversaciones para entrenar |
-| `/limpiar` · `/salir` | limpia la pantalla · cierra Bod |
+| `/limpiar` · `/salir` | limpia la pantalla · cierra XIOM.IA |
 
 Teclas: `Enter` envía, `Shift+Enter` nueva línea, `Esc` para de responder, `↑` repite lo último que escribiste.
 
@@ -125,7 +127,7 @@ Teclas: `Enter` envía, `Shift+Enter` nueva línea, `Esc` para de responder, `�
 | `vendor/qrcode.js` | genera el código QR (MIT, Kazuhiko Arase) |
 | `construir.ps1` | arma `Bod.exe` y lo instala con acceso directo en el escritorio |
 | `habilidades/` | las skills de programación (oficiales de Anthropic) |
-| `iconos/` | el logo de Bod en blanco y negro (`bod.svg`, `bod-negro.svg` para fondos blancos) |
+| `iconos/` | el logo de XIOM.IA en blanco y negro (`bod.svg`, `bod-negro.svg` para fondos blancos) |
 
 ## Instalar
 
@@ -147,9 +149,9 @@ Teclas: `Enter` envía, `Shift+Enter` nueva línea, `Esc` para de responder, `�
 ## Versiones
 
 Cada actualización tiene su número en `version.json` (ahí también está la lista de cambios) y una etiqueta en git (`v2.2`, `v2.1`…).
-En Bod: `/version`. Al subir una actualización: cambia el número en `version.json`, agrega lo nuevo, corre `construir.ps1` y `npx wrangler deploy`.
+En XIOM.IA: `/version`. Al subir una actualización: cambia el número en `version.json`, agrega lo nuevo, corre `construir.ps1` y `npx wrangler deploy`.
 
 ## Límites
 
-- La IA gratis de Cloudflare da 10,000 «neuronas» al día para toda la cuenta (unas decenas de conversaciones). Cuando se acaba, Bod lo dice y vuelve a medianoche (hora universal). Mientras tanto puede seguir aprendiendo (`/aprende`, `/leer`).
+- La IA gratis de Cloudflare da 10,000 «neuronas» al día para toda la cuenta (unas decenas de conversaciones). Cuando se acaba, XIOM.IA lo dice y vuelve a medianoche (hora universal). Mientras tanto puede seguir aprendiendo (`/aprende`, `/leer`).
 - La búsqueda en la memoria es por palabras. Más adelante se puede pasar a búsqueda por significado (embeddings + Vectorize).

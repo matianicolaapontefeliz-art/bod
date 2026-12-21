@@ -1,4 +1,4 @@
-# Construye Asistente Bod (Bod.exe) e instala el programa en esta computadora.
+# Construye XIOM.IA (Bod.exe) e instala el programa en esta computadora.
 # No necesita instalar nada: usa el compilador de C# y el motor de Edge (WebView2) que ya trae Windows 10/11.
 # Solo descarga una vez las piezas de WebView2 (unos 10 MB) desde NuGet, el sitio oficial de Microsoft.
 # Uso:  clic derecho > "Ejecutar con PowerShell"   o   pwsh -File construir.ps1
@@ -48,15 +48,15 @@ Copy-Item "$salida\*" $destino -Force
 Write-Host '4/4  Accesos directos...'
 $shell = New-Object -ComObject WScript.Shell
 foreach ($carpeta in [Environment]::GetFolderPath('Desktop'), (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs')) {
-  Remove-Item (Join-Path $carpeta 'Bod.lnk') -ErrorAction SilentlyContinue
-  $acceso = $shell.CreateShortcut((Join-Path $carpeta 'Asistente Bod.lnk'))
+  Remove-Item (Join-Path $carpeta 'Bod.lnk'), (Join-Path $carpeta 'Asistente Bod.lnk') -ErrorAction SilentlyContinue
+  $acceso = $shell.CreateShortcut((Join-Path $carpeta 'XIOM.IA.lnk'))
   $acceso.TargetPath = Join-Path $destino 'Bod.exe'
   $acceso.WorkingDirectory = $destino
   $acceso.IconLocation = (Join-Path $destino 'Bod.exe') + ',0'
-  $acceso.Description = 'Asistente Bod: aprende contigo cada día'
+  $acceso.Description = 'XIOM.IA: aprende contigo cada día'
   $acceso.Save()
 }
-Write-Host "Listo. Asistente Bod $ver quedó en el escritorio y en el menú Inicio."
+Write-Host "Listo. XIOM.IA $ver quedó en el escritorio y en el menú Inicio."
 if (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'Bod\config.json'))) {
   Write-Warning 'Falta %LOCALAPPDATA%\Bod\config.json con la dirección del servidor y la clave: {"servidor": "https://...workers.dev", "clave": "..."}'
 }

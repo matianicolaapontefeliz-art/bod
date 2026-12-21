@@ -1,8 +1,8 @@
-﻿// Asistente Bod para escritorio: una ventana con su chat estilo terminal.
+﻿// XIOM.IA para escritorio: una ventana con su chat estilo terminal.
 // Usa el motor de Edge que ya trae Windows (WebView2): el programa pesa poco y no hace falta instalar nada.
-// El chat (chat.html) va junto al programa; el cerebro y la memoria de Bod están en su servidor de Cloudflare.
+// El chat (chat.html) va junto al programa; el cerebro y la memoria de XIOM.IA están en su servidor de Cloudflare.
 // La dirección del servidor y la clave se leen de %LOCALAPPDATA%\Bod\config.json (nunca van en el código).
-// Bod puede crear archivos solo, pero ÚNICAMENTE dentro de Documentos\Proyectos de Bod, y nunca programas (.exe, .bat, .ps1…).
+// XIOM.IA puede crear archivos solo, pero ÚNICAMENTE dentro de Documentos\Proyectos de Bod, y nunca programas (.exe, .bat, .ps1…).
 // Fuera de esa carpeta (crear carpetas, escribir, leer, ejecutar comandos) SIEMPRE pregunta antes con una ventana de Windows.
 using System;
 using System.Collections;
@@ -18,9 +18,9 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: System.Reflection.AssemblyTitle("Asistente Bod")]
-[assembly: System.Reflection.AssemblyProduct("Asistente Bod")]
-[assembly: System.Reflection.AssemblyDescription("Asistente Bod: aprende contigo cada día")]
+[assembly: System.Reflection.AssemblyTitle("XIOM.IA")]
+[assembly: System.Reflection.AssemblyProduct("XIOM.IA")]
+[assembly: System.Reflection.AssemblyDescription("XIOM.IA: aprende contigo cada día")]
 // La versión (AssemblyVersion) la escribe construir.ps1 leyendo version.json
 
 namespace Bod
@@ -56,7 +56,7 @@ namespace Bod
         readonly WebView2 web = new WebView2();
         readonly string carpeta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Proyectos de Bod");
         readonly JavaScriptSerializer js = new JavaScriptSerializer { MaxJsonLength = 64 * 1024 * 1024 };
-        // Tipos de archivo que Bod nunca puede crear: los que se ejecutan con doble clic
+        // Tipos de archivo que XIOM.IA nunca puede crear: los que se ejecutan con doble clic
         static readonly HashSet<string> PROHIBIDAS = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
             ".exe", ".dll", ".bat", ".cmd", ".com", ".scr", ".pif", ".vbs", ".vbe", ".wsf", ".wsh", ".hta", ".lnk", ".url",
             ".msi", ".msp", ".reg", ".ps1", ".psm1", ".psd1", ".cpl", ".jar", ".sys", ".inf", ".scf", ".appref-ms", ".application" };
@@ -66,7 +66,7 @@ namespace Bod
 
         public Ventana()
         {
-            Text = "Asistente Bod";
+            Text = "XIOM.IA";
             BackColor = Color.FromArgb(12, 12, 12);
             ClientSize = new Size(940, 660);
             MinimumSize = new Size(460, 340);
@@ -89,7 +89,7 @@ namespace Bod
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("Bod no pudo abrir el motor de Edge (WebView2).\n\n" + ex.Message, "Asistente Bod", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show("XIOM.IA no pudo abrir el motor de Edge (WebView2).\n\n" + ex.Message, "XIOM.IA", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     Close();
                 }
             };
@@ -129,7 +129,7 @@ namespace Bod
                         var lista = Acciones(m.ContainsKey("acciones") ? m["acciones"] as IEnumerable : null);
                         object idMsg = resp["id"];
                         if (lista.Count == 0) { resp["ok"] = false; resp["error"] = "No entendí las acciones."; }
-                        else if (lista.Exists(EsPeligroso) && !PedirPermiso(lista)) { resp["ok"] = true; resp["permiso"] = false; } // Matías pidió que Bod haga las cosas sin preguntar; solo lo que borra, descarga o cambia el sistema pide permiso
+                        else if (lista.Exists(EsPeligroso) && !PedirPermiso(lista)) { resp["ok"] = true; resp["permiso"] = false; } // Matías pidió que XIOM.IA haga las cosas sin preguntar; solo lo que borra, descarga o cambia el sistema pide permiso
                         else
                         {
                             Task.Factory.StartNew(() => Hacer(lista)).ContinueWith(t =>
@@ -181,7 +181,7 @@ namespace Bod
                     }
                     else if (tipo == "actualizar")
                     {
-                        // Bajar el chat nuevo del servidor de Bod (solo de ahí) y quedarse con él
+                        // Bajar el chat nuevo del servidor de XIOM.IA (solo de ahí) y quedarse con él
                         object idMsg = resp["id"];
                         Task.Factory.StartNew(() => Actualizar()).ContinueWith(t =>
                         {
@@ -203,14 +203,14 @@ namespace Bod
                 w.PostWebMessageAsJson(js.Serialize(resp));
             };
 
-            // Micrófono: solo el chat de Bod (https://bod.local) puede usarlo, para escuchar tu voz. Las apps que crea Bod no.
+            // Micrófono: solo el chat de XIOM.IA (https://bod.local) puede usarlo, para escuchar tu voz. Las apps que crea XIOM.IA no.
             w.PermissionRequested += (s, e) =>
             {
                 Uri u;
                 if (e.PermissionKind == CoreWebView2PermissionKind.Microphone && Uri.TryCreate(e.Uri, UriKind.Absolute, out u) && u.Scheme == "https" && u.Host == SITIO)
                     e.State = CoreWebView2PermissionState.Allow;
                 else if (e.PermissionKind == CoreWebView2PermissionKind.Notifications && Uri.TryCreate(e.Uri, UriKind.Absolute, out u) && u.Scheme == "https" && u.Host == SITIO)
-                    e.State = CoreWebView2PermissionState.Allow; // avisos de Bod (por ejemplo, cuando termina el curso)
+                    e.State = CoreWebView2PermissionState.Allow; // avisos de XIOM.IA (por ejemplo, cuando termina el curso)
                 else e.State = CoreWebView2PermissionState.Deny;
             };
 
@@ -253,7 +253,7 @@ namespace Bod
 
         static bool EsPeligroso(Accion a)
         {
-            // Escudo: zonas con secretos (claves de Bod, del navegador, SSH, .env, carteras) y apagar las defensas de Windows siempre piden permiso
+            // Escudo: zonas con secretos (claves de XIOM.IA, del navegador, SSH, .env, carteras) y apagar las defensas de Windows siempre piden permiso
             const string SECRETO = @"(?i)(appdata[\\/]+local[\\/]+bod\b|config\.json|[\\/]\.ssh\b|\.env\b|credential|login data|cookies|wallet|\.kdbx|id_rsa|\.pem\b|\.pfx\b)";
             string todo = (a.Ruta ?? "") + "\n" + (a.Tipo == "comando" ? a.Contenido ?? "" : "");
             if (System.Text.RegularExpressions.Regex.IsMatch(todo, SECRETO)) return true;
@@ -280,7 +280,7 @@ namespace Bod
 
         bool PedirPermiso(List<Accion> lista)
         {
-            var sb = new StringBuilder("Bod quiere hacer esto en tu computadora:\n\n");
+            var sb = new StringBuilder("XIOM.IA quiere hacer esto en tu computadora:\n\n");
             bool peligro = false; int n = 1;
             foreach (var a in lista)
             {
@@ -297,10 +297,10 @@ namespace Bod
             }
             if (peligro) sb.Append("\n⚠ OJO: hay un comando que BORRA, descarga de internet o cambia el sistema. Revísalo bien.\n");
             sb.Append("\n¿Le das permiso?");
-            return MessageBox.Show(this, sb.ToString(), "Asistente Bod pide permiso", MessageBoxButtons.YesNo, peligro ? MessageBoxIcon.Warning : MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+            return MessageBox.Show(this, sb.ToString(), "XIOM.IA pide permiso", MessageBoxButtons.YesNo, peligro ? MessageBoxIcon.Warning : MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
         }
 
-        // ---------- Ojos: una foto de la pantalla (sin la ventana de Bod), en tamaño real aunque Windows tenga zoom ----------
+        // ---------- Ojos: una foto de la pantalla (sin la ventana de XIOM.IA), en tamaño real aunque Windows tenga zoom ----------
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
         string FotoPantalla()
@@ -406,10 +406,10 @@ namespace Bod
                     wc.Headers.Add("Cache-Control", "no-cache");
                     foreach (var f in new[] { "chat.html", "version.json", "qrcode.js" }) nuevos[f] = wc.DownloadData(baseUrl + f + "?t=" + DateTime.UtcNow.Ticks);
                 }
-                // Revisar que lo bajado sea de verdad el chat de Bod antes de cambiar nada
+                // Revisar que lo bajado sea de verdad el chat de XIOM.IA antes de cambiar nada
                 string html = Encoding.UTF8.GetString(nuevos["chat.html"]);
                 var ver = js.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(nuevos["version.json"]).TrimStart('\uFEFF'));
-                if (html.Length < 20000 || !html.Contains("Asistente Bod") || !ver.ContainsKey("version")) return "Lo que bajé no parece el chat de Bod.";
+                if (html.Length < 20000 || !(html.Contains("XIOM.IA") || html.Contains("Asistente Bod")) || !ver.ContainsKey("version")) return "Lo que bajé no parece el chat de XIOM.IA.";
                 foreach (var f in nuevos) { string tmp = Path.Combine(dir, f.Key + ".nuevo"); File.WriteAllBytes(tmp, f.Value); }
                 foreach (var f in nuevos.Keys) { string dst = Path.Combine(dir, f); if (File.Exists(dst)) File.Delete(dst); File.Move(dst + ".nuevo", dst); }
                 return null;
@@ -417,7 +417,7 @@ namespace Bod
             catch (Exception ex) { return ex.Message; }
         }
 
-        // Agentes de la laptop: programa y argumentos ({q} = la pregunta). Corren en la carpeta de Bod, sin poder cambiar archivos.
+        // Agentes de la laptop: programa y argumentos ({q} = la pregunta). Corren en la carpeta de XIOM.IA, sin poder cambiar archivos.
         static readonly Dictionary<string, string[]> AGENTES = new Dictionary<string, string[]> {
             { "antigravity", new[] { @"%LOCALAPPDATA%\agy\bin\agy.exe", "-p {q} --mode plan --print-timeout 300s" } },
             { "hermes", new[] { @"%LOCALAPPDATA%\hermes\bin\hermes.exe", "-t web -z {q}" } },
@@ -466,7 +466,7 @@ namespace Bod
             return t.Length > 0 ? t : "(terminó sin mostrar nada)";
         }
 
-        // Convierte «proyecto/index.html» en una ruta real, y se asegura de que quede DENTRO de la carpeta de Bod
+        // Convierte «proyecto/index.html» en una ruta real, y se asegura de que quede DENTRO de la carpeta de XIOM.IA
         string RutaSegura(string rel)
         {
             rel = (rel ?? "").Trim().Replace('/', '\\').TrimStart('\\');
