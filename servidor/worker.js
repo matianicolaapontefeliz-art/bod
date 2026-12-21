@@ -1954,17 +1954,19 @@ async function mentesApagadas(env) {
   try { const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'mentes_off'").first(); return new Set(f ? JSON.parse(f.valor) : []); } catch (e) { return new Set(); }
 }
 async function guardarApagadas(env, set) { await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('mentes_off', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(JSON.stringify([...set])).run(); }
+async function luzPausada(env) { const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'luz_pausa'").first(); return !!f && f.valor === '1'; }
 async function estadoMentes(env) {
   const off = await mentesApagadas(env), ps = proveedores(env);
   const piensan = MENTES_PIENSAN.map(([id, nombre, papel]) => ({ id, nombre, papel, grupo: 'piensan', apagada: off.has(id), conectada: id === 'cloudflare' ? true : !!(ps[id] && ps[id].modelos && ps[id].modelos.length) })).filter(m => m.conectada);
   const ayuda = MENTES_AYUDA.map(([id, nombre, papel]) => ({ id, nombre, papel, grupo: 'ayuda', apagada: off.has(id), conectada: true }));
   const vivas = piensan.filter(m => !m.apagada).length;
-  return { mentes: [...piensan, ...ayuda], solo: ayuda.every(m => m.apagada), aviso: vivas ? '' : 'Apagaste todas las mentes que piensan: XIOM.IA no tiene con qué hablar. Enciende al menos una.' };
+  return { pausaLuz: await luzPausada(env), mentes: [...piensan, ...ayuda], solo: ayuda.every(m => m.apagada), aviso: vivas ? '' : 'Apagaste todas las mentes que piensan: XIOM.IA no tiene con qué hablar. Enciende al menos una.' };
 }
 async function mentesRutas(url, req, env, h) {
   const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {}, p = url.pathname, validas = new Set([...MENTES_PIENSAN, ...MENTES_AYUDA].map(m => m[0]));
   if (p === '/mentes/estado' && req.method === 'GET') return json(await estadoMentes(env), 200, h);
   if (req.method !== 'POST') return json({ error: 'No existe.' }, 404, h);
+  if (p === '/mentes/pausa') { await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('luz_pausa', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(b.pausada ? '1' : '0').run(); return json(await estadoMentes(env), 200, h); }
   const off = await mentesApagadas(env);
   if (p === '/mentes/apagar') { const id = texto(b.id, 20); if (!validas.has(id)) return json({ error: 'No conozco esa mente.' }, 400, h); if (b.apagada) off.add(id); else off.delete(id); }
   else if (p === '/mentes/solo') { for (const [id] of MENTES_AYUDA) if (b.activo) off.add(id); else off.delete(id); }
@@ -2054,12 +2056,13 @@ function notaProyecto(pregunta, historial) {
 }
 /* Pedido de construir algo: el servidor analiza qué capas necesita y le dice a la mente qué lenguajes elegir (y cuáles no agregar) y cuáles están comprobados de verdad */
 const PIDE_CONSTRUIR = /\b(cre\w*|haz\w*|hac\w+|constru\w*|desarroll\w*|program\w*|gener\w*|arma\w*|quiero|necesito|disen\w*)\b[\s\S]{0,80}\b(pagina|web|sitio|app|aplicacion|sistema|api|programa|juego|bot|plataforma|tienda|software|herramienta|script|panel|landing)\b/;
+const CONTRATO_WEB = 'CONTRATO DE CALIDAD (obligatorio; las páginas de pocas líneas se rechazan y tendrás que rehacerlas): no preguntes ni entregues una «página de ejemplo». Si el pedido es vago, TÚ eliges un negocio o tema concreto y haces la página completa. Mínimos: index.html de al menos 120 líneas con encabezado y menú que funcione en el celular, una portada (hero) con botón, al menos 4 secciones con contenido real en español (nada de lorem ipsum ni «texto aquí»), un formulario de contacto y un pie de página; styles.css de al menos 200 líneas con variables :root, diseño adaptable (@media), estados hover y foco; script.js de al menos 60 líneas con funciones reales (menú móvil, desplazamiento suave, validación del formulario, animación al aparecer, etc.). Si la página muestra datos (productos, servicios, precios, reservas), ponlos en datos.sql y un generar.py que escriba data.json, y que script.js los dibuje. Escribe TODOS los archivos COMPLETOS en esta misma respuesta, sin dejar nada para después. ' + CALIDAD_WEB;
 async function notaIngenieria(env, pregunta) {
-  const q = sinAcentos(pregunta).toLowerCase(); if (q.length < 15 || !PIDE_CONSTRUIR.test(q)) return '';
+  const q = sinAcentos(pregunta).toLowerCase(); if (q.length < 8 || !PIDE_CONSTRUIR.test(q)) return '';
   const r = recomendarTecnologias(pregunta);
   const ok = await env.DB.prepare('SELECT DISTINCT lenguaje FROM tecnica WHERE ok = 1').all().catch(() => ({ results: [] }));
   const comprobados = (ok.results || []).map(x => (LENGUAJES[x.lenguaje] || {}).nombre).filter(Boolean);
-  return '\n\n[NOTA DE INGENIERÍA, calculada por el servidor; no la escribió Matías] Análisis del pedido: ' + r.capas.map(c => c.capa + ' → ' + c.lenguajes.join(', ') + ' (' + c.porque + ')').join(' | ') + '.' + (r.evitar.length ? ' NO agregues: ' + r.evitar.join(' ') : '') + (r.autorizacion.length ? ' ANTES de hacerlo pídele permiso a Matías: ' + r.autorizacion.join(' ') : '') + ' Cada archivo va en el lenguaje de su capa y debe aportar algo real; si una capa no hace falta, no la crees. Lenguajes COMPROBADOS con pruebas reales' + (comprobados.length ? ': ' + comprobados.join(', ') + '. Con los demás avísale a Matías que no los has probado y verifica tu código antes de entregarlo.' : ': ninguno todavía; verifica tu código antes de entregarlo.');
+  return '\n\n[NOTA DE INGENIERÍA, calculada por el servidor; no la escribió Matías] Análisis del pedido: ' + r.capas.map(c => c.capa + ' → ' + c.lenguajes.join(', ') + ' (' + c.porque + ')').join(' | ') + '.' + (r.evitar.length ? ' NO agregues: ' + r.evitar.join(' ') : '') + (r.autorizacion.length ? ' ANTES de hacerlo pídele permiso a Matías: ' + r.autorizacion.join(' ') : '') + ' Cada archivo va en el lenguaje de su capa y debe aportar algo real; si una capa no hace falta, no la crees. ' + (r.capas.some(c => c.capa === 'frontend') ? ' ' + CONTRATO_WEB : '') + ' Lenguajes COMPROBADOS con pruebas reales' + (comprobados.length ? ': ' + comprobados.join(', ') + '. Con los demás avísale a Matías que no los has probado y verifica tu código antes de entregarlo.' : ': ninguno todavía; verifica tu código antes de entregarlo.');
 }
 async function chat(req, env, ctx, h) {
   const b = await req.json().catch(() => ({}));
@@ -2422,7 +2425,7 @@ async function cupoParaLuz(env) {
 const CF_DIA = 10000, CF_LUZ = 0; /* Cloudflare es la reserva de Matías y de Empanadas Real: el estudio de Luz no gasta ni una neurona */
 const neuronasDe = (entrada, salida) => Math.ceil(entrada * 0.03 + salida * 0.21);
 async function planParaLuz(env) {
-  if ((await mentesApagadas(env)).has('luz')) return null;
+  if ((await mentesApagadas(env)).has('luz') || await luzPausada(env)) return null;
   const c = await cupoParaLuz(env);
   const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'luz_cf'").first();
   let usado = 0; try { const v = JSON.parse(f.valor); if (v.dia === diaUTC()) usado = v.n; } catch (e) {}

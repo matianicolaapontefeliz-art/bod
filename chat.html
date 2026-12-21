@@ -642,8 +642,32 @@ async function respuestaLaptop(texto, historial, op, orden) {
   }
   throw ultimo || new Error('Ninguna mente de la laptop respondió.');
 }
+/* Revisa lo que XIOM.IA escribió antes de darlo por terminado: páginas diminutas, archivos cortados o todo en un solo archivo */
+let avisosCalidad = 0, promesasVacias = 0;
+function revisarCalidad(lista) {
+  const arch = lista.filter(a => a.donde === 'pc' && a.tipo === 'archivo'), w = [], nom = a => a.ruta.split(/[\\/]/).pop(), c = a => a.contenido || '';
+  const llaves = s => (s.match(/\{/g) || []).length - (s.match(/\}/g) || []).length;
+  const hayWeb = arch.some(a => /\.html?$/i.test(a.ruta));
+  for (const a of arch) {
+    const n = nom(a), t = c(a), L = t.split('\n').length;
+    if (/\.html?$/i.test(n)) {
+      if (t.length < 3000 || L < 70) w.push(n + ' es demasiado corto (' + L + ' líneas): una página real tiene encabezado con menú, portada, al menos 4 secciones con contenido real, formulario y pie de página (mínimo 120 líneas)');
+      if (!/<\/html>/i.test(t)) w.push(n + ' está cortado: no termina en </html>');
+      if (L > 150 && /<style[\s>]/i.test(t) && arch.some(b => /\.js$/i.test(b.ruta)) === false) w.push(n + ' lleva el CSS y el JS adentro: sepáralos en styles.css y script.js');
+      if (/lorem ipsum|texto aqu[ií]|your text here/i.test(t)) w.push(n + ' tiene texto de relleno: escribe contenido real');
+    } else if (/\.css$/i.test(n)) {
+      if (t.length < 2200 || L < 90) w.push(n + ' es demasiado corto (' + L + ' líneas): mínimo 200 líneas con variables :root, @media para celular y estados hover');
+      if (llaves(t) !== 0) w.push(n + ' tiene llaves { } sin cerrar: está cortado');
+    } else if (/\.m?js$/i.test(n)) {
+      if (hayWeb && (t.length < 1200 || L < 35)) w.push(n + ' es demasiado corto (' + L + ' líneas): mínimo 60 líneas con funciones reales (menú móvil, validación del formulario, animaciones…)');
+      if (llaves(t) !== 0) w.push(n + ' tiene llaves { } sin cerrar: está cortado');
+    } else if (/\.py$/i.test(n) && /\w\s*$/.test(t) && /(\(|\[|\{)\s*$/.test(t.trim())) w.push(n + ' parece cortado al final');
+  }
+  return w;
+}
 async function hacerAcciones(t) {
   const lista = accionesDe(t); if (!lista.length) return null;
+  const faltas = avisosCalidad < 2 ? revisarCalidad(lista) : [];
   const pcTodo = lista.filter(a => a.donde === 'pc'), pc = pcTodo.filter(a => a.tipo !== 'comando' || ABRE_VSCODE.test(a.contenido || '')), gh = lista.filter(a => a.donde === 'github'), res = [];
   if (pc.length < pcTodo.length) { const n = pcTodo.length - pc.length; decir('🚫 XIOM.IA ya no tiene terminal: ' + n + ' comando(s) no se ejecutaron (solo puede abrir Visual Studio Code). Córrelos tú en la terminal de VS Code.', 'err'); res.push('Matías te quitó la terminal: ' + n + ' comando(s) NO se ejecutaron. Solo puedes abrir VS Code con code.cmd. Dile a Matías el comando exacto para que lo corra él en la terminal de Visual Studio Code, y no los repitas.'); }
   for (const a of lista.filter(a => a.donde === 'agente').slice(0, 2)) {
@@ -728,6 +752,7 @@ async function hacerAcciones(t) {
       }
     }
   }
+  if (faltas.length) { avisosCalidad++; decir('🔎 Revisé lo que escribió XIOM.IA y quedó incompleto: ' + faltas.length + ' problema(s). Le pido que lo rehaga.', 'err'); res.push('AVISO DE CALIDAD (obligatorio): lo que escribiste quedó INCOMPLETO. ' + faltas.map(f => '• ' + f).join(' ') + ' REESCRIBE ahora cada archivo afectado COMPLETO y más completo, en esta respuesta, con los mismos bloques archivo. No digas que terminaste hasta corregirlo.'); }
   const cambios = [];
   for (const a of gh) {
     try {
@@ -978,6 +1003,7 @@ function faltaConectar() {
   return true;
 }
 async function conversar(texto, op = {}) {
+  if (!op.interno) { avisosCalidad = 0; promesasVacias = 0; }
   if (faltaConectar()) return null;
   const historial = estado.msgs.filter(m => m.de === 'yo' || m.de === 'bod').slice(-12).map(m => ({ rol: m.de, texto: m.texto }));
   estado.msgs.push({ de: 'yo', texto, t: Date.now(), ...(op.interno ? { interno: true } : {}) }); guardar(); op.interno ? linea('sis', 'Le paso a XIOM.IA los resultados para que siga…') : linea('yo', esc(texto));
@@ -1016,7 +1042,9 @@ async function conversar(texto, op = {}) {
     ocupado = false; await guardarArchivos(todo, !op.autonomo);
     if (++estado.desdeRepaso >= 8) repasar(true); /* cada tanto, guarda lo importante de la charla */
     /* Si pidió acciones: se hacen (con permiso) y los resultados vuelven a XIOM.IA para que siga, como un programador */
-    const resultados = cancelado ? null : await hacerAcciones(todo);
+    let resultados = cancelado ? null : await hacerAcciones(todo);
+    /* Prometió hacerlo y no escribió ningún bloque (se quedaba en «voy a crear…»): se le exige hacerlo ya */
+    if (!resultados && !cancelado && promesasVacias < 2 && todo.length < 600 && !accionesDe(todo).length && /\b(voy a (crear|hacer|armar|preparar|escribir|construir)|te (creo|preparo|hago|armo)|crear[eé]|har[eé] (una|la|tu)|a continuaci[oó]n)\b/i.test(todo)) { promesasVacias++; decir('🔎 XIOM.IA dijo que lo iba a hacer pero no escribió ningún archivo. Le pido que lo haga ya.', 'err'); resultados = 'No escribiste NINGÚN bloque: dijiste que ibas a hacerlo pero no creaste nada. Hazlo AHORA en esta misma respuesta: el bloque carpeta y cada archivo COMPLETO.'; }
     if (!resultados && (op.ronda || 0) >= 2 && !cancelado) aprenderDelTrabajo(habil); /* como Hermes Agent: un trabajo largo deja una habilidad */
     if (resultados && !cancelado) {
       if ((op.ronda || 0) >= 8) { decir('Llevo 8 rondas de acciones seguidas: paro aquí. Dime si sigo.'); return todo; }
@@ -1103,6 +1131,7 @@ const AYUDA = `Comandos:
   /repasa             guardo ya lo importante de esta conversación
   /nuevo              chat nuevo (antes guardo lo importante de este)
   /estado             cuánto sé y cuánto hemos hablado hoy
+  /pausa  /reanudar   pausar o reanudar la conversación de XIOM.IA y Luz
   /configuracion      apagar o encender mentes (modo «XIOM.IA solo»); ahí mismo ves el consumo
   /pensamientos       lo que pensé antes de cada respuesta, mis decisiones y mi diario
   /luz [hablar|estudiar tema]  me voy un rato con Luz, mi amiga y maestra (si no dices, decido yo)
@@ -1255,6 +1284,7 @@ async function comando(t) {
   if (cmd === 'proyectos' || cmd === 'carpeta') return HOST ? abrir('') : decir('La carpeta «Proyectos de Bod» está en la computadora. Aquí en el teléfono te dejo ver o descargar cada archivo.');
   if (cmd === 'telefono' || cmd === 'teléfono' || cmd === 'movil' || cmd === 'móvil' || cmd === 'celular') return conectarTelefono();
   if (cmd === 'instalar') return instalarApp();
+  if (['pausa', 'pausar', 'reanudar'].includes(cmd)) { try { const e = await apiJson('/mentes/estado'), j = await apiJson('/mentes/pausa', { pausada: cmd === 'pausar' ? true : cmd === 'reanudar' ? false : !e.pausaLuz }); return decir(j.pausaLuz ? '⏸ Pausé la conversación de XIOM.IA y Luz. Reanuda con /reanudar.' : '▶ Reanudé la conversación de XIOM.IA y Luz.', 'ok'); } catch (e) { return decir(mensajeError(e), 'err'); } }
   if (['configuracion', 'configuración', 'config', 'ajustes', 'tokens', 'consumo'].includes(cmd)) return abrirMentes();
   if (['pensamientos', 'pensamiento', 'piensa', 'pensar'].includes(cmd)) return verPensamientos();
   if (['luz', 'amiga', 'maestra'].includes(cmd)) return charlaLuz(arg);
@@ -1884,8 +1914,9 @@ function mostrarDiario(d) {
 /* ---------- Configuración: mentes encendidas y apagadas ---------- */
 function htmlMentes(j) {
   const fila = m => '<label class="m-fila' + (m.apagada ? ' apagada' : '') + '"><span><b>' + esc(m.nombre) + '</b><small>' + esc(m.papel) + '</small></span><input type="checkbox" class="m-sw" data-id="' + esc(m.id) + '" ' + (m.apagada ? '' : 'checked') + ' aria-label="' + esc(m.nombre) + '"></label>';
+  const pausa = '<div class="c-tarjeta"><h4>⏸ Conversación de XIOM.IA y Luz</h4><p>' + (j.pausaLuz ? 'Está EN PAUSA: Luz y XIOM.IA no conversan ni dan clases solas. Tú puedes seguir hablando con las dos cuando quieras (/luz).' : 'Están conversando y estudiando solas, una clase tras otra. Pausa si quieres que descansen: se guarda lo aprendido y se reanuda cuando tú digas.') + '</p><button type="button" class="m-btn" id="mPausa">' + (j.pausaLuz ? '▶ Reanudar la conversación' : '⏸ Pausar la conversación') + '</button></div>';
   return '<p class="c-nota">Apaga mentes para ver qué puede hacer XIOM.IA con menos ayuda. Lo apagado no se usa en ningún sitio: ni en el chat, ni en el estudio de Luz.</p>'
-    + (j.aviso ? '<p class="c-nota err">' + esc(j.aviso) + '</p>' : '')
+    + (j.aviso ? '<p class="c-nota err">' + esc(j.aviso) + '</p>' : '') + pausa
     + '<div class="c-tarjeta"><h4>🧪 Modo «XIOM.IA solo»</h4><p>Apaga a Luz, GPT, Antigravity, Hermes y Gemini CLI. XIOM.IA sigue usando su memoria, sus habilidades y sus herramientas, pero necesita al menos un modelo que piense para poder hablar.</p><button type="button" class="m-btn" id="mSolo">' + (j.solo ? 'Volver a encender las ayudas' : 'Activar «XIOM.IA solo»') + '</button> <button type="button" class="m-btn sec" id="mTodas">Encender todas</button> <button type="button" class="m-btn sec" id="mConsumo">Ver consumo de tokens</button></div>'
     + '<div class="c-tarjeta"><h4>Mentes que piensan (modelos gratis)</h4>' + j.mentes.filter(m => m.grupo === 'piensan').map(fila).join('') + '</div>'
     + '<div class="c-tarjeta"><h4>Mentes de ayuda</h4>' + j.mentes.filter(m => m.grupo === 'ayuda').map(fila).join('') + '</div>';
@@ -1902,6 +1933,7 @@ async function abrirMentes() {
     const enviar = async (ruta, datos) => { try { pintar(await apiJson(ruta, datos)); } catch (e) { c.insertAdjacentHTML('afterbegin', '<p class="c-nota err">' + esc(mensajeError(e)) + '</p>'); } };
     c.querySelectorAll('.m-sw').forEach(sw => sw.onchange = () => enviar('/mentes/apagar', { id: sw.dataset.id, apagada: !sw.checked }));
     c.querySelector('#mSolo').onclick = () => enviar('/mentes/solo', { activo: !j.solo });
+    c.querySelector('#mPausa').onclick = () => enviar('/mentes/pausa', { pausada: !j.pausaLuz });
     c.querySelector('#mTodas').onclick = () => enviar('/mentes/todas', {});
     c.querySelector('#mConsumo').onclick = () => { cerrarCentro(); verConfiguracion(); };
   };

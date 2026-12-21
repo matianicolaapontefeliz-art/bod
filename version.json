@@ -1,13 +1,24 @@
 {
-  "version": "3.40",
-  "nombre": "Mentes encendidas y apagadas",
+  "version": "3.40.1",
+  "nombre": "Páginas completas y pausa de Luz",
   "fecha": "2026-12-21",
   "novedades": [
-    "Configuración (/configuracion o el botón del menú) ahora tiene interruptores para encender o apagar cada mente: Groq, Cerebras, Gemini, Z.ai, OpenRouter, DeepSeek, Cloudflare, Antigravity, Hermes, Gemini CLI, GPT y Luz.",
-    "Botón «Activar XIOM.IA solo»: apaga a Luz, GPT y las mentes de la laptop de una vez, para ver de qué es capaz con su memoria, habilidades y herramientas. Necesita al menos un modelo que piense para hablar; el panel avisa si apagas todos.",
-    "Lo apagado no se usa en ningún sitio: chat, estudio de Luz, GPT, práctica. XIOM.IA sabe cuáles están apagadas. El consumo de tokens sigue en un botón dentro del panel."
+    "Arreglo: las páginas web salían diminutas (HTML de 1.100 letras, JS de 600) o en un solo archivo, y a veces XIOM.IA decía «voy a crear…» y no escribía nada. Ahora, al pedirle una página, recibe un contrato de calidad con mínimos (index.html 120 líneas, styles.css 200, script.js 60, contenido real, formulario, adaptable al celular).",
+    "El chat revisa lo que XIOM.IA escribe: si un archivo es corto, está cortado, tiene llaves sin cerrar o lleva todo en un solo archivo, le obliga a rehacerlo completo (hasta 2 veces por pedido). Si promete y no escribe ningún bloque, también se lo exige.",
+    "Nueva pausa de la conversación de XIOM.IA y Luz: botón en Configuración, /pausa y /reanudar. En pausa no hacen clases ni charlan solas; tú sigues pudiendo hablar con ellas.",
+    "Aviso conocido: si dejas encendida solo Groq, las páginas web no caben en su límite por minuto (8.000 tokens)."
   ],
   "historial": [
+    {
+      "version": "3.40",
+      "nombre": "Mentes encendidas y apagadas",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "Configuración (/configuracion o el botón del menú) ahora tiene interruptores para encender o apagar cada mente: Groq, Cerebras, Gemini, Z.ai, OpenRouter, DeepSeek, Cloudflare, Antigravity, Hermes, Gemini CLI, GPT y Luz.",
+        "Botón «Activar XIOM.IA solo»: apaga a Luz, GPT y las mentes de la laptop de una vez, para ver de qué es capaz con su memoria, habilidades y herramientas. Necesita al menos un modelo que piense para hablar; el panel avisa si apagas todos.",
+        "Lo apagado no se usa en ningún sitio: chat, estudio de Luz, GPT, práctica. XIOM.IA sabe cuáles están apagadas. El consumo de tokens sigue en un botón dentro del panel."
+      ]
+    },
     {
       "version": "3.39.1",
       "nombre": "Cloudflare de reserva",
