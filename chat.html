@@ -1638,7 +1638,7 @@ async function oirGrabacion() {
 /* ---------- Modo llamada: hablas, XIOM.IA te escucha solo (detecta cuándo callas), responde en voz alta y vuelve a escuchar ---------- */
 const Llamada = (() => {
   const panel = $('#panelLlamada'), est = $('#llEstado'), sub = $('#llSub'), selVoz = $('#llVoz'), orbe = $('#llOrbe');
-  let activa = false, flujo = null, ctx = null, an = null, rec = null, silenciado = false, bucle = 0, voces = [], pideCortar = false, luzPantalla = null, cancelaVad = null;
+  let piper = null, piperId = 'es_MX-claude-high', audioActual = null, avisoPiper = false, activa = false, flujo = null, ctx = null, an = null, rec = null, silenciado = false, bucle = 0, voces = [], pideCortar = false, luzPantalla = null, cancelaVad = null;
   const sintesis = 'speechSynthesis' in window ? window.speechSynthesis : null;
   const poner = (e, t, s) => { panel.dataset.e = e; est.textContent = t; sub.textContent = s || ''; };
   /* La voz más natural que haya: las «Natural»/«Online» de Edge y las de Google/Apple suenan a persona; las demás, a robot */
@@ -1646,9 +1646,36 @@ const Llamada = (() => {
   function cargarVoces() {
     if (!sintesis) return; const todas = sintesis.getVoices().filter(v => /^es([-_]|$)/i.test(v.lang)); voces = todas.sort((a, b) => puntaje(b) - puntaje(a));
     const guardada = localStorage.getItem('xiom-voz');
-    selVoz.innerHTML = voces.map(v => '<option value="' + esc(v.name) + '"' + (v.name === guardada ? ' selected' : '') + '>' + esc(v.name.replace(/^Microsoft |^Google /, '').replace(/ - .*$/, '')) + '</option>').join('');
+    const natural = '<option value="piper"' + (guardada === 'piper' ? ' selected' : '') + '>★ Natural (Piper)</option>';
+    selVoz.innerHTML = natural + voces.map(v => '<option value="' + esc(v.name) + '"' + (v.name === guardada ? ' selected' : '') + '>' + esc(v.name.replace(/^Microsoft |^Google /, '').replace(/ - .*$/, '')) + '</option>').join('');
   }
-  if (sintesis) { cargarVoces(); sintesis.onvoiceschanged = cargarVoces; } selVoz.onchange = () => { localStorage.setItem('xiom-voz', selVoz.value); hablarTexto('Así sueno ahora. ¿Te gusta?'); };
+  if (sintesis) { cargarVoces(); sintesis.onvoiceschanged = cargarVoces; } selVoz.onchange = async () => {
+    if (selVoz.value === 'piper' && !(await prepararPiper())) { selVoz.value = voces[0] ? voces[0].name : ''; return; }
+    localStorage.setItem('xiom-voz', selVoz.value); callarVoz(); pideCortar = false; hablarTexto('Así sueno ahora. ¿Te gusta?');
+  };
+  /* Voz natural de Piper (código abierto, MIT, github.com/rhasspy/piper): corre en tu aparato. La librería y la voz (63 MB) se bajan UNA vez, solo si tú lo pides */
+  async function cargarPiper() { return piper || (piper = await import('https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/+esm')); }
+  async function prepararPiper() {
+    const op = selVoz.options[0], texto0 = op.textContent;
+    try {
+      const lib = await cargarPiper();
+      if ((await lib.stored()).includes(piperId)) return true;
+      if (!confirm('La voz natural pesa unos 63 MB y se baja una sola vez (con internet lento puede tardar). ¿Bajarla ahora?')) return false;
+      await lib.download(piperId, p => { op.textContent = 'Bajando voz ' + (p.total ? Math.round(p.loaded * 100 / p.total) : '…') + ' %'; });
+      op.textContent = texto0; return true;
+    } catch (e) { op.textContent = texto0; decir('No pude preparar la voz natural: ' + (e.message || e) + '. Sigo con la voz del aparato.', 'err'); return false; }
+  }
+  const usaPiper = () => (selVoz.value || localStorage.getItem('xiom-voz')) === 'piper';
+  function reproducir(wav) { return new Promise(listo => { const url = URL.createObjectURL(wav), a = new Audio(url); audioActual = a; const fin = () => { URL.revokeObjectURL(url); if (audioActual === a) audioActual = null; listo(); }; a.onended = a.onerror = fin; a.addEventListener('xiom-corta', fin); a.play().catch(fin); }); }
+  async function hablarPiper(partes) {
+    const lib = await cargarPiper(), sintetizar = t => lib.predict({ text: t, voiceId: piperId });
+    let sig = sintetizar(partes[0]);
+    for (let k = 0; k < partes.length; k++) {
+      const wav = await sig; if (k + 1 < partes.length) sig = sintetizar(partes[k + 1]); sig.catch && sig.catch(() => {});
+      if (pideCortar || !activa) return; await reproducir(wav);
+    }
+  }
+  function callarVoz() { pideCortar = true; if (sintesis) sintesis.cancel(); if (audioActual) { audioActual.pause(); audioActual.dispatchEvent(new Event('xiom-corta')); } }
   const vozElegida = () => voces.find(v => v.name === (selVoz.value || localStorage.getItem('xiom-voz'))) || voces[0];
   /* Lo que se dice en voz alta: sin código, sin enlaces, sin símbolos de formato ni emojis */
   function paraHablar(t) {
@@ -1662,8 +1689,11 @@ const Llamada = (() => {
   /* Se habla por frases: Chrome corta las frases largas a los ~15 s */
   function hablarTexto(t) {
     return new Promise(listo => {
-      if (!sintesis || !t) return listo(); sintesis.cancel();
-      const partes = t.match(/[^.!?…]+[.!?…]*\s*/g) || [t], v = vozElegida(); let k = 0, vivo = true;
+      if (!t) return listo(); if (sintesis) sintesis.cancel();
+      const partes = (t.match(/[^.!?…]+[.!?…]*\s*/g) || [t]).map(x => x.trim()).filter(Boolean);
+      if (usaPiper()) return hablarPiper(partes).then(listo, e => { if (!avisoPiper) { avisoPiper = true; decir('La voz natural falló (' + (e.message || e) + '). Uso la del aparato.', 'err'); } selVoz.value = voces[0] ? voces[0].name : ''; localStorage.removeItem('xiom-voz'); hablarTexto(t).then(listo); });
+      if (!sintesis) return listo();
+      const v = vozElegida(); let k = 0, vivo = true;
       const siguiente = () => {
         if (!vivo || pideCortar || k >= partes.length) { vivo = false; clearInterval(reloj); return listo(); }
         const u = new SpeechSynthesisUtterance(partes[k++].trim()); if (!u.text) return siguiente(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'es-ES'; u.rate = 1.04; u.pitch = 1;
@@ -1739,12 +1769,12 @@ const Llamada = (() => {
     ciclo();
   }
   function colgar() {
-    if (!activa && !document.body.classList.contains('en-llamada')) return; activa = false; pideCortar = true; if (sintesis) sintesis.cancel(); if (cancelaVad) cancelaVad();
+    if (!activa && !document.body.classList.contains('en-llamada')) return; activa = false; callarVoz(); if (cancelaVad) cancelaVad();
     if (flujo) flujo.getTracks().forEach(t => t.stop()); flujo = null; if (ctx) ctx.close().catch(() => {}); ctx = null; an = null; if (luzPantalla) { luzPantalla.release().catch(() => {}); luzPantalla = null; }
     panel.classList.remove('visible'); setTimeout(() => document.body.classList.remove('en-llamada'), 280); ponerEstado();
   }
   /* Tocar el círculo: si habla, se calla y te escucha; si piensa, no hace nada; si escucha, termina tu frase ya */
-  orbe.addEventListener('click', () => { if (!activa) return; const e = panel.dataset.e; if (e === 'habla') { pideCortar = true; if (sintesis) sintesis.cancel(); } else if (e === 'oye' && cancelaVad) { /* manda lo que lleva */ } });
+  orbe.addEventListener('click', () => { if (!activa) return; const e = panel.dataset.e; if (e === 'habla') callarVoz(); else if (e === 'oye' && cancelaVad) { /* manda lo que lleva */ } });
   orbe.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); orbe.click(); } });
   $('#llSilencio').addEventListener('click', e => { silenciado = !silenciado; e.currentTarget.classList.toggle('activo', silenciado); if (flujo) flujo.getAudioTracks().forEach(t => t.enabled = !silenciado); if (!silenciado) poner('escucha', 'Te escucho', 'habla cuando quieras'); });
   $('#llColgar').addEventListener('click', colgar);

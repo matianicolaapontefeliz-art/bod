@@ -1,13 +1,21 @@
 {
-  "version": "3.34",
-  "nombre": "Modo llamada",
+  "version": "3.34.1",
+  "nombre": "Voz natural opcional (experimental)",
   "fecha": "2026-12-21",
   "novedades": [
-    "Nuevo botón de llamada al lado del micrófono (o Ctrl+L, o /llamada): hablas sin tocar nada, XIOM.IA detecta cuándo terminas, te responde en voz alta y vuelve a escuchar. Se cuelga con el botón rojo, Esc o diciendo «adiós».",
-    "Elige la voz más natural que tenga el aparato (las «Natural» de Edge, las de Google o las mejoradas de Apple) y puedes cambiarla en el panel. No lee código ni enlaces: dice que los tienes en pantalla.",
-    "Micrófono de dictado más pulido: botón discreto, punto rojo que late mientras grabas y ondas con degradado."
+    "En el panel de la llamada hay una voz «★ Natural (Piper)», de código abierto (MIT), que corre en tu aparato. Solo se baja si tú la eliges y confirmas (unos 63 MB, una vez). Si falla, vuelve sola a la voz del aparato. Es experimental: no se pudo probar completa con el internet de la laptop."
   ],
   "historial": [
+    {
+      "version": "3.34",
+      "nombre": "Modo llamada",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "Nuevo botón de llamada al lado del micrófono (o Ctrl+L, o /llamada): hablas sin tocar nada, XIOM.IA detecta cuándo terminas, te responde en voz alta y vuelve a escuchar. Se cuelga con el botón rojo, Esc o diciendo «adiós».",
+        "Elige la voz más natural que tenga el aparato (las «Natural» de Edge, las de Google o las mejoradas de Apple) y puedes cambiarla en el panel. No lee código ni enlaces: dice que los tienes en pantalla.",
+        "Micrófono de dictado más pulido: botón discreto, punto rojo que late mientras grabas y ondas con degradado."
+      ]
+    },
     {
       "version": "3.33",
       "nombre": "Centro de Evaluación del Aprendizaje",
