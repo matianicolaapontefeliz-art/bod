@@ -1,13 +1,23 @@
 {
-  "version": "3.39.1",
-  "nombre": "Cloudflare de reserva",
+  "version": "3.40",
+  "nombre": "Mentes encendidas y apagadas",
   "fecha": "2026-12-21",
   "novedades": [
-    "Cloudflare ahora es la reserva: va siempre de último en todas las listas de mentes y solo le responde a Matías si todas las demás fallaron.",
-    "Luz y XIOM.IA ya no estudian con Cloudflare, los exámenes de mentes no la usan y la reflexión de la memoria tampoco: el trabajo de fondo nunca la gasta.",
-    "Siguen usándola solo las cosas que pides tú directamente: dibujar imágenes, oír tu voz si Groq falla y la segunda opinión de GPT si no hay otra salida."
+    "Configuración (/configuracion o el botón del menú) ahora tiene interruptores para encender o apagar cada mente: Groq, Cerebras, Gemini, Z.ai, OpenRouter, DeepSeek, Cloudflare, Antigravity, Hermes, Gemini CLI, GPT y Luz.",
+    "Botón «Activar XIOM.IA solo»: apaga a Luz, GPT y las mentes de la laptop de una vez, para ver de qué es capaz con su memoria, habilidades y herramientas. Necesita al menos un modelo que piense para hablar; el panel avisa si apagas todos.",
+    "Lo apagado no se usa en ningún sitio: chat, estudio de Luz, GPT, práctica. XIOM.IA sabe cuáles están apagadas. El consumo de tokens sigue en un botón dentro del panel."
   ],
   "historial": [
+    {
+      "version": "3.39.1",
+      "nombre": "Cloudflare de reserva",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "Cloudflare ahora es la reserva: va siempre de último en todas las listas de mentes y solo le responde a Matías si todas las demás fallaron.",
+        "Luz y XIOM.IA ya no estudian con Cloudflare, los exámenes de mentes no la usan y la reflexión de la memoria tampoco: el trabajo de fondo nunca la gasta.",
+        "Siguen usándola solo las cosas que pides tú directamente: dibujar imágenes, oír tu voz si Groq falla y la segunda opinión de GPT si no hay otra salida."
+      ]
+    },
     {
       "version": "3.39",
       "nombre": "Sin terminal: solo Visual Studio Code",

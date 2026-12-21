@@ -330,6 +330,10 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
   /* Centro de evaluación del aprendizaje */
   #centro { position: fixed; inset: 0; z-index: 60; background: var(--fondo); display: none; flex-direction: column; }
   #centro.abierto { display: flex; animation: aparece .25s var(--curva); }
+  .m-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 2px; border-top: 1px solid var(--linea); cursor: pointer; } .m-fila:first-of-type { border-top: 0; }
+  .m-fila small { display: block; color: var(--gris); font-size: 12.5px; margin-top: 1px; } .m-fila.apagada b { color: var(--gris); text-decoration: line-through; }
+  .m-sw { width: 44px; height: 26px; accent-color: var(--verde); flex: none; cursor: pointer; }
+  .m-btn { background: var(--verde); color: #04140b; border: 0; border-radius: 10px; padding: 9px 14px; font: 600 13.5px var(--ui); cursor: pointer; margin: 4px 6px 0 0; } .m-btn.sec { background: transparent; color: var(--blanco); border: 1px solid var(--linea); }
   .c-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top)); border-bottom: 1px solid var(--linea); color: var(--blanco); font-weight: 600; }
   .c-cuerpo { flex: 1; overflow-y: auto; padding: 18px max(14px, calc((100% - 1000px) / 2)) calc(48px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
   .c-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 18px; }
@@ -608,10 +612,14 @@ const corto = (t, n = 3000) => (t = String(t ?? '')).length > n ? t.slice(0, n) 
 /* ---------- Mentes de la laptop: Google Antigravity y Hermes Agent (solo en el programa de la laptop) ---------- */
 const LAPTOP = ['antigravity', 'hermes', 'geminicli'], NOMBRE_MENTE = { antigravity: 'Google Antigravity', hermes: 'Hermes Agent', geminicli: 'Gemini CLI' };
 let mentesLaptop = null;
+/* Mentes que Matías apagó en Configuración (para ver de qué es capaz XIOM.IA solo) */
+let MENTES_OFF = new Set(), mentesOffT = 0;
+async function cargarMentesOff() { mentesOffT = Date.now(); try { const j = await apiJson('/mentes/estado'); MENTES_OFF = new Set(j.mentes.filter(m => m.apagada).map(m => m.id)); } catch (e) {} }
 async function cualesLaptop() {
   if (!HOST) return [];
   if (!mentesLaptop) { const r = await alPrograma({ tipo: 'mentes' }, 5000); mentesLaptop = r.ok ? LAPTOP.filter(n => r.mentes && r.mentes[n]) : []; }
-  return mentesLaptop;
+  if (Date.now() - mentesOffT > 60000) await cargarMentesOff();
+  return mentesLaptop.filter(n => !MENTES_OFF.has(n));
 }
 async function preguntarLaptop(nombre, pregunta) {
   ponerEstado('le pregunto a ' + NOMBRE_MENTE[nombre] + '…');
@@ -1095,7 +1103,7 @@ const AYUDA = `Comandos:
   /repasa             guardo ya lo importante de esta conversación
   /nuevo              chat nuevo (antes guardo lo importante de este)
   /estado             cuánto sé y cuánto hemos hablado hoy
-  /configuracion      tokens que gastó cada mente hoy, límites gratis, PIN y teléfonos
+  /configuracion      apagar o encender mentes (modo «XIOM.IA solo»); ahí mismo ves el consumo
   /pensamientos       lo que pensé antes de cada respuesta, mis decisiones y mi diario
   /luz [hablar|estudiar tema]  me voy un rato con Luz, mi amiga y maestra (si no dices, decido yo)
   /charlas            mis últimas charlas con Luz, lo que aprendí y la nota que me puso
@@ -1247,7 +1255,7 @@ async function comando(t) {
   if (cmd === 'proyectos' || cmd === 'carpeta') return HOST ? abrir('') : decir('La carpeta «Proyectos de Bod» está en la computadora. Aquí en el teléfono te dejo ver o descargar cada archivo.');
   if (cmd === 'telefono' || cmd === 'teléfono' || cmd === 'movil' || cmd === 'móvil' || cmd === 'celular') return conectarTelefono();
   if (cmd === 'instalar') return instalarApp();
-  if (['configuracion', 'configuración', 'config', 'ajustes', 'tokens', 'consumo'].includes(cmd)) return verConfiguracion();
+  if (['configuracion', 'configuración', 'config', 'ajustes', 'tokens', 'consumo'].includes(cmd)) return abrirMentes();
   if (['pensamientos', 'pensamiento', 'piensa', 'pensar'].includes(cmd)) return verPensamientos();
   if (['luz', 'amiga', 'maestra'].includes(cmd)) return charlaLuz(arg);
   if (['charlas', 'charla'].includes(cmd)) return verCharlas();
@@ -1873,7 +1881,34 @@ function mostrarDiario(d) {
   const fecha = new Date(d.creado * 1000).toLocaleDateString('es-DO', { weekday: 'long', day: 'numeric', month: 'long' });
   decir(fecha + ': ' + d.texto + (d.metas && d.metas.length ? '\nMis metas: ' + d.metas.join(' · ') : ''), 'diario');
 }
-/* ---------- Configuración: tokens de cada mente y estado de XIOM.IA ---------- */
+/* ---------- Configuración: mentes encendidas y apagadas ---------- */
+function htmlMentes(j) {
+  const fila = m => '<label class="m-fila' + (m.apagada ? ' apagada' : '') + '"><span><b>' + esc(m.nombre) + '</b><small>' + esc(m.papel) + '</small></span><input type="checkbox" class="m-sw" data-id="' + esc(m.id) + '" ' + (m.apagada ? '' : 'checked') + ' aria-label="' + esc(m.nombre) + '"></label>';
+  return '<p class="c-nota">Apaga mentes para ver qué puede hacer XIOM.IA con menos ayuda. Lo apagado no se usa en ningún sitio: ni en el chat, ni en el estudio de Luz.</p>'
+    + (j.aviso ? '<p class="c-nota err">' + esc(j.aviso) + '</p>' : '')
+    + '<div class="c-tarjeta"><h4>🧪 Modo «XIOM.IA solo»</h4><p>Apaga a Luz, GPT, Antigravity, Hermes y Gemini CLI. XIOM.IA sigue usando su memoria, sus habilidades y sus herramientas, pero necesita al menos un modelo que piense para poder hablar.</p><button type="button" class="m-btn" id="mSolo">' + (j.solo ? 'Volver a encender las ayudas' : 'Activar «XIOM.IA solo»') + '</button> <button type="button" class="m-btn sec" id="mTodas">Encender todas</button> <button type="button" class="m-btn sec" id="mConsumo">Ver consumo de tokens</button></div>'
+    + '<div class="c-tarjeta"><h4>Mentes que piensan (modelos gratis)</h4>' + j.mentes.filter(m => m.grupo === 'piensan').map(fila).join('') + '</div>'
+    + '<div class="c-tarjeta"><h4>Mentes de ayuda</h4>' + j.mentes.filter(m => m.grupo === 'ayuda').map(fila).join('') + '</div>';
+}
+async function abrirMentes() {
+  let ov = document.getElementById('centro');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'centro'; ov.setAttribute('role', 'dialog'); document.body.appendChild(ov); document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarCentro(); }); }
+  ov.setAttribute('aria-label', 'Configuración: mentes de XIOM.IA');
+  ov.innerHTML = '<div class="c-cab"><b>Configuración · mentes de XIOM.IA</b><button type="button" class="icono" id="cCerrar" aria-label="Cerrar">✕</button></div><div class="c-cuerpo"><p class="c-nota">Cargando…</p></div>';
+  ov.classList.add('abierto'); ov.querySelector('#cCerrar').onclick = cerrarCentro;
+  const pintar = j => {
+    MENTES_OFF = new Set(j.mentes.filter(m => m.apagada).map(m => m.id)); mentesOffT = Date.now();
+    const c = ov.querySelector('.c-cuerpo'); c.innerHTML = htmlMentes(j);
+    const enviar = async (ruta, datos) => { try { pintar(await apiJson(ruta, datos)); } catch (e) { c.insertAdjacentHTML('afterbegin', '<p class="c-nota err">' + esc(mensajeError(e)) + '</p>'); } };
+    c.querySelectorAll('.m-sw').forEach(sw => sw.onchange = () => enviar('/mentes/apagar', { id: sw.dataset.id, apagada: !sw.checked }));
+    c.querySelector('#mSolo').onclick = () => enviar('/mentes/solo', { activo: !j.solo });
+    c.querySelector('#mTodas').onclick = () => enviar('/mentes/todas', {});
+    c.querySelector('#mConsumo').onclick = () => { cerrarCentro(); verConfiguracion(); };
+  };
+  try { pintar(await apiJson('/mentes/estado')); }
+  catch (e) { ov.querySelector('.c-cuerpo').innerHTML = '<p class="c-nota err">' + esc(mensajeError(e)) + '</p>'; }
+}
+/* ---------- Consumo: tokens de cada mente y estado de XIOM.IA ---------- */
 const miles = n => Math.round(n || 0).toLocaleString('es-DO');
 const barra = (v, max, ancho = 14) => { const f = Math.max(0, Math.min(ancho, Math.round(ancho * v / max))); return '█'.repeat(f) + '░'.repeat(ancho - f); };
 async function verConfiguracion() {

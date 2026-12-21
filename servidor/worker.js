@@ -664,6 +664,7 @@ Lo que aprendiste:
 Ahora PRACTICA tú solo: crea ${que}.
 ${tipo === 'python' ? 'Reglas: un solo archivo, sin input() (corre solo, sin preguntar), sin internet, sin borrar ni cambiar archivos; imprime con print resultados claros en español; comentarios que expliquen lo que aprendiste. Responde SOLO con el código Python.\n' : tipo === 'rust' ? 'Reglas: solo el archivo src/main.rs, sin librerías externas (solo la estándar), sin leer del teclado, sin internet, sin borrar archivos; imprime con println! resultados claros en español; comentarios que expliquen lo que aprendiste; que compile sin errores ni advertencias. Responde SOLO con el código Rust.\n' : ''}Reglas: un solo archivo index.html con el CSS y el JavaScript dentro, sin errores en la consola; HTML semántico y un solo h1; se ve bien en celular y en computadora; colores con variables CSS; accesible (alt, label, buen contraste, se usa con teclado); sin imágenes externas (usa SVG, emojis o degradados); en un comentario al principio explica qué de la lección aplicaste.
 ${tipo === 'python' || tipo === 'rust' ? '' : '\n' + CALIDAD_WEB + '\n'}Responde SOLO con el archivo, empezando por <!DOCTYPE html> y terminando en </html>.`;
+  if ((await mentesApagadas(env)).has('groq')) throw new Error('Groq está apagada en Configuración.');
   const modelos = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'].filter(m => libres.includes(m));
   const r = await pensarProveedor('groq', { ...ps.groq, modelos: modelos.length ? modelos : libres, maxTope: 16000, extraModelo: () => ({ reasoning_effort: 'low' }) },
     [{ role: 'system', content: 'Eres XIOM.IA, un programador web cuidadoso. Escribes código completo que funciona a la primera.' }, { role: 'user', content: pedido }], { stream: false, max: 16000, tarea: 'codigo' });
@@ -1946,6 +1947,31 @@ function tareaDe(t, habilidad, autonomo) {
   return ES_CODIGO.test(sinAcentos(t)) ? 'codigo' : 'general';
 }
 
+/* ---------- Mentes apagadas (Configuración): ver de qué es capaz XIOM.IA solo ---------- */
+const MENTES_PIENSAN = [['groq', 'Groq', 'la más rápida: habla contigo'], ['cerebras', 'Cerebras', 'rapidísima: programa y estudia'], ['gemini', 'Gemini', 'estudia con Luz y entiende por significado'], ['zai', 'Z.ai (GLM)', 'respaldo para programar'], ['openrouter', 'OpenRouter', 'modelos gratis de respaldo'], ['deepseek', 'DeepSeek', 'razona (si está conectada)'], ['cloudflare', 'Cloudflare', 'la reserva: solo si todas las demás fallan']];
+const MENTES_AYUDA = [['antigravity', 'Google Antigravity', 'en la laptop: investiga y programa por XIOM.IA'], ['hermes', 'Hermes Agent', 'en la laptop: agente que usa herramientas'], ['geminicli', 'Gemini CLI', 'en la laptop: otra mente de ayuda'], ['gpt', 'GPT · segunda opinión', 'XIOM.IA le consulta a GPT cuando duda'], ['luz', 'Luz', 'la amiga y maestra: charla y da clases a XIOM.IA']];
+async function mentesApagadas(env) {
+  try { const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'mentes_off'").first(); return new Set(f ? JSON.parse(f.valor) : []); } catch (e) { return new Set(); }
+}
+async function guardarApagadas(env, set) { await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('mentes_off', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(JSON.stringify([...set])).run(); }
+async function estadoMentes(env) {
+  const off = await mentesApagadas(env), ps = proveedores(env);
+  const piensan = MENTES_PIENSAN.map(([id, nombre, papel]) => ({ id, nombre, papel, grupo: 'piensan', apagada: off.has(id), conectada: id === 'cloudflare' ? true : !!(ps[id] && ps[id].modelos && ps[id].modelos.length) })).filter(m => m.conectada);
+  const ayuda = MENTES_AYUDA.map(([id, nombre, papel]) => ({ id, nombre, papel, grupo: 'ayuda', apagada: off.has(id), conectada: true }));
+  const vivas = piensan.filter(m => !m.apagada).length;
+  return { mentes: [...piensan, ...ayuda], solo: ayuda.every(m => m.apagada), aviso: vivas ? '' : 'Apagaste todas las mentes que piensan: XIOM.IA no tiene con qué hablar. Enciende al menos una.' };
+}
+async function mentesRutas(url, req, env, h) {
+  const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {}, p = url.pathname, validas = new Set([...MENTES_PIENSAN, ...MENTES_AYUDA].map(m => m[0]));
+  if (p === '/mentes/estado' && req.method === 'GET') return json(await estadoMentes(env), 200, h);
+  if (req.method !== 'POST') return json({ error: 'No existe.' }, 404, h);
+  const off = await mentesApagadas(env);
+  if (p === '/mentes/apagar') { const id = texto(b.id, 20); if (!validas.has(id)) return json({ error: 'No conozco esa mente.' }, 400, h); if (b.apagada) off.add(id); else off.delete(id); }
+  else if (p === '/mentes/solo') { for (const [id] of MENTES_AYUDA) if (b.activo) off.add(id); else off.delete(id); }
+  else if (p === '/mentes/todas') off.clear();
+  else return json({ error: 'No existe.' }, 404, h);
+  await guardarApagadas(env, off); return json(await estadoMentes(env), 200, h);
+}
 /* Cloudflare es la RESERVA: va siempre en el último lugar y solo habla con Matías cuando todas las demás mentes fallaron. El trabajo de fondo (estudio, reflexión, tareas) nunca la gasta. Solo la usa si Matías la pide por nombre. */
 function reservaCloudflare(orden, tarea, mente) {
   if (mente === 'cloudflare') return orden;
@@ -1956,7 +1982,9 @@ async function pensar(env, messages, { stream = false, max = 2048, tarea = 'rapi
   const ps = proveedores(env), med = tarea === 'codigo' || tarea === 'general' ? await rutaMedida(env).catch(() => null) : null, base = med && med[tarea] ? med[tarea] : (ORDEN[tarea] || ORDEN.rapido), orden = (mente && base.includes(mente) ? [mente, ...base.filter(x => x !== mente)] : base).filter(x => !solo || solo.includes(x));
   let ultimo = '';
   await cargarCupos(env);
-  for (const nombre of reservaCloudflare(orden, tarea, mente)) {
+  const apagadas = await mentesApagadas(env), candidatas = reservaCloudflare(orden, tarea, mente), activas = candidatas.filter(x => !apagadas.has(x));
+  if (!activas.length && candidatas.length && apagadas.size) throw Object.assign(new Error('Apagaste las mentes que piensan en Configuración: XIOM.IA no tiene con qué responder. Enciende al menos una.'), { apagadas: true });
+  for (const nombre of activas) {
     const entrada = tokensDe(messages.map(m => m.content).join(' '));
     const listo = async r => { r.entrada = entrada; if (!r.flujo) await anotarConsumo(env, menteDe(r.modelo), entrada, tokensDe(r.texto)); if (gasto && menteDe(r.modelo) === 'cloudflare') gasto.cf += neuronasDe(entrada, tokensDe(r.texto || '')); return r; };
     if (nombre !== 'cloudflare') { const p = ps[nombre]; if (!p || !p.modelos.length) continue; try { const r = await pensarProveedor(nombre, p, messages, { stream, max, tarea }); await guardarCupos(env); return await listo(r); } catch (e) { ultimo = e.message; await guardarCupos(env); if (!/sin cupo o descansando/.test(ultimo)) await anotarConsumo(env, nombre, 0, 0, true); continue; } }
@@ -1973,7 +2001,8 @@ async function preguntarGpt(env, q) {
     { role: 'user', content: q }];
   const ps = proveedores(env), entrada = tokensDe(q);
   await cargarCupos(env);
-  const intentos = [['groq', 'openai/gpt-oss-120b'], ['openrouter', 'openai/gpt-oss-120b:free']];
+  const apagadas = await mentesApagadas(env); if (apagadas.has('gpt')) throw new Error('GPT está apagado en Configuración.');
+  const intentos = [['groq', 'openai/gpt-oss-120b'], ['openrouter', 'openai/gpt-oss-120b:free']].filter(([n]) => !apagadas.has(n));
   let ultimo = '';
   for (const [nombre, modelo] of intentos) {
     const p = ps[nombre]; if (!p) continue;
@@ -1983,7 +2012,7 @@ async function preguntarGpt(env, q) {
       return { texto: r.texto.replace(/^\s*<think>[\s\S]*?<\/think>\s*/, ''), modelo: r.modelo };
     } catch (e) { ultimo = e.message; }
   }
-  try {
+  if (!apagadas.has('cloudflare')) try {
     const r = await pensarCloudflare({ ...env, MODELOS: '@cf/openai/gpt-oss-120b' }, messages, { max: 4000 });
     await anotarConsumo(env, 'cloudflare', entrada, tokensDe(r.texto));
     return { texto: r.texto, modelo: r.modelo || 'cloudflare/gpt-oss-120b' };
@@ -2069,7 +2098,8 @@ async function chat(req, env, ctx, h) {
   const herramientas = (intentos ? 'ALERTA DE SEGURIDAD (dato real): en las últimas 24 horas hubo ' + intentos + ' intento(s) de entrar a tu servidor con una clave equivocada (los bloqueo solo). Si Matías pregunta por seguridad, díselo con calma; puede ver el detalle con /seguridad.\n' : '') + textoHerramientas(enPc, !!env.GITHUB_TOKEN) + (gEst.conectado ? 'CUENTA DE GOOGLE: conectada (' + gEst.correo + '). Puedes usar correo, calendario, drive y youtube.\n' : 'CUENTA DE GOOGLE: todavía NO conectada. Si Matías pide correo, calendario, drive o youtube, dile que escriba /google conectar (clima y noticias sí funcionan).\n') + (enPc ? 'ESTADO DE LA LAPTOP: Matías te escribe DESDE la laptop, así que está prendida.\n' : textoLaptop(await estadoLaptop(env)) + ' Si te pregunta si su laptop está prendida, responde con este dato.\n');
   const bot = b.bot ? await env.DB.prepare('SELECT nombre, titulo, instrucciones FROM bots WHERE nombre = ?1').bind(texto(b.bot, 40).toLowerCase()).first() : null;
   const autonomo = b.autonomo && +b.autonomo.total ? { paso: Math.max(1, +b.autonomo.paso || 1), total: Math.min(8, +b.autonomo.total) } : null;
-  const messages = [{ role: 'system', content: sistema(memorias, recientes, { habilidad, metas, autonomo, herramientas, bot, reglas: reglasAp }) + PENSAR }, ...historial, { role: 'user', content: pregunta + (notaProyecto(pregunta, historial) || await notaIngenieria(env, pregunta).catch(() => '')) }];
+  const apagadasChat = await mentesApagadas(env), notaApagadas = apagadasChat.size ? '\nMENTES APAGADAS por Matías en Configuración (no las uses ni las pidas; trabaja solo con lo que tienes): ' + [...apagadasChat].join(', ') + '.' : '';
+  const messages = [{ role: 'system', content: sistema(memorias, recientes, { habilidad, metas, autonomo, herramientas: herramientas + notaApagadas, bot, reglas: reglasAp }) + PENSAR }, ...historial, { role: 'user', content: pregunta + (notaProyecto(pregunta, historial) || await notaIngenieria(env, pregunta).catch(() => '')) }];
   if (!b.reintento && !b.soloContexto && !autonomo && !bot && CORRECCION.test(sinAcentos(pregunta))) {
     const previo = [...historial].reverse().find(m => m.role === 'assistant');
     if (previo) ctx.waitUntil(aprenderRegla(env, previo.content, pregunta).then(r => r && !r.repetida ? anotarActividad(env, '📏', 'XIOM.IA aprendió una regla de su error') : null).catch(e => console.log('regla', e.message)));
@@ -2245,6 +2275,7 @@ async function guardarEnLuz(env, tipo, t, tema = '', nota = null) {
 const verRecuerdosLuz = rs => rs.map(m => '- [' + m.tipo + (m.nota ? ' ' + m.nota + '/5' : '') + '] ' + m.texto.slice(0, 200)).join('\n') || '(aún no recuerdas nada: es tu primera vez con XIOM.IA)';
 
 async function charlaConLuz(env, { modo = '', tema = '', turnos = 3, plan = null, ejemplo = '' } = {}) {
+  if ((await mentesApagadas(env)).has('luz')) throw new Error('Luz está apagada en Configuración. Enciéndela para que charle o dé clases.');
   const claseLuz = ejemplo ? '\n\nCÓMO DAR ESTA CLASE (habla 4 veces, una por paso): 1) Explícale el material de hoy (la página real o la guía) con datos concretos: qué hace bien, qué le falta o qué idea clave enseña. 2) Enséñale el código completo (HTML, CSS y JavaScript) de esa parte, bien hecho. 3) Ponle UN ejercicio concreto: que él escriba el código. 4) Corrige su código con exigencia (errores concretos y cómo arreglarlos) y cierra con un resumen de 3 puntos. No te despidas antes del paso 4. No regales elogios: si algo está incompleto o mal, dilo con cariño pero claro.' : '';
   const claseBod = ejemplo ? '\nEsto es una clase: haz preguntas de verdad y, cuando Luz te ponga un ejercicio, escribe el código COMPLETO en un bloque. No te despidas antes de que ella cierre la clase.' : '';
   const conEjemplo = ejemplo ? '\n\n' + ejemplo : '';
@@ -2391,6 +2422,7 @@ async function cupoParaLuz(env) {
 const CF_DIA = 10000, CF_LUZ = 0; /* Cloudflare es la reserva de Matías y de Empanadas Real: el estudio de Luz no gasta ni una neurona */
 const neuronasDe = (entrada, salida) => Math.ceil(entrada * 0.03 + salida * 0.21);
 async function planParaLuz(env) {
+  if ((await mentesApagadas(env)).has('luz')) return null;
   const c = await cupoParaLuz(env);
   const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'luz_cf'").first();
   let usado = 0; try { const v = JSON.parse(f.valor); if (v.dia === diaUTC()) usado = v.n; } catch (e) {}
@@ -2754,6 +2786,7 @@ async function rutas(req, env, ctx) {
   if (url.pathname.startsWith('/examen')) return examenes(url, req, env, h);
   if (url.pathname.startsWith('/aprendizaje')) return aprendizajeRutas(url, req, env, h);
   if (url.pathname.startsWith('/ingenieria')) return ingenieriaRutas(url, req, env, h);
+  if (url.pathname.startsWith('/mentes/')) return mentesRutas(url, req, env, h);
   if (url.pathname === '/reglas' || /^\/reglas\/\d+$/.test(url.pathname)) return reglas(url, req, env, h);
   if (url.pathname === '/razonar' && req.method === 'POST') {
     const b = await req.json().catch(() => ({})), q = texto(b.pregunta, 4000); if (!q) return json({ error: '¿Qué pregunta razono?' }, 400, h);
