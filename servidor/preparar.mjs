@@ -15,5 +15,5 @@ for (const f of fs.readdirSync(path.join(raiz, 'movil', 'iconos'))) fs.copyFileS
 const escritorio = path.join(import.meta.dirname, 'publico', 'escritorio'); fs.mkdirSync(escritorio, { recursive: true });
 for (const [de, a] of [['chat.html', 'chat.html'], ['version.json', 'version.json'], [path.join('vendor', 'qrcode.js'), 'qrcode.js']]) fs.copyFileSync(path.join(raiz, de), path.join(escritorio, a));
 /* Herramientas que Bod enseña dentro del chat (se piden por GET /perceptron) */
-fs.copyFileSync(path.join(raiz, 'herramientas', 'perceptron-multicapa.html'), path.join(destino, 'perceptron.html'));
+for (const [de, a] of [['perceptron-multicapa', 'perceptron'], ['cnn', 'cnn'], ['secuencias', 'secuencias'], ['transformer', 'transformer']]) fs.copyFileSync(path.join(raiz, 'herramientas', de + '.html'), path.join(destino, a + '.html'));
 console.log('App para teléfono lista (versión ' + version + ')');

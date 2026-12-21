@@ -1,13 +1,23 @@
 {
-  "version": "3.29",
-  "nombre": "Red neuronal completa",
+  "version": "3.30",
+  "nombre": "Redes neuronales modernas",
   "fecha": "2026-12-21",
   "novedades": [
-    "El perceptrón multicapa ahora tiene activaciones modernas (ReLU, Leaky ReLU, ELU, GELU, SiLU, tanh, sigmoide), error real − pred (cuadrático o entropía cruzada) y descenso de gradiente (puro, con momentum y Adam).",
-    "Se ve la retropropagación: un panel muestra cuánta responsabilidad (gradiente) le toca a cada capa. La inicialización inteligente (He/Xavier) rompe la simetría, y hay un experimento con todo en ceros para ver que la red no aprende.",
-    "Contra el sobreajuste: dropout y regularización L2, con curvas de pérdida de entrenamiento y de prueba y un aviso cuando la red memoriza. Mi habilidad «perceptron-multicapa» quedó actualizada con todo esto."
+    "Nuevas herramientas dentro del chat: /cnn (red convolucional con filtros y mapas de características), /rnn (RNN, LSTM y GRU: mide cuánto gradiente llega al pasado y compáralas entrenando) y /transformer (atención: aprende a invertir secuencias y muestra a qué mira cada posición).",
+    "El perceptrón (/perceptron) ahora tiene normalización por lotes y RMSprop además de Adam, dropout y L2. Todo corre sobre un mini-Keras propio y cada página muestra el código de Keras real equivalente para Google Colab (Keras real no se instaló: es muy pesado para tu internet).",
+    "Hugging Face: /hf busca modelos, datasets y Spaces (público y gratis), y yo puedo hacerlo solo con web:hf. Muestro fichas con tarea, licencia y descargas; no ejecuto los modelos. Nueva habilidad «redes-neuronales-avanzadas» con lo que medí, incluidas las limitaciones."
   ],
   "historial": [
+    {
+      "version": "3.29",
+      "nombre": "Red neuronal completa",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "El perceptrón multicapa ahora tiene activaciones modernas (ReLU, Leaky ReLU, ELU, GELU, SiLU, tanh, sigmoide), error real − pred (cuadrático o entropía cruzada) y descenso de gradiente (puro, con momentum y Adam).",
+        "Se ve la retropropagación: un panel muestra cuánta responsabilidad (gradiente) le toca a cada capa. La inicialización inteligente (He/Xavier) rompe la simetría, y hay un experimento con todo en ceros para ver que la red no aprende.",
+        "Contra el sobreajuste: dropout y regularización L2, con curvas de pérdida de entrenamiento y de prueba y un aviso cuando la red memoriza. Mi habilidad «perceptron-multicapa» quedó actualizada con todo esto."
+      ]
+    },
     {
       "version": "3.28",
       "nombre": "Red neuronal",

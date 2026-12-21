@@ -701,6 +701,7 @@ async function web(url, req, env, h) {
       if (!/^https?:$/.test(u.protocol)) throw new Error('Solo direcciones http o https.');
       return json({ url: u.href, estructura: await leerEstructura(u.href) }, 200, h);
     }
+    if (url.pathname === '/web/hf') return json(await huggingFace(texto(b.q, 200)), 200, h);
     if (url.pathname === '/web/buscar') {
       const q = texto(b.q, 200); if (!q) throw new Error('¿Qué busco?');
       const resultados = [];
@@ -715,6 +716,24 @@ async function web(url, req, env, h) {
     }
   } catch (e) { return json({ error: e.message }, 400, h); }
   return json({ error: 'No existe.' }, 404, h);
+}
+
+/* ---------- Hugging Face (el «GitHub del machine learning»): busca modelos, datasets y Spaces con su API pública, sin clave ---------- */
+async function huggingFace(q) {
+  const m = q.match(/^(modelos?|models?|datasets?|spaces?)\s+(.+)$/i), clase = !m ? 'models' : /^dat/i.test(m[1]) ? 'datasets' : /^sp/i.test(m[1]) ? 'spaces' : 'models', resto = (m ? m[2] : q).trim();
+  if (!resto) throw new Error('¿Qué busco en Hugging Face?');
+  const pedir = async u => { const r = await fetch(u, { headers: UA }); if (!r.ok) throw new Error('Hugging Face respondió ' + r.status + (r.status === 404 ? ' (no existe ese nombre).' : '.')); return r; };
+  const n = x => x >= 1e6 ? (x / 1e6).toFixed(1) + ' M' : x >= 1e3 ? (x / 1e3).toFixed(1) + ' mil' : String(x || 0);
+  if (/^[\w.-]+\/[\w.-]+$/.test(resto)) {   // un nombre exacto «autor/nombre»: ficha del repositorio
+    const j = await (await pedir('https://huggingface.co/api/' + clase + '/' + resto)).json();
+    let ficha = ''; try { ficha = (await (await pedir('https://huggingface.co/' + (clase === 'models' ? '' : clase + '/') + resto + '/raw/main/README.md')).text()).replace(/^---[\s\S]*?---\s*/, '').slice(0, 3500); } catch (e) {}
+    const etiquetas = (j.tags || []).filter(t => !/^(region|endpoints_compatible|deploy):/.test(t) && !/^(arxiv|base_model|dataset):/.test(t)).slice(0, 12);
+    return { id: j.id, clase, url: 'https://huggingface.co/' + (clase === 'models' ? '' : clase + '/') + j.id, tarea: j.pipeline_tag || '', libreria: j.library_name || '', descargas: j.downloads || 0, me_gusta: j.likes || 0, etiquetas, licencia: ((j.tags || []).find(t => t.startsWith('license:')) || '').slice(8), archivos: (j.siblings || []).length, ficha,
+      texto: j.id + ' (' + clase + ')\nTarea: ' + (j.pipeline_tag || '—') + ' · librería: ' + (j.library_name || '—') + ' · licencia: ' + (((j.tags || []).find(t => t.startsWith('license:')) || '').slice(8) || '—') + '\nDescargas: ' + n(j.downloads) + ' · me gusta: ' + (j.likes || 0) + '\nEtiquetas: ' + etiquetas.join(', ') + (ficha ? '\n\nFICHA (README):\n' + ficha : '') };
+  }
+  const lista = await (await pedir('https://huggingface.co/api/' + clase + '?search=' + encodeURIComponent(resto) + '&limit=8&sort=' + (clase === 'spaces' ? 'likes' : 'downloads') + '&direction=-1')).json();
+  const resultados = lista.map(x => ({ id: x.id, url: 'https://huggingface.co/' + (clase === 'models' ? '' : clase + '/') + x.id, tarea: x.pipeline_tag || '', descargas: x.downloads || 0, me_gusta: x.likes || 0 }));
+  return { q: resto, clase, resultados, texto: 'Hugging Face · ' + clase + ' · «' + resto + '» (los más ' + (clase === 'spaces' ? 'queridos' : 'descargados') + ')\n' + (resultados.map(r => '- ' + r.id + (r.tarea ? ' [' + r.tarea + ']' : '') + ' — ' + n(r.descargas) + ' descargas, ' + r.me_gusta + ' ♥ — ' + r.url).join('\n') || '(sin resultados)') };
 }
 
 /* ---------- Imágenes: fotos, logos, ilustraciones (FLUX de Cloudflare, gratis con la cuota diaria) ---------- */
@@ -1004,6 +1023,7 @@ ${F}web:leer https://developer.mozilla.org/es/docs/Web/HTML/Element/form
 ${F}
 - buscar busca en Wikipedia, MDN (documentación de programación) y GitHub. leer abre cualquier página y te da su texto.
 - ${F}web:estructura https://stripe.com${F} te muestra CÓMO está construida una página: sus partes (header, nav, secciones, footer), el menú, los títulos en orden, el SEO, las imágenes y los formularios. Úsalo antes de crear una página web para Matías: mira 1 o 2 páginas buenas del mismo tipo de negocio y toma ideas de su estructura (nunca copies textos ni diseños).
+- ${F}web:hf modelos análisis de sentimiento español${F} busca en Hugging Face (el «GitHub del machine learning»: ahí la gente publica modelos, datasets y Spaces con demos). Escribe modelos, datasets o spaces y lo que buscas. Con un nombre exacto, ${F}web:hf modelo distilbert/distilbert-base-uncased${F}, te da la ficha: tarea, librería, licencia, descargas y su README. Es búsqueda pública y gratis; no ejecuta modelos. La búsqueda es literal y casi todo está en inglés: busca en inglés (sentiment spanish) para tener más resultados.
 - Úsalo cuando necesites datos actuales, documentación o algo que no sabes. Di de dónde sacaste la información.
 `;
   if (conGithub) t += `
@@ -1978,9 +1998,11 @@ async function rutas(req, env, ctx) {
     const filas = ((await env.DB.prepare('SELECT a.clase, a.nota, a.vuelta, a.creado FROM apuntes a WHERE a.id IN (SELECT MAX(id) FROM apuntes GROUP BY clase) ORDER BY a.clase').all()).results || []);
     return json({ de: total, siguiente: (e.pos % total) + 1, vuelta: Math.floor(e.pos / total) + 1, clases: filas.map(f => ({ ...f, titulo: CURSO[f.clase - 1] ? CURSO[f.clase - 1][0] : '' })) }, 200, h);
   }
-  if (url.pathname === '/perceptron' && req.method === 'GET') {
-    const r = await env.ASSETS.fetch(new Request(new URL('/app/perceptron.html', url)));
-    if (!r.ok) return json({ error: 'No encontré la página del perceptrón.' }, 404, h);
+  if ((url.pathname === '/perceptron' || /^\/herramienta\/[a-z-]+$/.test(url.pathname)) && req.method === 'GET') {
+    const nombre = url.pathname === '/perceptron' ? 'perceptron' : url.pathname.slice(13);
+    if (!['perceptron', 'cnn', 'secuencias', 'transformer'].includes(nombre)) return json({ error: 'Esa herramienta no existe.' }, 404, h);
+    const r = await env.ASSETS.fetch(new Request(new URL('/app/' + nombre + '.html', url)));
+    if (!r.ok) return json({ error: 'No encontré la página «' + nombre + '».' }, 404, h);
     return new Response(await r.text(), { headers: { ...h, 'Content-Type': 'text/html; charset=utf-8' } });
   }
   if (url.pathname === '/actividad' && req.method === 'GET') {

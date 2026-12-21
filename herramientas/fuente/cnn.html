@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Red neuronal convolucional (CNN) desde cero</title>
+<meta name="description" content="Una red neuronal convolucional hecha desde cero en JavaScript: filtros que se deslizan por la imagen, mapas de características y agrupación. Compárala con un perceptrón y dibuja tus propias imágenes.">
+<style>
+/*@ESTILO@*/
+  #dibujo { width: 240px; height: 240px; cursor: pointer; touch-action: none; image-rendering: pixelated; }
+  .probs .barra { grid-template-columns: 120px 1fr 54px; }
+  .probs .relleno { background: var(--naranja); }
+  .mapas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+  .mapas figure { margin: 0; text-align: center; font-size: 11px; color: var(--gris); }
+  .mapas canvas { width: 64px; height: 64px; image-rendering: pixelated; border: 1px solid var(--linea); border-radius: 4px; display: block; margin-bottom: 3px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Red neuronal convolucional (CNN), desde cero</h1>
+  <p>Una CNN no mira la imagen entera de golpe: desliza unos <b>filtros</b> pequeños que aprenden a detectar bordes y formas, sin importar en qué parte de la imagen estén. Entrénala, dibuja tu propia imagen de 8×8 y compárala con un perceptrón que no tiene convoluciones.</p>
+</header>
+<main>
+  <div class="rejilla">
+    <div>
+      <section class="caja" aria-labelledby="t-dib">
+        <h2 id="t-dib">Dibuja una imagen (haz clic en los cuadritos)</h2>
+        <canvas id="dibujo" width="240" height="240" role="img" aria-label="Cuadrícula de 8 por 8 para dibujar una imagen"></canvas>
+        <div class="botones"><button type="button" class="chico" id="borrar">Borrar</button><button type="button" class="chico" id="azarImg">Imagen al azar</button></div>
+        <div class="probs" id="probs" style="margin-top:10px"></div>
+        <p class="nota">Las 4 clases: <b>línea horizontal</b>, <b>línea vertical</b>, <b>diagonal</b> y <b>cuadrado</b> (hueco). En el entrenamiento aparecen en lugares al azar.</p>
+        <div class="mosaico" id="ejemplos" aria-label="Ejemplos de cada clase"></div>
+      </section>
+      <section class="caja" aria-labelledby="t-cur">
+        <h2 id="t-cur">Precisión de prueba</h2>
+        <canvas id="curva" width="400" height="140" role="img" aria-label="Precisión de la CNN (verde) y del perceptrón (azul) en cada época"></canvas>
+        <div class="leyenda"><span><i style="background:var(--verde)"></i>CNN</span><span><i style="background:var(--azul)"></i>perceptrón sin convolución</span></div>
+        <table class="tabla" id="tabla"></table>
+        <div id="estado" class="nota" role="status" aria-live="off"></div>
+      </section>
+    </div>
+    <div>
+      <section class="caja" aria-labelledby="t-cnn">
+        <h2 id="t-cnn">Lo que hace la CNN con la imagen</h2>
+        <h3 style="margin-top:0">1 · Filtros aprendidos (3×3: naranja = suma, azul = resta)</h3>
+        <div class="mapas" id="filtros"></div>
+        <h3>2 · Mapas de características (dónde cada filtro «se activó», después de ReLU)</h3>
+        <div class="mapas" id="mapas"></div>
+        <h3>3 · Tras la agrupación máxima (se queda con lo más fuerte de cada cuadrito)</h3>
+        <div class="mapas" id="agrup"></div>
+        <div class="botones">
+          <button type="button" id="jugar" class="principal">Entrenar</button>
+          <button type="button" id="paso">1 época</button>
+          <button type="button" id="reiniciar">Reiniciar pesos</button>
+        </div>
+        <h3>Configuración</h3>
+        <div class="controles">
+          <label><span>Filtros: <b id="v-f">6</b></span><input type="range" id="f" min="1" max="8" value="6"></label>
+          <label>Tamaño del filtro
+            <select id="k"><option value="3" selected>3×3</option><option value="2">2×2</option></select>
+          </label>
+          <label><span>Imágenes de entrenamiento: <b id="v-n">400</b></span><input type="range" id="n" min="40" max="800" step="40" value="400"></label>
+          <label><span>Ruido en las imágenes: <b id="v-ruido">0.04</b></span><input type="range" id="ruido" min="0" max="20" value="4"></label>
+          <label>Algoritmo
+            <select id="opt"><option value="sgd">Descenso de gradiente</option><option value="momentum">Momentum</option><option value="rmsprop">RMSprop</option><option value="adam" selected>Adam</option></select>
+          </label>
+          <label><span>Velocidad de aprendizaje: <b id="v-lr">0.01</b></span><input type="range" id="lr" min="0" max="100" value="33"></label>
+        </div>
+        <details>
+          <summary>Modelo en estilo Keras (resumen y código equivalente)</summary>
+          <p class="nota">Esta página usa el <b>mini-Keras</b> escrito desde cero. Abajo, el mismo modelo en <b>Keras real</b> (Python), para correrlo en Google Colab.</p>
+          <pre class="codigo" id="resumen"></pre><pre class="codigo" id="keras"></pre>
+        </details>
+        <details>
+          <summary>¿Qué está pasando?</summary>
+          <p><b>Convolución.</b> Un filtro es una ventanita de 3×3 números (pesos). Se desliza por toda la imagen: en cada lugar multiplica los píxeles por sus pesos y suma. Si ahí hay el patrón que el filtro busca (por ejemplo un borde vertical), el resultado es alto. El resultado de un filtro sobre toda la imagen es un <b>mapa de características</b>.</p>
+          <p><b>Los mismos pesos en toda la imagen.</b> Por eso una CNN necesita muchos menos parámetros que un perceptrón (mira la tabla) y reconoce una forma aunque cambie de lugar. El perceptrón aprende cada píxel por separado.</p>
+          <p><b>Agrupación máxima (max pooling).</b> Reduce el mapa a la mitad quedándose con el valor más fuerte de cada cuadrito de 2×2: guarda «hay algo aquí» y tolera pequeños movimientos.</p>
+          <p><b>Capas finales.</b> Los mapas se aplanan en una lista de números y una capa densa con <b>softmax</b> los convierte en probabilidades que suman 1. Las convoluciones se entrenan con la misma retropropagación que el perceptrón: el gradiente de cada filtro es la suma de lo que le tocó en cada lugar donde se deslizó.</p>
+          <p class="nota">Aquí las imágenes son de juguete (8×8, 4 formas) para que se entrene en segundos. Con fotos reales (MNIST, CIFAR) las CNN usan más capas y se entrenan con tarjetas gráficas.</p>
+        </details>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+/*@NUCLEO@*/
+(function () {
+  const $ = id => document.getElementById(id);
+  const dib = $('dibujo'), cd = dib.getContext('2d'), curva = $('curva'), cc = curva.getContext('2d');
+  let cnn, mlp, train, test, histC, histM, epoca, jugando = false, semilla = 5, refresco = 0, entrada = new Float64Array(64);
+  const lrDe = v => 0.001 * Math.pow(1000, v / 100), vDeLr = lr => Math.round(100 * Math.log(lr / 0.001) / Math.log(1000));
+  const LR_BASE = { sgd: 0.1, momentum: 0.03, rmsprop: 0.005, adam: 0.01 };
+  const cfg = () => ({ perdida: 'categorical_crossentropy', optimizador: $('opt').value });
+
+  function nueva(mismosDatos) {
+    const r = azar(semilla++);
+    if (!mismosDatos || !train) { train = crearImagenes(+$('n').value, $('ruido').value / 100, r); test = crearImagenes(200, $('ruido').value / 100, azar(999)); }
+    cnn = new Secuencial([new Conv2D(+$('f').value, +$('k').value), new Activacion('relu'), new MaxPool2D(2), new Aplanar(), Densa(4, 'softmax')], [1, 8, 8], r).compilar(cfg());
+    mlp = new Secuencial([new Aplanar(), Densa(16, 'relu'), Densa(4, 'softmax')], [1, 8, 8], azar(semilla)).compilar(cfg());
+    histC = []; histM = []; epoca = 0; medir(); textoKeras(); pintar();
+  }
+  function medir() { histC.push(cnn.evaluar(test.X, test.Y).precision); histM.push(mlp.evaluar(test.X, test.Y).precision); }
+  function unaEpoca() { cnn.compilar(cfg()); mlp.compilar(cfg()); const lr = lrDe(+$('lr').value); cnn.entrenarEpoca(train.X, train.Y, 16, lr); if ($('mlpOn') ? $('mlpOn').checked : true) mlp.entrenarEpoca(train.X, train.Y, 16, lr); epoca++; medir(); }
+
+  /* ---- dibujo de colores ---- */
+  function celda(v, max) { const t = Math.max(-1, Math.min(1, v / (max || 1))); return t >= 0 ? [16 + 213 * t, 16 + 144 * t, 16 + 75 * t] : [16 + 75 * -t, 16 + 139 * -t, 16 + 213 * -t]; }
+  function lienzo(w, h, f, rotulo) { const fig = document.createElement('figure'), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), img = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const [r, gg, b] = f(y, x), k = (y * w + x) * 4; img.data[k] = r; img.data[k + 1] = gg; img.data[k + 2] = b; img.data[k + 3] = 255; }
+    g.putImageData(img, 0, 0); fig.append(c); const t = document.createElement('span'); t.textContent = rotulo; fig.append(t); return fig; }
+  function pintarEntrada() {
+    cd.clearRect(0, 0, 240, 240); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const v = entrada[y * 8 + x]; cd.fillStyle = 'rgb(' + (16 + 213 * v) + ',' + (16 + 144 * v) + ',' + (16 + 75 * v) + ')'; cd.fillRect(x * 30, y * 30, 29, 29); }
+  }
+  function pintarModelo() {
+    cnn.guardar = true; const p = cnn.predecir(entrada); const sal = cnn.salidas; cnn.guardar = false;
+    $('probs').innerHTML = FORMAS.map((n, i) => '<div class="barra"><span>' + n + '</span><span class="pista"><span class="relleno" style="display:block;width:' + Math.round(p[i] * 100) + '%"></span></span><span class="val">' + Math.round(p[i] * 100) + ' %</span></div>').join('');
+    const conv = cnn.capas[0], F = conv.F, k = conv.k, K = conv.K.w, mx = Math.max(0.05, ...K.map(Math.abs));
+    $('filtros').replaceChildren(...Array.from({ length: F }, (_, f) => lienzo(k, k, (y, x) => celda(K[(f * conv.C) * k * k + y * k + x], mx), 'f' + (f + 1))));
+    const mapas = sal[1], oh = conv.oh, ow = conv.ow, mm = Math.max(0.05, ...mapas[0]);
+    $('mapas').replaceChildren(...Array.from({ length: F }, (_, f) => lienzo(ow, oh, (y, x) => celda(mapas[0][(f * oh + y) * ow + x], mm), 'f' + (f + 1))));
+    const pool = sal[2], pp = cnn.capas[2], pm = Math.max(0.05, ...pool[0]);
+    $('agrup').replaceChildren(...Array.from({ length: F }, (_, f) => lienzo(pp.ow, pp.oh, (y, x) => celda(pool[0][(f * pp.oh + y) * pp.ow + x], pm), 'f' + (f + 1))));
+  }
+  function pintarCurva() {
+    cc.clearRect(0, 0, 400, 140); const w = 400, h = 140, linea = (d, color) => { if (d.length < 2) return; cc.strokeStyle = color; cc.lineWidth = 2; cc.beginPath(); d.forEach((v, i) => { const x = i / (d.length - 1) * (w - 12) + 6, y = h - 10 - v * (h - 24); i ? cc.lineTo(x, y) : cc.moveTo(x, y); }); cc.stroke(); };
+    cc.strokeStyle = '#2a2a2a'; cc.lineWidth = 1; [0, 0.25, 0.5, 0.75, 1].forEach(v => { const y = h - 10 - v * (h - 24); cc.beginPath(); cc.moveTo(0, y); cc.lineTo(w, y); cc.stroke(); });
+    linea(histM.slice(-200), '#5b9be5'); linea(histC.slice(-200), '#7fbf7f'); cc.fillStyle = '#8d8d8d'; cc.font = '11px system-ui'; cc.fillText('100 %', 4, 12); cc.fillText('azar = 25 %', 4, h - 14 - 0.25 * (h - 24));
+  }
+  function pintar() {
+    pintarEntrada(); pintarModelo(); pintarCurva();
+    const a = cnn.evaluar(test.X, test.Y).precision, b = mlp.evaluar(test.X, test.Y).precision;
+    $('tabla').innerHTML = '<tr><th>Red</th><th>Parámetros</th><th>Precisión de prueba</th></tr><tr><td>CNN (convolución)</td><td>' + cnn.nParametros() + '</td><td>' + Math.round(a * 100) + ' %</td></tr><tr><td>Perceptrón (sin convolución)</td><td>' + mlp.nParametros() + '</td><td>' + Math.round(b * 100) + ' %</td></tr>';
+    $('estado').textContent = 'Época ' + epoca + ' · ' + train.X.length + ' imágenes de entrenamiento · 200 de prueba (que la red no vio al entrenar)';
+  }
+  function textoKeras() {
+    const f = +$('f').value, k = +$('k').value, o = { sgd: 'SGD', momentum: 'SGD', rmsprop: 'RMSprop', adam: 'Adam' }[$('opt').value], lr = (+lrDe(+$('lr').value).toFixed(3));
+    $('keras').textContent = 'from tensorflow import keras\nfrom tensorflow.keras import layers\n\nmodelo = keras.Sequential([\n    layers.Input(shape=(8, 8, 1)),\n    layers.Conv2D(' + f + ', ' + k + ', activation="relu"),\n    layers.MaxPooling2D(2),\n    layers.Flatten(),\n    layers.Dense(4, activation="softmax"),\n])\nmodelo.compile(optimizer=keras.optimizers.' + o + '(learning_rate=' + lr + (cfg().optimizador === 'momentum' ? ', momentum=0.9' : '') + '), loss="sparse_categorical_crossentropy", metrics=["accuracy"])\nmodelo.fit(X_train, y_train, epochs=25, batch_size=16, validation_data=(X_test, y_test))';
+    $('resumen').textContent = cnn.resumen();
+  }
+  function ejemplos() { const r = azar(77), cont = $('ejemplos'); cont.replaceChildren(); for (let c = 0; c < 4; c++) for (let i = 0; i < 3; i++) { const im = dibujarForma(c, r), cv = document.createElement('canvas'); cv.width = cv.height = 8; cv.title = FORMAS[c]; const g = cv.getContext('2d'), d = g.createImageData(8, 8); for (let p = 0; p < 64; p++) { d.data[p * 4] = 16 + 213 * im[p]; d.data[p * 4 + 1] = 16 + 144 * im[p]; d.data[p * 4 + 2] = 16 + 75 * im[p]; d.data[p * 4 + 3] = 255; } g.putImageData(d, 0, 0); cv.onclick = () => { entrada = Float64Array.from(im); pintarEntrada(); pintarModelo(); }; cont.append(cv); } }
+
+  function bucle() { if (!jugando) return; unaEpoca(); if (++refresco % 1 === 0) pintar(); requestAnimationFrame(bucle); }
+  function poner(j) { jugando = j; $('jugar').textContent = j ? 'Pausar' : 'Entrenar'; if (j) requestAnimationFrame(bucle); }
+  function ver() { $('v-f').textContent = $('f').value; $('v-n').textContent = $('n').value; $('v-ruido').textContent = (+$('ruido').value / 100).toFixed(2); $('v-lr').textContent = String(+lrDe(+$('lr').value).toFixed(3)); }
+  const celdaDe = e => { const r = dib.getBoundingClientRect(), p = e.touches ? e.touches[0] : e; return [Math.min(7, Math.max(0, Math.floor((p.clientX - r.left) / r.width * 8))), Math.min(7, Math.max(0, Math.floor((p.clientY - r.top) / r.height * 8)))]; };
+  dib.addEventListener('pointerdown', e => { const [x, y] = celdaDe(e); entrada[y * 8 + x] = entrada[y * 8 + x] > 0.5 ? 0 : 1; pintarEntrada(); pintarModelo(); });
+  $('borrar').onclick = () => { entrada = new Float64Array(64); pintarEntrada(); pintarModelo(); };
+  $('azarImg').onclick = () => { entrada = dibujarForma(Math.floor(Math.random() * 4), Math.random); pintarEntrada(); pintarModelo(); };
+  $('jugar').onclick = () => poner(!jugando);
+  $('paso').onclick = () => { poner(false); unaEpoca(); pintar(); };
+  $('reiniciar').onclick = () => nueva(true);
+  ['n', 'ruido'].forEach(id => $(id).addEventListener('change', () => { train = null; nueva(false); }));
+  ['f', 'k'].forEach(id => $(id).addEventListener('change', () => nueva(true)));
+  $('opt').addEventListener('change', () => { $('lr').value = vDeLr(LR_BASE[$('opt').value]); ver(); textoKeras(); });
+  ['f', 'n', 'ruido', 'lr'].forEach(id => $(id).addEventListener('input', ver));
+  entrada = dibujarForma(3, azar(12), 2, 2); ejemplos(); ver(); nueva(false);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && location.hash !== '#quieto') poner(true);
+})();
+</script>
+</body>
+</html>

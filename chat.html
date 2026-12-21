@@ -256,6 +256,10 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 <button type="button" data-cmd="/google"><span>✉</span>Google: correo, calendario, Drive</button>
 <button type="button" data-cmd="/pantalla"><span>👀</span>Mirar la pantalla de la laptop</button>
 <button type="button" data-cmd="/perceptron"><span>🧠</span>Red neuronal (perceptrón multicapa)</button>
+<button type="button" data-cmd="/cnn"><span>🖼</span>Red convolucional (CNN, imágenes)</button>
+<button type="button" data-cmd="/rnn"><span>🔁</span>Redes recurrentes (RNN, LSTM, GRU)</button>
+<button type="button" data-cmd="/transformer"><span>✨</span>Atención y Transformers</button>
+<button type="button" data-cmd="/hf"><span>🤗</span>Hugging Face (modelos de ML)</button>
 <button type="button" data-cmd="/nivel"><span>📈</span>Prueba de nivel (¿mejora Bod?)</button>
 <button type="button" data-cmd="/apuntes"><span>📒</span>Mi cuaderno de clases</button>
 <button type="button" id="actMenu"><span>⚡</span>Actividad en vivo (qué hace Bod)</button>
@@ -318,7 +322,7 @@ function accionesDe(t) {
       const fm = resto.match(/^(cuadrada|cuadrado|horizontal|vertical)\b\s*/i); if (fm) { formato = fm[1].toLowerCase().replace('cuadrado', 'cuadrada'); resto = resto.slice(fm[0].length); }
       lista.push({ donde: 'imagen', estilo: im ? im[1].toLowerCase() : 'libre', formato, prompt: (resto + ' ' + cuerpo).trim() });
     } else if (tipo === 'web') {
-      const w = cab.match(/^(buscar|leer|estructura)\s+(.+)$/i); if (w) lista.push({ donde: 'web', tipo: w[1].toLowerCase(), q: w[2].trim() });
+      const w = cab.match(/^(buscar|leer|estructura|hf)\s+(.+)$/i); if (w) lista.push({ donde: 'web', tipo: w[1].toLowerCase(), q: w[2].trim() });
     } else if (tipo === 'github') {
       const g = cab.match(/^(repos|leer|archivo)\s*(\S*)/i); if (!g) continue;
       const accion = g[1].toLowerCase(), partes = g[2].replace(/^https?:\/\/github\.com\//i, '').split('/');
@@ -487,8 +491,9 @@ async function hacerAcciones(t) {
   }
   for (const a of lista.filter(a => a.donde === 'web').slice(0, 6)) {
     try {
-      reportar('🔎', 'Bod está ' + (a.tipo === 'buscar' ? 'buscando en internet: ' : 'leyendo en internet: ') + String(a.q).slice(0, 80));
+      reportar('🔎', 'Bod está ' + (a.tipo === 'buscar' ? 'buscando en internet: ' : a.tipo === 'hf' ? 'mirando Hugging Face: ' : 'leyendo en internet: ') + String(a.q).slice(0, 80));
       if (a.tipo === 'buscar') { decir('Buscando en internet: ' + a.q); const j = await apiJson('/web/buscar', { q: a.q }); res.push('• web:buscar ' + a.q + '\n' + (j.resultados.length ? j.resultados.map(r => '- ' + r.titulo + ' — ' + r.url + '\n  ' + r.resumen.slice(0, 200)).join('\n') : '(sin resultados)')); }
+      else if (a.tipo === 'hf') { decir('Mirando Hugging Face: ' + a.q); const j = await apiJson('/web/hf', { q: a.q }); res.push('• web:hf ' + a.q + '\n' + corto(j.texto, 5000)); }
       else if (a.tipo === 'estructura') { decir('Mirando cómo está hecha: ' + a.q); const j = await apiJson('/web/estructura', { url: a.q }); res.push('• web:estructura ' + j.url + '\n' + j.estructura); }
       else { decir('Leyendo en internet: ' + a.q); const j = await apiJson('/web/leer', { url: a.q }); res.push('• web:leer ' + j.url + ' — ' + j.titulo + '\n' + corto(j.texto, 6000)); }
     } catch (e) { decir('Internet: ' + mensajeError(e), 'err'); res.push('• web:' + a.tipo + ' ' + a.q + ': ERROR ' + e.message); }
@@ -869,6 +874,8 @@ async function repasar(callado) {
 /* ---------- Comandos ---------- */
 const AYUDA = `Comandos:
   /perceptron         un perceptrón multicapa (red neuronal) que se entrena en vivo
+  /cnn  /rnn  /transformer   red convolucional, redes recurrentes (RNN, LSTM, GRU) y atención
+  /hf <qué>           busca modelos en Hugging Face (/hf datasets mnist, /hf distilbert/distilbert-base-uncased)
   /crea <idea>        trabajo SOLO: decido el plan y creo los archivos por pasos
   /proyectos          abro mi carpeta «Proyectos de Bod»
   /habilidades        mis habilidades de programación (skills)
@@ -1101,6 +1108,18 @@ async function comando(t) {
       const html = await r.text(), l = decir('Este es un perceptrón multicapa hecho desde cero. Dale a «Entrenar» y mira cómo aprende; cambia las capas y las neuronas para ver qué puede y qué no. Pídeme que te lo explique o que lo cambie.', 'ok');
       vistaPrevia([{ ruta: 'perceptron.html', contenido: html }], l);
     } catch (e) { return decir(mensajeError(e), 'err'); } return;
+  }
+  const HERR = { cnn: ['cnn', 'Esta es una red convolucional (CNN) hecha desde cero: filtros que se deslizan por una imagen de 8×8. Entrénala, dibuja tu propia imagen y compárala con un perceptrón.', 'cnn.html'], rnn: ['secuencias', 'Aquí puedes medir cuánto gradiente llega al pasado en una RNN, una LSTM y una GRU, y entrenarlas para compararlas.', 'secuencias.html'], secuencias: ['secuencias', 'Aquí puedes medir cuánto gradiente llega al pasado en una RNN, una LSTM y una GRU, y entrenarlas para compararlas.', 'secuencias.html'], lstm: ['secuencias', 'Aquí puedes medir cuánto gradiente llega al pasado en una RNN, una LSTM y una GRU, y entrenarlas para compararlas.', 'secuencias.html'], gru: ['secuencias', 'Aquí puedes medir cuánto gradiente llega al pasado en una RNN, una LSTM y una GRU, y entrenarlas para compararlas.', 'secuencias.html'], transformer: ['transformer', 'Este es un Transformer pequeño con mecanismo de atención: aprende a invertir una secuencia y puedes ver a qué mira cada posición.', 'transformer.html'], atencion: ['transformer', 'Este es un Transformer pequeño con mecanismo de atención: aprende a invertir una secuencia y puedes ver a qué mira cada posición.', 'transformer.html'], atención: ['transformer', 'Este es un Transformer pequeño con mecanismo de atención: aprende a invertir una secuencia y puedes ver a qué mira cada posición.', 'transformer.html'] };
+  if (Object.hasOwn(HERR, cmd)) {
+    try {
+      const [nombre, texto, archivo] = HERR[cmd], r = await api('/herramienta/' + nombre); if (!r.ok) throw new Error('Error ' + r.status);
+      const html = await r.text(), l = decir(texto + ' Pídeme que te lo explique.', 'ok');
+      vistaPrevia([{ ruta: archivo, contenido: html }], l);
+    } catch (e) { return decir(mensajeError(e), 'err'); } return;
+  }
+  if (cmd === 'hf' || cmd === 'huggingface') {
+    if (!arg) return decir('Hugging Face es como GitHub, pero para machine learning: ahí se publican modelos, datasets (datos para entrenar) y Spaces (demos). Búscalos con:\n  /hf modelos sentimiento español\n  /hf datasets mnist\n  /hf spaces imágenes\n  /hf distilbert/distilbert-base-uncased   (la ficha de un modelo)\nLa búsqueda es literal y casi todo está en inglés: «/hf modelos sentiment spanish» da más resultados que en español. Solo busco y leo fichas (público y gratis); no ejecuto los modelos.');
+    try { reportar('🤗', 'Bod está mirando Hugging Face: ' + arg.slice(0, 60)); const j = await apiJson('/web/hf', { q: arg }); return decir(j.texto, 'ok'); } catch (e) { return decir(mensajeError(e), 'err'); }
   }
   if (cmd === 'nivel' || cmd === 'prueba') {
     try {

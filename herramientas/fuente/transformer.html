@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atención y Transformers desde cero</title>
+<meta name="description" content="Un Transformer pequeño hecho desde cero en JavaScript: mecanismo de atención, embeddings, normalización por capa y bloques residuales. Mira qué mira la atención y compárala con una red sin atención.">
+<style>
+/*@ESTILO@*/
+  .entrada { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .entrada input[type=text] { background: #1c1c1c; color: var(--blanco); border: 1px solid var(--linea); border-radius: 8px; padding: 8px 10px; font: 18px ui-monospace, Consolas, monospace; letter-spacing: .3em; width: 11ch; }
+  .fichas { display: flex; gap: 6px; margin: 8px 0; }
+  .ficha { min-width: 34px; text-align: center; padding: 6px 8px; border-radius: 8px; background: #1c1c1c; border: 1px solid var(--linea); font: 18px ui-monospace, Consolas, monospace; color: var(--blanco); }
+  .ficha.ok { border-color: var(--verde); } .ficha.mal { border-color: var(--rojo); color: var(--rojo); }
+  .atn canvas { width: 100%; max-width: 330px; aspect-ratio: 1; image-rendering: pixelated; border: 1px solid var(--linea); border-radius: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Atención y Transformers, desde cero</h1>
+  <p>Las redes recurrentes leen paso a paso y su memoria es un cuello de botella. El <b>mecanismo de atención</b> deja que cada posición mire <b>directamente</b> a cualquier otra. Aquí un Transformer pequeño aprende a <b>invertir una secuencia</b>: para eso cada posición tiene que descubrir a cuál mirar. Entrénalo y mira su mapa de atención.</p>
+</header>
+<main>
+  <div class="rejilla">
+    <div>
+      <section class="caja" aria-labelledby="t-prueba">
+        <h2 id="t-prueba">Pruébalo: escribe 6 números del 0 al 7</h2>
+        <div class="entrada"><input type="text" id="texto" value="314157" maxlength="6" inputmode="numeric" aria-label="Seis dígitos del 0 al 7"><button type="button" class="chico" id="otra">Al azar</button></div>
+        <div class="nota" style="margin-top:8px">Entrada</div><div class="fichas" id="fEntrada"></div>
+        <div class="nota">La red responde (verde = correcto: debe ser la entrada al revés)</div><div class="fichas" id="fSalida"></div>
+        <div id="atns" class="atn"></div>
+        <p class="nota">Cada cuadro es el <b>mapa de atención</b> de un bloque: la fila es la posición que «pregunta» y la columna es la posición a la que <b>mira</b> (más naranja = más atención). Al aprender a invertir, la atención se vuelve una diagonal: la posición 0 mira a la 5, la 1 a la 4…</p>
+      </section>
+      <section class="caja" aria-labelledby="t-cur">
+        <h2 id="t-cur">Precisión de prueba</h2>
+        <canvas id="curva" width="400" height="140" role="img" aria-label="Precisión del Transformer (naranja) y de la red sin atención (azul) en cada época"></canvas>
+        <div class="leyenda"><span><i style="background:var(--naranja)"></i>con atención</span><span><i style="background:var(--azul)"></i>sin atención</span><span>azar = 12,5 %</span></div>
+        <table class="tabla" id="tabla"></table>
+        <div id="estado" class="nota" role="status" aria-live="off"></div>
+      </section>
+    </div>
+    <div>
+      <section class="caja" aria-labelledby="t-cfg">
+        <h2 id="t-cfg">El modelo</h2>
+        <div class="botones">
+          <button type="button" id="jugar" class="principal">Entrenar</button>
+          <button type="button" id="paso">1 época</button>
+          <button type="button" id="reiniciar">Reiniciar pesos</button>
+        </div>
+        <div class="controles">
+          <label><span>Bloques de transformer: <b id="v-b">1</b></span><input type="range" id="b" min="1" max="3" value="1"></label>
+          <label>Tamaño de los vectores (d)
+            <select id="d"><option value="16">16</option><option value="24" selected>24</option><option value="32">32</option></select>
+          </label>
+          <label><span>Velocidad de aprendizaje: <b id="v-lr">0.005</b></span><input type="range" id="lr" min="20" max="75" value="57"></label>
+          <label>Algoritmo
+            <select id="opt"><option value="adam" selected>Adam</option><option value="rmsprop">RMSprop</option><option value="momentum">Momentum</option><option value="sgd">Descenso de gradiente</option></select>
+          </label>
+        </div>
+        <details open>
+          <summary>Resumen del modelo y código en Keras</summary>
+          <pre class="codigo" id="resumen"></pre><pre class="codigo" id="keras"></pre>
+        </details>
+        <details>
+          <summary>¿Cómo funciona la atención?</summary>
+          <p><b>Embeddings.</b> Cada número (token) se convierte en un vector aprendido, y se le suma otro vector aprendido por <b>posición</b> (sin eso, la atención no sabría el orden).</p>
+          <p><b>Query, Key, Value.</b> Cada posición genera tres vectores con tres matrices de pesos: una <b>pregunta</b> Q («¿qué busco?»), una <b>clave</b> K («¿qué tengo?») y un <b>valor</b> V («mi contenido»). La posición compara su Q con la K de todas las demás: <code>puntaje = Q·K / √d</code>. El <b>softmax</b> convierte los puntajes en pesos que suman 1 (el mapa de atención) y el resultado es una mezcla de los valores: <code>salida = pesos · V</code>. Todas las posiciones se calculan a la vez, sin leer paso a paso: por eso un Transformer se puede paralelizar y ve todo el pasado sin cuello de botella.</p>
+          <p><b>Bloque.</b> Atención con un <b>atajo residual</b> (se suma la entrada) y <b>normalización por capa</b>, seguido de una red densa por posición (con GELU), también con atajo y normalización. Se apilan varios bloques. Es la misma retropropagación de siempre: el gradiente pasa por el softmax, por Q, K y V y por los atajos.</p>
+          <p class="nota">Esto es el corazón de los grandes modelos de lenguaje, pero muy chico: aquí 1 cabeza de atención, 6 posiciones y 8 símbolos. Los modelos reales usan varias cabezas, miles de posiciones y miles de millones de parámetros, y se entrenan con tarjetas gráficas.</p>
+        </details>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+/*@NUCLEO@*/
+(function () {
+  const $ = id => document.getElementById(id), T = 6, V = 8;
+  let con, sin, train, test, hCon, hSin, epoca = 0, jugando = false, semilla = 3, tiempo = 0;
+  const lrDe = v => 0.0001 * Math.pow(1000, v / 100) * 1;
+  const cfg = () => ({ perdida: 'categorical_crossentropy', optimizador: $('opt').value });
+  function nueva(mismosDatos) {
+    const r = azar(semilla++), d = +$('d').value, b = +$('b').value;
+    if (!mismosDatos || !train) { train = crearInvertir(T, V, 1200, r); test = crearInvertir(T, V, 300, azar(555)); }
+    const capas = [new Embedding(V, d)]; for (let i = 0; i < b; i++) capas.push(BloqueTransformer(d, d * 2)); capas.push(Densa(V, 'softmax'));
+    con = new Secuencial(capas, [T], r).compilar(cfg());
+    sin = new Secuencial([new Embedding(V, d), Densa(d * 2, 'gelu'), Densa(V, 'softmax')], [T], azar(semilla)).compilar(cfg());
+    hCon = [con.evaluar(test.X, test.Y).precision]; hSin = [sin.evaluar(test.X, test.Y).precision]; epoca = 0; textoKeras(); pintar();
+  }
+  function unaEpoca() { con.compilar(cfg()); sin.compilar(cfg()); const lr = lrDe(+$('lr').value), t0 = performance.now(); con.entrenarEpoca(train.X, train.Y, 32, lr); tiempo = performance.now() - t0; sin.entrenarEpoca(train.X, train.Y, 32, lr); hCon.push(con.evaluar(test.X, test.Y).precision); hSin.push(sin.evaluar(test.X, test.Y).precision); epoca++; }
+
+  function demo() {
+    let txt = $('texto').value.replace(/[^0-7]/g, '').slice(0, T); if (txt.length < T) txt = txt.padEnd(T, '0');
+    const x = Float64Array.from(txt, Number), esperado = [...x].reverse(), o = con.predecir(x), salida = [];
+    for (let t = 0; t < T; t++) { let m = 0; for (let i = 1; i < V; i++) if (o[t * V + i] > o[t * V + m]) m = i; salida.push(m); }
+    $('fEntrada').innerHTML = [...x].map(v => '<span class="ficha">' + v + '</span>').join('');
+    $('fSalida').innerHTML = salida.map((v, i) => '<span class="ficha ' + (v === esperado[i] ? 'ok' : 'mal') + '">' + v + '</span>').join('');
+    const atts = con.todasCapas().filter(c => c instanceof AtencionPropia); $('atns').innerHTML = '';
+    atts.forEach((a, n) => { const A = a.As[0], cv = document.createElement('canvas'); cv.width = cv.height = T; const g = cv.getContext('2d'), img = g.createImageData(T, T); for (let i = 0; i < T * T; i++) { const v = A[i]; img.data[i * 4] = 16 + 213 * v; img.data[i * 4 + 1] = 16 + 144 * v; img.data[i * 4 + 2] = 16 + 75 * v; img.data[i * 4 + 3] = 255; } g.putImageData(img, 0, 0);
+      const fig = document.createElement('figure'); fig.style.margin = '8px 0'; const cap = document.createElement('figcaption'); cap.className = 'nota'; cap.textContent = 'Bloque ' + (n + 1) + ': filas = quién pregunta, columnas = a quién mira'; fig.append(cv, cap); $('atns').append(fig); });
+  }
+  function pintar() {
+    demo();
+    const cv = $('curva'), c = cv.getContext('2d'), W = cv.width, H = cv.height; c.clearRect(0, 0, W, H);
+    c.strokeStyle = '#2a2a2a'; c.fillStyle = '#8d8d8d'; c.font = '11px system-ui'; c.lineWidth = 1; [0, 0.5, 1].forEach(v => { const y = H - 12 - v * (H - 24); c.beginPath(); c.moveTo(30, y); c.lineTo(W, y); c.stroke(); c.fillText(Math.round(v * 100) + '%', 0, y + 4); });
+    const linea = (d, col) => { if (d.length < 2) return; c.strokeStyle = col; c.lineWidth = 2.5; c.beginPath(); d.slice(-200).forEach((v, i, a) => { const x = 34 + i / Math.max(1, a.length - 1) * (W - 44), y = H - 12 - v * (H - 24); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); };
+    linea(hSin, '#5b9be5'); linea(hCon, '#e5a05b');
+    $('tabla').innerHTML = '<tr><th>Red</th><th>Parámetros</th><th>Precisión de prueba</th></tr><tr><td class="nara">Transformer (con atención)</td><td>' + con.nParametros() + '</td><td>' + Math.round(hCon[hCon.length - 1] * 100) + ' %</td></tr><tr><td class="azul">Sin atención (cada posición sola)</td><td>' + sin.nParametros() + '</td><td>' + Math.round(hSin[hSin.length - 1] * 100) + ' %</td></tr>';
+    $('estado').textContent = 'Época ' + epoca + ' · ' + train.X.length + ' secuencias de entrenamiento · 300 de prueba' + (tiempo ? ' · ' + Math.round(tiempo) + ' ms por época' : '');
+  }
+  function textoKeras() {
+    const d = +$('d').value, b = +$('b').value, o = { sgd: 'SGD', momentum: 'SGD', rmsprop: 'RMSprop', adam: 'Adam' }[$('opt').value];
+    $('keras').textContent = 'import tensorflow as tf\nfrom tensorflow import keras\nfrom tensorflow.keras import layers\n\nT, V, d = 6, 8, ' + d + '\nentrada = keras.Input(shape=(T,), dtype="int32")\nx = layers.Embedding(V, d)(entrada) + layers.Embedding(T, d)(tf.range(T))   # token + posición\nfor _ in range(' + b + '):                                                      # bloques\n    a = layers.LayerNormalization()(x)\n    a = layers.MultiHeadAttention(num_heads=1, key_dim=d)(a, a)               # atención\n    x = x + a                                                                 # atajo residual\n    f = layers.LayerNormalization()(x)\n    f = layers.Dense(' + (d * 2) + ', activation="gelu")(f)\n    f = layers.Dense(d)(f)\n    x = x + f\nsalida = layers.Dense(V, activation="softmax")(x)\nmodelo = keras.Model(entrada, salida)\nmodelo.compile(optimizer=keras.optimizers.' + o + '(learning_rate=' + (+lrDe(+$('lr').value).toFixed(4)) + '), loss="sparse_categorical_crossentropy", metrics=["accuracy"])\nmodelo.fit(X_train, y_train, epochs=20, batch_size=32, validation_data=(X_test, y_test))';
+    $('resumen').textContent = con.resumen();
+  }
+  function bucle() { if (!jugando) return; unaEpoca(); pintar(); requestAnimationFrame(bucle); }
+  function poner(j) { jugando = j; $('jugar').textContent = j ? 'Pausar' : 'Entrenar'; if (j) requestAnimationFrame(bucle); }
+  function ver() { $('v-b').textContent = $('b').value; $('v-lr').textContent = String(+lrDe(+$('lr').value).toFixed(4)); }
+  $('jugar').onclick = () => poner(!jugando); $('paso').onclick = () => { poner(false); unaEpoca(); pintar(); }; $('reiniciar').onclick = () => nueva(true);
+  ['b', 'd'].forEach(id => $(id).addEventListener('change', () => { poner(false); nueva(true); }));
+  $('opt').addEventListener('change', () => { con.compilar(cfg()); sin.compilar(cfg()); textoKeras(); });
+  $('lr').addEventListener('input', () => { ver(); textoKeras(); }); $('b').addEventListener('input', ver);
+  $('texto').addEventListener('input', demo); $('otra').onclick = () => { $('texto').value = Array.from({ length: T }, () => Math.floor(Math.random() * V)).join(''); demo(); };
+  ver(); nueva(false);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && location.hash !== '#quieto') poner(true);
+})();
+</script>
+</body>
+</html>

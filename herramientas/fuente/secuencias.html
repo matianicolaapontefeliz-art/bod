@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redes recurrentes: RNN, LSTM y GRU desde cero</title>
+<meta name="description" content="Redes neuronales recurrentes (RNN) hechas desde cero en JavaScript, con LSTM y GRU. Mide el gradiente que llega al pasado y compara las tres entrenando en vivo.">
+<style>
+/*@ESTILO@*/
+  .azul { color: var(--azul); } .nara { color: var(--naranja); } .verd { color: var(--verde); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Redes recurrentes: RNN, LSTM y GRU, desde cero</h1>
+  <p>Una red recurrente lee una secuencia paso a paso y guarda una <b>memoria</b> (su estado oculto) que se actualiza en cada paso. Aquí puedes <b>medir</b> cuánto del error llega hasta los primeros pasos y <b>comparar</b> las tres redes entrenando en vivo.</p>
+</header>
+<main>
+  <div class="rejilla" style="grid-template-columns: 1fr;">
+    <section class="caja" aria-labelledby="t-flujo">
+      <h2 id="t-flujo">1 · El problema de la memoria corta: ¿cuánto gradiente llega al pasado?</h2>
+      <p class="nota" style="margin-top:0">Se mide con la retropropagación a través del tiempo (BPTT): ¿cuánto de la responsabilidad del error del <b>último paso</b> le toca a cada paso anterior? Si casi no llega al principio, la red <b>no puede aprender</b> a depender de lo que pasó al principio (gradiente que se desvanece). Si crece sin control, explota.</p>
+      <div class="controles">
+        <label><span>Largo de la secuencia: <b id="v-T1">40</b></span><input type="range" id="T1" min="10" max="80" step="10" value="40"></label>
+        <label><span>Escala de los pesos recurrentes de la RNN: <b id="v-esc">1.0</b></span><input type="range" id="esc" min="3" max="18" value="10"></label>
+      </div>
+      <canvas id="flujo" width="800" height="230" role="img" aria-label="Gradiente que llega a cada paso, en escala logarítmica, para RNN, LSTM y GRU"></canvas>
+      <div class="leyenda"><span><i style="background:var(--azul)"></i>RNN simple</span><span><i style="background:var(--naranja)"></i>LSTM</span><span><i style="background:var(--verde)"></i>GRU</span><span>eje vertical: gradiente (escala logarítmica) · eje horizontal: paso de tiempo (el último paso es donde se lee la respuesta)</span></div>
+      <table class="tabla" id="tflujo"></table>
+      <p class="nota">Mide un modelo recién creado (sin entrenar). Mueve la escala de los pesos de la RNN: <b>por debajo de 1</b> el gradiente se desvanece; <b>por encima</b> explota; solo cerca de 1 sobrevive. Esa fragilidad es el problema. Las compuertas de la LSTM y la GRU dejan pasar el gradiente de forma más estable.</p>
+    </section>
+    <section class="caja" aria-labelledby="t-ent">
+      <h2 id="t-ent">2 · Entrena las tres y compáralas</h2>
+      <div class="controles">
+        <label>Tarea
+          <select id="tarea">
+            <option value="memoria">Memoria: recordar una señal del principio (entre ruido)</option>
+            <option value="primero">Recordar el PRIMER símbolo (entre 4) ignorando los demás</option>
+          </select>
+        </label>
+        <label><span>Largo de la secuencia: <b id="v-T2">20</b></span><input type="range" id="T2" min="5" max="40" value="20"></label>
+        <label><span>Neuronas de memoria: <b id="v-h">16</b></span><input type="range" id="h" min="8" max="32" step="4" value="16"></label>
+        <label><span>Velocidad de aprendizaje: <b id="v-lr">0.01</b></span><input type="range" id="lr" min="20" max="80" value="33"></label>
+      </div>
+      <div class="botones">
+        <button type="button" id="jugar" class="principal">Entrenar las tres</button>
+        <button type="button" id="reiniciar">Reiniciar</button>
+      </div>
+      <canvas id="curva" width="800" height="200" role="img" aria-label="Precisión de prueba de RNN, LSTM y GRU en cada época" style="margin-top:10px"></canvas>
+      <div class="leyenda"><span><i style="background:var(--azul)"></i>RNN simple</span><span><i style="background:var(--naranja)"></i>LSTM</span><span><i style="background:var(--verde)"></i>GRU</span><span>precisión en datos de prueba, por época</span></div>
+      <table class="tabla" id="tabla"></table>
+      <div id="estado" class="nota" role="status" aria-live="off"></div>
+      <details>
+        <summary>Lo que medí al probarlo (honesto)</summary>
+        <p class="nota">Con una red chica y minutos de entrenamiento, <b>la ventaja de LSTM/GRU no es automática</b>: en la tarea de memoria con 16 neuronas la RNN simple aprendió hasta T=60, y las tres llegaron a 100 % con T=40. A T=100 ninguna aprendió en 40 épocas. En «primer símbolo entre 4» con T=24 la RNN llegó a ~65–75 % y la LSTM/GRU aún estaban arrancando (tardan más en empezar a aprender). Lo que sí es claro es la <b>medición del gradiente</b> de arriba: la RNN simple solo funciona si sus pesos recurrentes están en un rango estrecho, y la LSTM/GRU son menos sensibles a eso. Con secuencias mucho más largas, más datos y más tiempo es cuando LSTM/GRU suelen ganar.</p>
+      </details>
+      <details>
+        <summary>Modelo en estilo Keras (código equivalente)</summary>
+        <p class="nota">Esta página usa el <b>mini-Keras</b> desde cero. El equivalente en <b>Keras real</b> (Python), para Google Colab:</p>
+        <pre class="codigo" id="keras"></pre>
+      </details>
+      <details>
+        <summary>¿Cómo funciona cada una?</summary>
+        <p><b>RNN simple.</b> En cada paso mezcla la entrada nueva con su memoria anterior: <code>h = tanh(Wx·x + Wh·h_anterior + b)</code>. Para entrenarla se «despliega» en el tiempo y se hace retropropagación hacia atrás por todos los pasos. Cada paso hacia atrás multiplica el gradiente por <code>Wh</code> y por la pendiente de tanh: si ese producto es menor que 1, se desvanece; si es mayor, explota. Por eso su memoria es corta y frágil. Se suele <b>recortar el gradiente</b> (clipnorm) para que no explote.</p>
+        <p><b>LSTM.</b> Agrega una <b>celda de memoria</b> y tres compuertas con valores entre 0 y 1: <b>olvidar</b> (cuánto de la memoria vieja se conserva), <b>entrada</b> (cuánto de lo nuevo se guarda) y <b>salida</b> (cuánto se muestra). La celda se actualiza <b>sumando</b> (<code>c = olvidar·c_anterior + entrada·nuevo</code>), y esa suma deja pasar el gradiente casi intacto. Aquí el sesgo de olvidar empieza en 1: al principio recuerda.</p>
+        <p><b>GRU.</b> Versión más simple con dos compuertas (<b>actualizar</b> y <b>reiniciar</b>) y sin celda aparte: menos parámetros y rinde parecido.</p>
+        <p class="nota">Más allá: el cuello de botella de las RNN es que leen paso a paso (no se pueden paralelizar) y todo el pasado debe caber en un vector. El mecanismo de <b>atención</b> resuelve eso: mira a cualquier paso directamente. Míralo en la página del Transformer.</p>
+      </details>
+    </section>
+  </div>
+</main>
+<script>
+/*@NUCLEO@*/
+(function () {
+  const $ = id => document.getElementById(id), COL = { RNN: '#5b9be5', LSTM: '#e5a05b', GRU: '#7fbf7f' };
+  const TIPOS = { RNN: RNNSimple, LSTM, GRU };
+  const lrDe = v => 0.001 * Math.pow(1000, v / 100);
+  /* Tareas: cada una dice cómo son las entradas, la salida y la pérdida */
+  function tarea(t, T, n, r) {
+    if (t === 'primero') { const K = 4, X = [], Y = []; for (let k = 0; k < n; k++) { const x = new Float64Array(T * K); let p = 0; for (let i = 0; i < T; i++) { const s = Math.floor(r() * K); x[i * K + s] = 1; if (!i) p = s; } X.push(x); Y.push(Float64Array.of(p)); } return { D: K, X, Y, perdida: 'categorical_crossentropy', salida: () => Densa(K, 'softmax') }; }
+    const d = crearMemoria(T, n, r); return { D: 3, ...d, perdida: 'binary_crossentropy', salida: () => Densa(1, 'sigmoid') };
+  }
+
+  /* ---------- 1 · Flujo del gradiente ---------- */
+  function flujo() {
+    const T = +$('T1').value, esc = +$('esc').value / 10, h = 24, r = azar(3), { X, Y } = crearMemoria(T, 64, r), res = {};
+    for (const [nom, C] of Object.entries(TIPOS)) {
+      const m = new Secuencial([new C(h), Densa(1, 'sigmoid')], [T, 3], azar(5)).compilar({ perdida: 'binary_crossentropy' });
+      if (nom === 'RNN') m.capas[0].Wh.w.forEach((v, i, a) => { a[i] = v * esc; });
+      for (const p of m.parametros()) p.g.fill(0);
+      const out = m.adelante(X, true), { d } = m.perdidaYGradiente(out, Y); let g = d; for (let i = m.capas.length - 1; i >= 1; i--) g = m.capas[i].atras(g);
+      const dx = m.capas[0].atras(g), por = new Float64Array(T); dx.forEach(v => { for (let t = 0; t < T; t++) for (let i = 0; i < 3; i++) por[t] += Math.abs(v[t * 3 + i]) / dx.length; }); res[nom] = por;
+    }
+    const cv = $('flujo'), c = cv.getContext('2d'), W = cv.width, H = cv.height; c.clearRect(0, 0, W, H);
+    const todo = Object.values(res).flatMap(a => [...a]).filter(v => v > 0).map(Math.log10), lo = Math.floor(Math.min(...todo)), hi = Math.ceil(Math.max(...todo));
+    c.strokeStyle = '#2a2a2a'; c.fillStyle = '#8d8d8d'; c.font = '11px system-ui'; c.lineWidth = 1;
+    for (let e = lo; e <= hi; e++) { const y = H - 20 - (e - lo) / Math.max(1, hi - lo) * (H - 34); c.beginPath(); c.moveTo(40, y); c.lineTo(W, y); c.stroke(); c.fillText('10^' + e, 2, y + 4); }
+    for (const [nom, p] of Object.entries(res)) { c.strokeStyle = COL[nom]; c.lineWidth = 2.5; c.beginPath(); p.forEach((v, t) => { const x = 44 + t / (T - 1) * (W - 54), y = H - 20 - (Math.log10(Math.max(v, 1e-300)) - lo) / Math.max(1, hi - lo) * (H - 34); t ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); }
+    c.fillStyle = '#8d8d8d'; c.fillText('paso 0', 44, H - 5); c.fillText('último paso (' + (T - 1) + ')', W - 100, H - 5);
+    $('tflujo').innerHTML = '<tr><th>Red</th><th>Gradiente en el paso 0</th><th>Gradiente en el último paso</th><th>Lo que llega al principio</th></tr>' + Object.entries(res).map(([n, p]) => { const q = p[0] / p[T - 1]; return '<tr><td style="color:' + COL[n] + '">' + n + '</td><td>' + p[0].toExponential(1) + '</td><td>' + p[T - 1].toExponential(1) + '</td><td>' + (q < 1e-3 ? '<b style="color:var(--rojo)">se desvanece (' + q.toExponential(0) + ' veces)</b>' : q > 3 ? '<b style="color:var(--rojo)">explota (' + q.toFixed(1) + ' veces más)</b>' : (q * 100).toFixed(q < 0.1 ? 1 : 0) + ' % del último') + '</td></tr>'; }).join('');
+  }
+
+  /* ---------- 2 · Entrenar y comparar ---------- */
+  let modelos = {}, hist = {}, train, test, epoca = 0, jugando = false, semilla = 9, T2, tiempo = {};
+  function nueva() {
+    const tk = $('tarea').value, r = azar(semilla++); T2 = +$('T2').value; const h = +$('h').value;
+    train = tarea(tk, T2, 240, r); test = tarea(tk, T2, 150, r); modelos = {}; hist = {}; tiempo = {}; epoca = 0;
+    for (const [nom, C] of Object.entries(TIPOS)) { modelos[nom] = new Secuencial([new C(h), train.salida()], [T2, train.D], azar(semilla + 1)).compilar({ perdida: train.perdida, optimizador: 'adam' }); hist[nom] = [modelos[nom].evaluar(test.X, test.Y).precision]; tiempo[nom] = 0; }
+    textoKeras(); pintar();
+  }
+  function unaEpoca() { const lr = lrDe(+$('lr').value); for (const [nom, m] of Object.entries(modelos)) { const t0 = performance.now(); m.entrenarEpoca(train.X, train.Y, 16, lr); tiempo[nom] = performance.now() - t0; hist[nom].push(m.evaluar(test.X, test.Y).precision); } epoca++; }
+  function pintar() {
+    const cv = $('curva'), c = cv.getContext('2d'), W = cv.width, H = cv.height; c.clearRect(0, 0, W, H);
+    const azarNivel = $('tarea').value === 'primero' ? 0.25 : 0.5;
+    c.strokeStyle = '#2a2a2a'; c.fillStyle = '#8d8d8d'; c.font = '11px system-ui'; c.lineWidth = 1; [0, 0.25, 0.5, 0.75, 1].forEach(v => { const y = H - 14 - v * (H - 26); c.beginPath(); c.moveTo(34, y); c.lineTo(W, y); c.stroke(); c.fillText(Math.round(v * 100) + '%', 2, y + 4); });
+    c.setLineDash([4, 4]); c.strokeStyle = '#555'; { const y = H - 14 - azarNivel * (H - 26); c.beginPath(); c.moveTo(34, y); c.lineTo(W, y); c.stroke(); c.fillText('azar', W - 34, y - 3); } c.setLineDash([]);
+    for (const [nom, d] of Object.entries(hist)) { if (d.length < 2) continue; c.strokeStyle = COL[nom]; c.lineWidth = 2.5; c.beginPath(); d.slice(-200).forEach((v, i, a) => { const x = 38 + i / Math.max(1, a.length - 1) * (W - 48), y = H - 14 - v * (H - 26); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); }
+    $('tabla').innerHTML = '<tr><th>Red</th><th>Parámetros</th><th>Precisión de prueba</th><th>Tiempo por época</th></tr>' + Object.entries(modelos).map(([n, m]) => '<tr><td style="color:' + COL[n] + '">' + n + '</td><td>' + m.nParametros() + '</td><td>' + Math.round(hist[n][hist[n].length - 1] * 100) + ' %</td><td>' + Math.round(tiempo[n]) + ' ms</td></tr>').join('');
+    $('estado').textContent = 'Época ' + epoca + ' · secuencias de ' + T2 + ' pasos · 240 de entrenamiento, 150 de prueba';
+  }
+  function textoKeras() {
+    const h = +$('h').value, tk = $('tarea').value, K = tk === 'primero' ? 4 : 3, sal = tk === 'primero' ? 'layers.Dense(4, activation="softmax")' : 'layers.Dense(1, activation="sigmoid")', per = tk === 'primero' ? 'sparse_categorical_crossentropy' : 'binary_crossentropy';
+    $('keras').textContent = 'from tensorflow import keras\nfrom tensorflow.keras import layers\n\n# cambia LSTM por GRU o SimpleRNN para las otras dos\nmodelo = keras.Sequential([\n    layers.Input(shape=(' + (+$('T2').value) + ', ' + K + ')),\n    layers.LSTM(' + h + '),\n    ' + sal + ',\n])\nmodelo.compile(optimizer=keras.optimizers.Adam(learning_rate=' + (+lrDe(+$('lr').value).toFixed(3)) + ', clipnorm=5.0), loss="' + per + '", metrics=["accuracy"])\nmodelo.fit(X_train, y_train, epochs=50, batch_size=16, validation_data=(X_test, y_test))';
+  }
+  function bucle() { if (!jugando) return; unaEpoca(); pintar(); requestAnimationFrame(bucle); }
+  function poner(j) { jugando = j; $('jugar').textContent = j ? 'Pausar' : 'Entrenar las tres'; if (j) requestAnimationFrame(bucle); }
+  function ver() { $('v-T1').textContent = $('T1').value; $('v-esc').textContent = (+$('esc').value / 10).toFixed(1); $('v-T2').textContent = $('T2').value; $('v-h').textContent = $('h').value; $('v-lr').textContent = String(+lrDe(+$('lr').value).toFixed(3)); }
+  ['T1', 'esc'].forEach(id => { $(id).addEventListener('input', () => { ver(); flujo(); }); });
+  ['T2', 'h', 'tarea'].forEach(id => $(id).addEventListener('change', () => { poner(false); nueva(); }));
+  $('lr').addEventListener('input', () => { ver(); textoKeras(); });
+  ['T2', 'h', 'lr'].forEach(id => $(id).addEventListener('input', ver));
+  $('jugar').onclick = () => poner(!jugando); $('reiniciar').onclick = () => { poner(false); nueva(); };
+  ver(); flujo(); nueva();
+})();
+</script>
+</body>
+</html>
