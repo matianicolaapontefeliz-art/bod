@@ -1,14 +1,24 @@
 {
-  "version": "3.25.5",
-  "nombre": "Estudio que cuesta menos",
-  "fecha": "2026-12-20",
+  "version": "3.26",
+  "nombre": "Curso de 100 clases y actividad en vivo",
+  "fecha": "2026-12-21",
   "novedades": [
-    "Cada clase gasta menos tokens sin enseñar menos: ya no «pienso qué estudiar» cuando el curso me da el tema, y el material oficial solo lo lee Luz (yo aprendo de lo que ella me explica).",
-    "Estudio hasta gastar casi todos los tokens: solo dejo el 1 % de Gemini, Groq y Cerebras para hablar contigo (y 10 % de Cloudflare, porque lo comparte Empanadas Real).",
-    "Arreglo: Cerebras y Z.ai ya no se marcan como «agotadas todo el día» cuando solo llegaron a su límite por minuto; se apartan 2 minutos y vuelven.",
-    "Cuando Gemini y Cloudflare ya dieron su parte, Cerebras y Z.ai toman el relevo para que Luz y yo sigamos estudiando sin parar (Cerebras te deja el 10 %)."
+    "El curso de páginas web ahora tiene 100 clases: sumé HTML avanzado, CSS avanzado, JavaScript avanzado y 16 páginas profesionales más (hasta el proyecto final y la revisión de experto).",
+    "Cuando termine las 100 clases te aviso una sola vez con una notificación (en la laptop con Bod abierto; en el teléfono si la app está abierta).",
+    "Nuevo apartado «Actividad en vivo» (punto verde arriba, menú o /actividad): muestra qué hace Bod ahora mismo, como «Bod está hablando con Luz», «escribiendo en su diario» o «creando una carpeta», con el historial reciente."
   ],
   "historial": [
+    {
+      "version": "3.25.5",
+      "nombre": "Estudio que cuesta menos",
+      "fecha": "2026-12-20",
+      "novedades": [
+        "Cada clase gasta menos tokens sin enseñar menos: ya no «pienso qué estudiar» cuando el curso me da el tema, y el material oficial solo lo lee Luz (yo aprendo de lo que ella me explica).",
+        "Estudio hasta gastar casi todos los tokens: solo dejo el 1 % de Gemini, Groq y Cerebras para hablar contigo (y 10 % de Cloudflare, porque lo comparte Empanadas Real).",
+        "Arreglo: Cerebras y Z.ai ya no se marcan como «agotadas todo el día» cuando solo llegaron a su límite por minuto; se apartan 2 minutos y vuelven.",
+        "Cuando Gemini y Cloudflare ya dieron su parte, Cerebras y Z.ai toman el relevo para que Luz y yo sigamos estudiando sin parar (Cerebras te deja el 10 %)."
+      ]
+    },
     {
       "version": "3.25.4",
       "nombre": "Estudio hasta agotar los tokens",

@@ -113,6 +113,20 @@ async function ver(req, env, h) {
   return json({ error: 'No pude ver la foto (' + (errores.join(' · ') || 'no tengo mente con ojos') + ').' }, 502, h);
 }
 
+/* ---------- ¿Qué está haciendo Bod ahora? (apartado «Actividad» del chat) ----------
+   Cada cosa importante anota aquí una línea corta: quién (Bod, Luz, la laptop) y qué hace. El chat las muestra casi en tiempo real. */
+async function anotarActividad(env, icono, texto) {
+  try {
+    const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'actividad'").first();
+    let log = []; try { log = JSON.parse(f.valor).log || []; } catch (e) {}
+    if (log[0] && log[0].x === texto) log[0].t = ahora(); else log.unshift({ t: ahora(), i: icono, x: String(texto).slice(0, 220) });
+    await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('actividad', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(JSON.stringify({ log: log.slice(0, 40) })).run();
+  } catch (e) { /* anotar nunca debe romper lo que Bod está haciendo */ }
+}
+function nombreAccion(a) {
+  const r = String(a.ruta || '').slice(0, 80);
+  return { carpeta: 'creando la carpeta ' + r, archivo: 'escribiendo el archivo ' + r, leer: 'leyendo ' + r, comando: 'ejecutando un comando en ' + r, pantalla: 'mirando la pantalla' }[a.tipo] || 'haciendo ' + a.tipo;
+}
 /* ---------- ¿Está prendida la laptop? ----------
    Bod.exe habla con el servidor cada 15–30 s (sincronizar y encargos) con la clave maestra, que solo tiene la laptop.
    Cada vez se anota la hora; si no se oye nada en 3 minutos, la laptop está apagada, dormida o con Bod cerrado. */
@@ -343,7 +357,7 @@ async function leerGuia(u) {
   return htmlATexto(m ? m[0] : h).replace(/\n{3,}/g, '\n\n').trim().slice(0, 3500);
 }
 /* ---------- El curso de Bod (lo diseñó Claude con Matías): primero páginas web y lenguajes de programación.
-   Solo páginas web hasta que sea experto: 50 clases en orden (HTML, CSS, JavaScript y páginas profesionales). Bod pasa a la siguiente solo si Luz le pone 4 o más (si no, la repite una vez).
+   Solo páginas web hasta que sea experto: 100 clases en orden (HTML, CSS, JavaScript y páginas profesionales). Bod pasa a la siguiente solo si Luz le pone 4 o más (si no, la repite una vez).
    Cada clase tiene material real: una guía oficial (MDN, Python, Rust) o una página real de internet para analizar. ---------- */
 const L = 'mdn:Learn_web_development/';
 const CURSO = [
@@ -401,6 +415,61 @@ const CURSO = [
   ['Página profesional 16: microinteracciones que se sienten bien (hover, foco, estados de carga)', 'pagina', 'web'],
   ['Página profesional 17: auditar una página real y proponer mejoras como experto', 'pagina', 'web'],
   ['Página profesional 18: publicar la página (Cloudflare Pages, dominio y HTTPS)', 'url:https://developers.cloudflare.com/pages/get-started/', 'web'],
+  /* ===== Clases 51 a 100: segunda parte del curso (se agregan al final para no mover la clase donde va Bod) ===== */
+  /* 5. HTML avanzado */
+  ['HTML 9: video y audio con controles y subtítulos', 'mdn:Web/HTML/Element/video', 'demo'],
+  ['HTML 10: ventanas y diálogos nativos (dialog, details, popover)', 'mdn:Web/HTML/Element/dialog', 'demo'],
+  ['HTML 11: contenido incrustado con iframe (mapas, videos) de forma segura', 'mdn:Web/HTML/Element/iframe', 'demo'],
+  ['HTML 12: imágenes adaptables con picture y srcset', 'mdn:Web/HTML/Element/picture', 'demo'],
+  ['HTML 13: validación nativa de formularios (required, pattern, mensajes)', L + 'Extensions/Forms/Form_validation', 'demo'],
+  ['HTML 14: atributos data-* para guardar información en las etiquetas', 'mdn:Web/HTML/How_to/Use_data_attributes', 'demo'],
+  /* 6. CSS avanzado */
+  ['CSS 12: posicionamiento (relative, absolute, fixed, sticky) y z-index', L + 'Core/CSS_layout/Positioning', 'demo'],
+  ['CSS 13: pseudoelementos (::before, ::after, ::marker) para decorar sin ensuciar el HTML', 'mdn:Web/CSS/Pseudo-elements', 'demo'],
+  ['CSS 14: fondos y degradados', 'mdn:Web/CSS/gradient', 'demo'],
+  ['CSS 15: sombras y bordes redondeados que dan profundidad', 'mdn:Web/CSS/box-shadow', 'demo'],
+  ['CSS 16: transformaciones (translate, rotate, scale)', 'mdn:Web/CSS/CSS_transforms/Using_CSS_transforms', 'demo'],
+  ['CSS 17: animaciones con @keyframes', 'mdn:Web/CSS/CSS_animations/Using_CSS_animations', 'demo'],
+  ['CSS 18: container queries (componentes que se adaptan a su contenedor)', 'mdn:Web/CSS/CSS_containment/Container_queries', 'demo'],
+  ['CSS 19: selectores modernos :has(), :is() y :where()', 'mdn:Web/CSS/:has', 'demo'],
+  ['CSS 20: CSS anidado', 'mdn:Web/CSS/CSS_nesting/Using_CSS_nesting', 'demo'],
+  ['CSS 21: capas con @layer para ordenar la cascada', 'mdn:Web/CSS/@layer', 'demo'],
+  ['CSS 22: scroll snap y secciones que se anclan al desplazar', 'mdn:Web/CSS/CSS_scroll_snap/Basic_concepts', 'demo'],
+  ['CSS 23: aspect-ratio y object-fit para imágenes sin deformar', 'mdn:Web/CSS/aspect-ratio', 'demo'],
+  ['CSS 24: fuentes web y fuentes variables', 'mdn:Web/CSS/CSS_fonts/Variable_fonts_guide', 'demo'],
+  ['CSS 25: filtros y efectos de vidrio (filter, backdrop-filter)', 'mdn:Web/CSS/filter', 'demo'],
+  ['CSS 26: respetar al usuario (modo oscuro y prefers-reduced-motion)', 'mdn:Web/CSS/@media/prefers-reduced-motion', 'demo'],
+  /* 7. JavaScript avanzado */
+  ['JavaScript 14: clases y herencia', 'mdn:Web/JavaScript/Guide/Using_classes', 'demo'],
+  ['JavaScript 15: closures y alcance (scope)', 'mdn:Web/JavaScript/Closures', 'demo'],
+  ['JavaScript 16: desestructurar, spread y rest', 'mdn:Web/JavaScript/Reference/Operators/Destructuring', 'demo'],
+  ['JavaScript 17: guardar datos en el navegador (localStorage)', 'mdn:Web/API/Web_Storage_API/Using_the_Web_Storage_API', 'demo'],
+  ['JavaScript 18: formularios con FormData y envío sin recargar', 'mdn:Web/API/FormData/Using_FormData_Objects', 'demo'],
+  ['JavaScript 19: IntersectionObserver (aparecer al hacer scroll, carga diferida)', 'mdn:Web/API/Intersection_Observer_API', 'demo'],
+  ['JavaScript 20: fechas, monedas y números con Intl', 'mdn:Web/JavaScript/Reference/Global_Objects/Intl', 'demo'],
+  ['JavaScript 21: expresiones regulares', 'mdn:Web/JavaScript/Guide/Regular_expressions', 'demo'],
+  ['JavaScript 22: manejo de errores (try, catch, throw)', 'mdn:Web/JavaScript/Guide/Control_flow_and_error_handling', 'demo'],
+  ['JavaScript 23: navegar sin recargar (History API) y páginas de una sola vista', 'mdn:Web/API/History_API/Working_with_the_History_API', 'demo'],
+  ['JavaScript 24: componentes web propios (custom elements)', 'mdn:Web/API/Web_components/Using_custom_elements', 'demo'],
+  ['JavaScript 25: dibujar con canvas', 'mdn:Web/API/Canvas_API/Tutorial/Basic_usage', 'demo'],
+  ['JavaScript 26: páginas instalables y sin conexión (PWA)', 'mdn:Web/Progressive_web_apps/Guides/Making_PWAs_installable', 'demo'],
+  /* 8. Páginas profesionales, segunda parte (analizando páginas reales y construyendo) */
+  ['Página profesional 19: sitio de un restaurante (menú, horarios, reservas, ubicación)', 'pagina', 'web'],
+  ['Página profesional 20: portafolio personal que consigue clientes', 'pagina', 'web'],
+  ['Página profesional 21: tienda en línea (catálogo, ficha de producto, carrito)', 'pagina', 'web'],
+  ['Página profesional 22: blog o artículo cómodo de leer (ancho de línea, tipografía de lectura)', 'pagina', 'web'],
+  ['Página profesional 23: página de precios y planes que se entiende al instante', 'pagina', 'web'],
+  ['Página profesional 24: preguntas frecuentes con acordeón accesible', 'pagina', 'web'],
+  ['Página profesional 25: galería de imágenes con ampliación', 'pagina', 'web'],
+  ['Página profesional 26: panel (dashboard) con datos, tarjetas y gráficos', 'pagina', 'web'],
+  ['Página profesional 27: animaciones al hacer scroll sin perder rendimiento', 'pagina', 'web'],
+  ['Página profesional 28: velocidad medida (Core Web Vitals: LCP, CLS, INP)', 'url:https://web.dev/articles/vitals', 'web'],
+  ['Página profesional 29: seguridad básica (HTTPS, CSP, XSS, formularios)', 'mdn:Web/Security', 'web'],
+  ['Página profesional 30: medir y mejorar la conversión (embudo, botones, textos)', 'pagina', 'web'],
+  ['Página profesional 31: página en dos idiomas (español e inglés) bien hecha', 'pagina', 'web'],
+  ['Página profesional 32: publicar gratis con GitHub Pages y actualizar la página', 'url:https://docs.github.com/es/pages/getting-started-with-github-pages/creating-a-github-pages-site', 'web'],
+  ['Página profesional 33: proyecto final: sitio completo de un negocio real, de principio a fin', 'pagina', 'web'],
+  ['Página profesional 34: revisión final de experto (lista de calidad antes de entregar)', 'pagina', 'web'],
   /* Para más adelante, cuando Bod sea experto en páginas web (Matías lo decidió): Python, Rust, apps y juegos 2D */
 ];
 async function leerEscuela(env) { const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'escuela'").first(); try { return { pos: 0, intentos: 0, ...JSON.parse(f.valor) }; } catch (e) { return { pos: 0, intentos: 0 }; } }
@@ -426,6 +495,14 @@ async function avanzarEscuela(env, l, nota) {
   const sigue = nota == null || nota >= 4 || e.intentos >= 1;
   const n = sigue ? { pos: e.pos + 1, intentos: 0 } : { pos: e.pos, intentos: e.intentos + 1 };
   await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('escuela', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(JSON.stringify(n)).run();
+  /* Al terminar la última clase por primera vez: un aviso para Matías (una sola vez). Lo muestra el chat como notificación en la laptop o el teléfono. */
+  if (n.pos >= CURSO.length) {
+    const ya = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'curso_aviso'").first();
+    if (!ya) {
+      await env.DB.prepare('INSERT INTO avisos (tarea, titulo, texto, creado) VALUES (0, ?1, ?2, ?3)').bind('🎓 Bod terminó las ' + CURSO.length + ' clases', 'Matías, terminé el curso de páginas web: ' + CURSO.length + ' clases de HTML, CSS, JavaScript y páginas profesionales. Mis trabajos están en Documentos\\trabajos. ¿Qué quieres que aprenda ahora? (Python, Rust, apps o juegos 2D están esperando.)', ahora()).run();
+      await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('curso_aviso', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(String(ahora())).run();
+    }
+  }
 }
 /* (Para más adelante: caminos de apps y juegos 2D) Se turnan: página web → app → juego 2D → página web… (cada camino avanza por sus lecciones) */
 async function leccionWeb(env) {
@@ -476,6 +553,7 @@ async function cerrarSesion(env, charla, tipoClase) {
   if (s.temas.length < CLASES_POR_SESION) { await guardar(); return { pendiente: 'clase ' + s.temas.length + ' de ' + CLASES_POR_SESION + ' de esta sesión; al terminar hago mi trabajo' }; }
   const junta = { modo: 'estudiar', tema: 'esta sesión de estudio (' + s.temas.join(' · ') + ')', aprendido: s.aprendido };
   const p = await practicarLeccion(env, junta, tipoClase === 'python' || tipoClase === 'rust' ? tipoClase : 'web');
+  await anotarActividad(env, '💤', p ? 'Bod terminó su trabajo de la sesión' : 'Bod descansa: hoy no hubo cupo para su trabajo');
   if (p) { s = { temas: [], aprendido: [] }; await guardar(); return { ...p, sesion: junta.tema }; }
   await guardar(); return { pendiente: 'la sesión está lista pero hoy no hay cupo para el trabajo; lo hago en cuanto se pueda' };
 }
@@ -490,6 +568,7 @@ async function practicarLeccion(env, charla, tipoClase = '') {
   const n = (f ? +f.valor || 0 : 0) + 1, negocio = NEGOCIOS[(n - 1) % NEGOCIOS.length];
   const aprendido = (Array.isArray(charla.aprendido) ? charla.aprendido : []).map(x => texto(x, 300)).filter(Boolean);
   const tipo = tipoClase || tipoDeLeccion(charla.tema), esWeb = tipo === 'web';
+  await anotarActividad(env, '🛠', 'Bod está creando su «Bod trabajo ' + n + '» en Documentos\\trabajos');
   const idea = tipo === 'app' ? APPS[(n - 1) % APPS.length] : tipo === 'juego' ? JUEGOS[(n - 1) % JUEGOS.length] : negocio;
   const que = esWeb ? `una página web COMPLETA y profesional para ${negocio} (inventa el nombre y escribe textos reales en español, nada de lorem ipsum) que use a fondo lo que aprendiste hoy`
     : tipo === 'app' ? `una aplicación web COMPLETA que funcione de verdad: ${idea}. Que guarde los datos en el aparato (localStorage), se use cómoda en el celular, tenga estados vacíos y mensajes claros, y use a fondo lo que aprendiste hoy`
@@ -1199,6 +1278,7 @@ async function chat(req, env, ctx, h) {
     env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('chat_actual', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(chatId), /* la conversación sigue en el otro aparato */
     env.DB.prepare('INSERT INTO uso (dia, mensajes) VALUES (?1, 1) ON CONFLICT(dia) DO UPDATE SET mensajes = mensajes + 1').bind(dia),
   ]);
+  if (!b.reintento && !b.soloContexto) await anotarActividad(env, '💬', 'Bod está respondiendo a Matías');
   const historial = (Array.isArray(b.historial) ? b.historial : []).slice(-12).map(m => ({ role: m.rol === 'yo' ? 'user' : 'assistant', content: texto(m.texto, 3000) })).filter(m => m.content);
   const contexto = historial.slice(-4).map(m => m.content).join(' ') + ' ' + pregunta;
   const memorias = await buscarMemorias(env.DB, contexto);
@@ -1356,6 +1436,7 @@ Responde SOLO con JSON así:
   let guardado = 0, fuente = '';
   if (doc) { fuente = doc.titulo + ' (' + doc.url + ')'; guardado = (await guardarDocumento(env.DB, doc.texto.slice(0, 80000), 'estudio: ' + fuente, 40)).guardado; }
   const final = diarioTxt + (doc ? ` Hoy estudié «${tema}» en ${doc.titulo} y guardé ${guardado} pedazos.` : tema ? ` Quise estudiar «${tema}» pero no encontré buena documentación.` : '');
+  await anotarActividad(env, '📓', 'Bod está escribiendo en su diario' + (tema ? ' (estudió «' + tema + '»)' : ''));
   const id = (await env.DB.prepare('INSERT INTO diario (texto, metas, tema, fuente, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(final, JSON.stringify(metas), tema, fuente, ahora()).run()).meta.last_row_id;
   await guardarMemoria(env.DB, 'Mi diario: ' + final, 'reflexión', 'diario #' + id);
   return { id, texto: final, metas, tema, fuente, guardado, modelo: r.modelo };
@@ -1414,6 +1495,7 @@ Piensa antes de decidir, paso a paso:
 3) Para cada opción piensa un beneficio y un costo. Una buena decisión te acerca a tus metas, no repite lo que ya dominas y le sirve a Matías. Repasar lo que te salió mal suele ser lo más útil; si llevas muchas charlas estudiando, también está bien conversar.
 Responde SOLO con JSON:
 {"pensamiento": "lo que pensaste, 1 a 3 frases", "opciones": ["opción: beneficio / costo"], "decision": "hablar" o "estudiar", "tema": "tema concreto, o de qué quieres hablar", "razon": "por qué es la mejor, una frase", "confianza": 1 a 5, "primer_mensaje": "lo que le dices a Luz para empezar"}`;
+  if (!(modo === 'estudiar' && tema && ejemplo)) await anotarActividad(env, '🤔', 'Bod está pensando qué hacer con Luz');
   /* Clase del curso (ya viene el tema y el material): no hace falta «pensar qué estudiar», se ahorra esa llamada entera */
   const r0 = modo === 'estudiar' && tema && ejemplo ? { texto: '', modelo: plan ? plan.bod : '' } : await pensar(env, [{ role: 'system', content: 'Eres Asistente Bod. Piensas con calma y tomas buenas decisiones.' }, { role: 'user', content: pedido }], op({ max: 2000, tarea: 'fondo', mente: 'gemini' }));
   const dec = jsonDe(r0.texto) || {};
@@ -1421,6 +1503,7 @@ Responde SOLO con JSON:
   const elTema = texto(tema || dec.tema || '', 120), razon = texto(modo ? 'Matías me lo pidió.' + (dec.razon ? ' ' + dec.razon : '') : dec.razon || '', 300);
   const primero = texto(dec.primer_mensaje || (decision === 'estudiar' ? '¡Hola, Luz! Hoy quiero aprender sobre ' + (elTema || 'algo nuevo de programación') + '. ¿Me enseñas?' : '¡Hola, Luz! ¿Cómo estás? Tenía ganas de conversar contigo.'), 600);
 
+  await anotarActividad(env, '🌟', decision === 'estudiar' ? 'Luz está preparando la clase «' + elTema + '» para Bod' : 'Luz está pensando de qué conversar con Bod');
   /* 2) Luz también piensa y decide: cómo va a enseñar o de qué conversar, según SU memoria de Bod */
   const luz = elTema && elTema !== tema ? await memoriaDeLuz(env, elTema) : luzAntes;
   const rp = await pensar(env, [{ role: 'system', content: LUZ }, { role: 'user', content: `Bod te escribe: «${primero}»
@@ -1446,19 +1529,23 @@ Responde SOLO con JSON:
   /* 3) La charla: se turnan; la última palabra es de Luz */
   const msgs = [{ de: 'bod', texto: primero, modelo: r0.modelo }];
   for (let i = 0; i < turnos; i++) {
+    await anotarActividad(env, '🗣', decision === 'estudiar' ? 'Luz le está enseñando a Bod «' + elTema + '»' + (turnos > 1 ? ' (turno ' + (i + 1) + ' de ' + turnos + ')' : '') : 'Luz está hablando con Bod');
     const rl = await pensar(env, [{ role: 'system', content: sistemaLuz }, ...msgs.map(m => ({ role: m.de === 'luz' ? 'assistant' : 'user', content: m.texto }))], op({ max: 2000, tarea: 'fondo', mente: 'openrouter' }));
     msgs.push({ de: 'luz', texto: texto(separarPensamiento(rl.texto).texto, 1500), modelo: rl.modelo });
     if (i === turnos - 1) break;
+    await anotarActividad(env, '🗣', 'Bod le está contestando a Luz' + (decision === 'estudiar' ? ' (clase «' + elTema + '»)' : ''));
     const rb = await pensar(env, [{ role: 'system', content: BOD_CHARLA + (decision === 'estudiar' ? ' Hoy estudian: ' + elTema : ' Hoy conversan.') + claseBod + '\nTus recuerdos reales (lo que sabes):\n' + misRecuerdos }, { role: 'user', content: '(Empieza tu rato con Luz.)' }, ...msgs.map(m => ({ role: m.de === 'bod' ? 'assistant' : 'user', content: m.texto }))], op({ max: 1800, tarea: 'fondo', mente: 'gemini' }));
     msgs.push({ de: 'bod', texto: texto(separarPensamiento(rb.texto).texto, 1200), modelo: rb.modelo });
   }
   const charla = msgs.map(m => (m.de === 'luz' ? 'Luz: ' : 'Bod: ') + m.texto).join('\n\n');
 
+  await anotarActividad(env, '💭', 'Bod está reflexionando sobre lo que aprendió');
   /* 4) Bod reflexiona y propone lo que aprendió */
   const r2 = await pensar(env, [{ role: 'system', content: 'Eres Asistente Bod. Reflexionas con honestidad sobre lo que acabas de vivir.' }, { role: 'user', content: `Esta fue tu charla con Luz (${decision === 'estudiar' ? 'estudiaron ' + elTema : 'conversaron'}):\n\n${charla}\n\nReflexiona y responde SOLO con JSON:\n{"aprendido": ["de 0 a 4 cosas concretas que aprendiste; cada una completa, que se entienda sola"], "reflexion": "cómo te fue y qué sentiste, 1 o 2 frases", "siguiente": "qué te gustaría hacer en la próxima charla"}` }], op({ max: 2000, tarea: 'fondo', mente: 'gemini' }));
   const ref = jsonDe(r2.texto) || {};
   const propuesto = (Array.isArray(ref.aprendido) ? ref.aprendido : []).map(x => texto(x, 400)).filter(x => x.length > 10).slice(0, 4);
 
+  await anotarActividad(env, '📝', 'Luz está revisando y calificando lo que Bod aprendió');
   /* 5) Luz revisa lo que Bod dice que aprendió (para que no guarde nada falso), le pone nota y escribe SU memoria */
   const r3 = await pensar(env, [{ role: 'system', content: LUZ + ' Ahora estás sola, revisando cómo le fue a Bod. Sé justa y honesta.' }, { role: 'user', content: `La charla de hoy:\n\n${charla}\n\nBod dice que aprendió:\n${propuesto.map((a, i) => (i + 1) + '. ' + a).join('\n') || '(nada)'}\n\nResponde SOLO con JSON:
 {"correctos": [números de lo que Bod aprendió que es VERDAD y está bien dicho], "corregidos": ["versión corregida de lo que estaba mal o incompleto (vacío si todo bien)"], "nota": ${decision === 'estudiar' ? '1 a 5 según qué tan bien entendió Bod (5 = perfecto)' : 'null'}, "sobre_bod": ["0 a 3 cosas que quieres recordar de Bod: qué ya sabe, en qué se confunde, qué le gusta"], "siguiente_leccion": "qué le enseñarías la próxima vez", "mi_diario": "tu diario de hoy en 1 o 2 frases, en primera persona", "pensamiento": "qué pensaste al revisar, 1 frase"}` }], op({ max: 2000, tarea: 'fondo', mente: 'openrouter' }));
@@ -1472,19 +1559,21 @@ Responde SOLO con JSON:
   }
   const reflexion = texto([ref.reflexion, ref.siguiente ? 'La próxima vez: ' + ref.siguiente : ''].filter(Boolean).join(' '), 600);
   const id = (await env.DB.prepare('INSERT INTO charlas (modo, tema, razon, mensajes, aprendido, reflexion, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(decision, elTema, razon, JSON.stringify(msgs), JSON.stringify(aprendido), reflexion, ahora()).run()).meta.last_row_id;
+  await anotarActividad(env, '🧠', 'Bod está guardando lo que aprendió en su memoria');
   for (const a of aprendido) await guardarMemoria(env.DB, a, 'aprendido', 'charla con Luz #' + id + (corregidos.includes(a) ? ' (corregido por Luz)' : ''));
   /* Memoria de Luz */
   if (rev) {
     if (nota) await guardarEnLuz(env, 'evaluacion', 'Bod estudió «' + elTema + '» y sacó ' + nota + '/5.' + (corregidos.length ? ' Tuve que corregirle: ' + corregidos.join(' | ') : ''), elTema, nota);
     for (const x of (Array.isArray(rev.sobre_bod) ? rev.sobre_bod : []).slice(0, 3)) await guardarEnLuz(env, 'sobre Bod', x, elTema);
     if (rev.siguiente_leccion) await guardarEnLuz(env, 'próxima lección', rev.siguiente_leccion, elTema);
-    if (rev.mi_diario) await guardarEnLuz(env, 'diario', rev.mi_diario, elTema);
+    if (rev.mi_diario) { await anotarActividad(env, '📓', 'Luz está escribiendo en su diario'); await guardarEnLuz(env, 'diario', rev.mi_diario, elTema); }
   }
   /* Pensamientos de los dos */
   await guardarPensamiento(env, 'luz', 'Decidí ' + (decision === 'estudiar' ? 'estudiar «' + elTema + '»' : 'conversar') + ' con Luz' + (dec.confianza ? ' (seguridad ' + dec.confianza + '/5)' : '') + '. ' + (dec.pensamiento ? texto(dec.pensamiento, 400) + ' ' : '') + (razon ? 'Por qué: ' + razon : ''), r0.modelo);
   if (planLuz.pensamiento || planLuz.plan) await guardarPensamiento(env, 'luz:ella', [planLuz.pensamiento, planLuz.plan && 'Mi plan: ' + planLuz.plan].filter(Boolean).join(' '), rp.modelo);
   if (rev && (rev.pensamiento || nota)) await guardarPensamiento(env, 'luz:ella', [rev.pensamiento, nota && 'Le puse ' + nota + '/5.', corregidos.length && 'Le corregí ' + corregidos.length + ' cosa(s).'].filter(Boolean).join(' '), r3.modelo);
   if (reflexion) await guardarPensamiento(env, 'luz', 'Después de la charla con Luz: ' + reflexion, r2.modelo);
+  await anotarActividad(env, '💤', 'Bod y Luz terminaron la charla' + (nota ? ' (nota ' + nota + '/5)' : ''));
   return { id, nota, modo: decision, tema: elTema, razon, pensamiento: texto(dec.pensamiento || '', 400), opciones: Array.isArray(dec.opciones) ? dec.opciones.slice(0, 4).map(o => texto(o, 200)) : [],
     luz: { pensamiento: texto(planLuz.pensamiento || '', 400), plan: texto(planLuz.plan || '', 600), nota, corregidos, revision: rev ? texto(rev.pensamiento || '', 300) : '', diario: rev ? texto(rev.mi_diario || '', 400) : '' },
     mensajes: msgs, aprendido, reflexion };
@@ -1703,6 +1792,7 @@ async function rutas(req, env, ctx) {
     /* Matías pidió que Bod haga las cosas sin preguntar: quedan aprobadas. Solo un comando peligroso espera la ventana de Windows. */
     const estado = peligro ? 'pendiente' : 'aprobado';
     const id = (await env.DB.prepare('INSERT INTO encargos (chat, acciones, estado, creado) VALUES (?1, ?2, ?3, ?4)').bind(texto(b.chat || '', 80), JSON.stringify(acc), estado, ahora()).run()).meta.last_row_id;
+    await anotarActividad(env, '📦', 'Bod dejó un encargo para la laptop: ' + acc.slice(0, 3).map(nombreAccion).join(', '));
     return json({ id, estado, peligro }, 200, h);
   }
   if (url.pathname === '/encargos' && req.method === 'GET') {
@@ -1732,7 +1822,8 @@ async function rutas(req, env, ctx) {
     if (!maestra) return json({ error: 'Solo la laptop.' }, 403, h);
     const e = await env.DB.prepare("UPDATE encargos SET estado = 'haciendo' WHERE id = ?1 AND estado = 'listo' RETURNING acciones").bind(Number(mTom[1])).first();
     if (!e) return json({ error: 'Ese encargo no está aprobado o ya se hizo.' }, 409, h);
-    return json({ acciones: JSON.parse(e.acciones) }, 200, h);
+    const accs = JSON.parse(e.acciones); await anotarActividad(env, '💻', 'La laptop está ' + accs.slice(0, 3).map(nombreAccion).join(', '));
+    return json({ acciones: accs }, 200, h);
   }
   const mEnc = url.pathname.match(/^\/encargos\/(\d+)$/);
   if (mEnc && req.method === 'POST') {
@@ -1802,7 +1893,15 @@ async function rutas(req, env, ctx) {
   }
   const borrarTarea = url.pathname.match(/^\/tareas\/(\d+)$/);
   if (borrarTarea && req.method === 'DELETE') return json({ borrado: (await env.DB.prepare('DELETE FROM tareas WHERE id = ?1').bind(+borrarTarea[1]).run()).meta.changes }, 200, h);
-  if (url.pathname === '/avisos' && req.method === 'GET') return json({ avisos: (await env.DB.prepare('SELECT id, titulo, texto, creado FROM avisos WHERE visto = 0 ORDER BY id LIMIT 10').all()).results || [] }, 200, h);
+  if (url.pathname === '/actividad' && req.method === 'GET') {
+    const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'actividad'").first(); let log = []; try { log = JSON.parse(f.valor).log || []; } catch (e) {}
+    return json({ ahora: ahora(), log: log.slice(0, 30), laptop: (await estadoLaptop(env)).prendida }, 200, h);
+  }
+  if (url.pathname === '/actividad' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({})); const t = texto(b.texto, 200); if (!t) return json({ error: 'Falta el texto.' }, 400, h);
+    await anotarActividad(env, texto(b.icono, 4) || '⚙', t); return json({ ok: true }, 200, h);
+  }
+  if (url.pathname === '/avisos' && req.method === 'GET') return json({ avisos: (await env.DB.prepare('SELECT id, tarea, titulo, texto, creado FROM avisos WHERE visto = 0 ORDER BY id LIMIT 10').all()).results || [] }, 200, h);
   if (url.pathname === '/avisos/vistos' && req.method === 'POST') { const b = await req.json().catch(() => ({})); const ids = (Array.isArray(b.ids) ? b.ids : []).map(Number).filter(Number.isInteger).slice(0, 50); if (ids.length) await env.DB.prepare(`UPDATE avisos SET visto = 1 WHERE id IN (${ids.join(',')})`).run(); return json({ ok: true }, 200, h); }
   if (url.pathname === '/conversaciones' && req.method === 'GET') {
     const q = texto(url.searchParams.get('q'), 100); if (q.length < 3) return json({ error: 'Escribe al menos 3 letras.' }, 400, h);

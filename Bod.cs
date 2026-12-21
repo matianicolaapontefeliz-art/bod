@@ -209,6 +209,8 @@ namespace Bod
                 Uri u;
                 if (e.PermissionKind == CoreWebView2PermissionKind.Microphone && Uri.TryCreate(e.Uri, UriKind.Absolute, out u) && u.Scheme == "https" && u.Host == SITIO)
                     e.State = CoreWebView2PermissionState.Allow;
+                else if (e.PermissionKind == CoreWebView2PermissionKind.Notifications && Uri.TryCreate(e.Uri, UriKind.Absolute, out u) && u.Scheme == "https" && u.Host == SITIO)
+                    e.State = CoreWebView2PermissionState.Allow; // avisos de Bod (por ejemplo, cuando termina el curso)
                 else e.State = CoreWebView2PermissionState.Deny;
             };
 
