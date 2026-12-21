@@ -4,38 +4,49 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Perceptrón multicapa desde cero</title>
-<meta name="description" content="Un perceptrón multicapa (red neuronal) hecho desde cero en JavaScript: entrénalo en vivo y mira cómo aprende a separar los puntos.">
+<meta name="description" content="Un perceptrón multicapa (red neuronal) hecho desde cero en JavaScript: activaciones ReLU modernas, retropropagación, descenso de gradiente, inicialización y dropout. Entrénalo en vivo.">
 <style>
-  :root { --fondo: #0c0c0c; --panel: #141414; --linea: #2a2a2a; --texto: #d9d9d9; --blanco: #f5f5f5; --gris: #8d8d8d; --naranja: #e5a05b; --azul: #5b9be5; --verde: #7fbf7f; }
+  :root { --fondo: #0c0c0c; --panel: #141414; --linea: #2a2a2a; --texto: #d9d9d9; --blanco: #f5f5f5; --gris: #8d8d8d; --naranja: #e5a05b; --azul: #5b9be5; --verde: #7fbf7f; --rojo: #e06c6c; --amarillo: #e5c07b; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--fondo); color: var(--texto); font: 15px/1.55 system-ui, -apple-system, 'Segoe UI', sans-serif; }
-  header, main { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
+  header, main { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
   header { padding-top: 20px; }
   h1 { margin: 0 0 4px; font-size: clamp(1.3rem, 3vw, 1.8rem); color: var(--blanco); }
-  header p { margin: 0 0 14px; color: var(--gris); max-width: 70ch; }
-  .rejilla { display: grid; grid-template-columns: minmax(280px, 440px) 1fr; gap: 16px; padding-bottom: 28px; }
-  @media (max-width: 800px) { .rejilla { grid-template-columns: 1fr; } }
-  .caja { background: var(--panel); border: 1px solid var(--linea); border-radius: 12px; padding: 12px; }
+  header p { margin: 0 0 14px; color: var(--gris); max-width: 75ch; }
+  .rejilla { display: grid; grid-template-columns: minmax(280px, 440px) 1fr; gap: 16px; padding-bottom: 28px; align-items: start; }
+  @media (max-width: 860px) { .rejilla { grid-template-columns: 1fr; } }
+  .caja { background: var(--panel); border: 1px solid var(--linea); border-radius: 12px; padding: 12px; margin-bottom: 16px; }
+  .caja:last-child { margin-bottom: 0; }
   .caja h2 { margin: 0 0 8px; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--gris); font-weight: 600; }
+  .caja h3 { margin: 14px 0 0; font-size: .78rem; letter-spacing: .05em; text-transform: uppercase; color: var(--naranja); font-weight: 600; }
   canvas { width: 100%; display: block; border-radius: 8px; background: #101010; }
   #mapa { aspect-ratio: 1; }
-  #curva { height: 110px; margin-top: 10px; }
+  #curva { height: 120px; margin-top: 10px; }
   #red { width: 100%; height: auto; display: block; }
-  .controles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; margin-top: 12px; }
+  .controles { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px 14px; margin-top: 8px; }
   label { display: grid; gap: 4px; font-size: 13px; color: var(--gris); }
   label b { color: var(--blanco); font-weight: 600; }
   select, input[type=range] { width: 100%; accent-color: var(--naranja); }
   select { background: #1c1c1c; color: var(--texto); border: 1px solid var(--linea); border-radius: 8px; padding: 7px 8px; font: inherit; }
-  .botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   button { background: #1f1f1f; color: var(--blanco); border: 1px solid #353535; border-radius: 9px; padding: 9px 14px; font: inherit; cursor: pointer; }
   button:hover { background: #292929; }
   button.principal { background: var(--naranja); color: #1a1208; border-color: var(--naranja); font-weight: 600; }
+  button.chico { padding: 6px 10px; font-size: 13px; color: var(--texto); }
   :focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
-  #estado { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 13px; color: var(--gris); font-variant-numeric: tabular-nums; }
+  #estado { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; color: var(--gris); font-variant-numeric: tabular-nums; }
   #estado b { color: var(--blanco); }
-  .leyenda { display: flex; gap: 14px; font-size: 12px; color: var(--gris); margin-top: 8px; }
+  #aviso { margin-top: 8px; font-size: 13px; color: var(--amarillo); min-height: 1.3em; }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--gris); margin-top: 8px; }
   .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
-  details { margin-top: 12px; color: var(--gris); font-size: 14px; }
+  .barra { display: grid; grid-template-columns: 150px 1fr 70px; gap: 8px; align-items: center; font-size: 12px; color: var(--gris); margin: 5px 0; }
+  .barra .pista { height: 9px; background: #1f1f1f; border-radius: 6px; overflow: hidden; }
+  .barra .relleno { height: 100%; background: var(--verde); border-radius: 6px; }
+  .barra .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--texto); }
+  .salud { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--gris); margin-top: 6px; }
+  .salud b { color: var(--blanco); }
+  .mal { color: var(--rojo) !important; }
+  details { margin-top: 10px; color: var(--gris); font-size: 14px; }
   summary { cursor: pointer; color: var(--texto); }
   details p { margin: 8px 0 0; }
   code { background: #1c1c1c; padding: 1px 5px; border-radius: 5px; color: var(--texto); }
@@ -44,52 +55,115 @@
 <body>
 <header>
   <h1>Perceptrón multicapa, desde cero</h1>
-  <p>Una red neuronal hecha con JavaScript puro, sin librerías. Dale a <b>Entrenar</b> y mira cómo aprende a separar los puntos naranjas de los azules. Cambia las capas y las neuronas para ver qué puede y qué no puede aprender.</p>
+  <p>Una red neuronal hecha con JavaScript puro, sin librerías. Dale a <b>Entrenar</b> y mira cómo aprende a separar los puntos naranjas de los azules. Cambia la activación, la inicialización, el algoritmo de aprendizaje y la regularización para ver qué ayuda y qué rompe una red.</p>
 </header>
 <main>
   <div class="rejilla">
-    <section class="caja" aria-labelledby="t-mapa">
-      <h2 id="t-mapa">Lo que ve la red</h2>
-      <canvas id="mapa" width="400" height="400" role="img" aria-label="Mapa de colores con la zona que la red cree naranja o azul, y los puntos de entrenamiento"></canvas>
-      <div class="leyenda"><span><i style="background:var(--naranja)"></i>clase 1</span><span><i style="background:var(--azul)"></i>clase 0</span><span>○ puntos de entrenamiento · △ puntos de prueba</span></div>
-      <canvas id="curva" width="400" height="110" role="img" aria-label="Curva de la pérdida: baja cuando la red aprende"></canvas>
-      <div id="estado" role="status" aria-live="off"></div>
-    </section>
-    <section class="caja" aria-labelledby="t-red">
-      <h2 id="t-red">La red por dentro</h2>
-      <svg id="red" viewBox="0 0 560 300" role="img" aria-label="Diagrama de la red neuronal: cada línea es un peso, naranja si es positivo y azul si es negativo"></svg>
-      <div class="botones">
-        <button type="button" id="jugar" class="principal">Entrenar</button>
-        <button type="button" id="paso">1 época</button>
-        <button type="button" id="reiniciar">Reiniciar pesos</button>
-      </div>
-      <div class="controles">
-        <label>Datos
-          <select id="datos"><option value="circulo">Círculo dentro de anillo</option><option value="xor">XOR (esquinas opuestas)</option><option value="lunas">Dos lunas</option><option value="espiral">Dos espirales (difícil)</option></select>
-        </label>
-        <label>Activación de las capas ocultas
-          <select id="activacion"><option value="tanh">tanh</option><option value="relu">ReLU</option><option value="sigmoid">sigmoide</option></select>
-        </label>
-        <label><span>Capas ocultas: <b id="v-capas">2</b></span>
-          <input type="range" id="capas" min="0" max="4" value="2">
-        </label>
-        <label><span>Neuronas por capa: <b id="v-neuronas">6</b></span>
-          <input type="range" id="neuronas" min="1" max="12" value="6">
-        </label>
-        <label><span>Velocidad de aprendizaje: <b id="v-lr">0.02</b></span>
-          <input type="range" id="lr" min="0" max="100" value="62">
-        </label>
-        <label><span>Ruido en los datos: <b id="v-ruido">0.08</b></span>
-          <input type="range" id="ruido" min="0" max="30" value="8">
-        </label>
-      </div>
-      <details>
-        <summary>¿Qué está pasando?</summary>
-        <p>Cada neurona hace una cuenta simple: multiplica sus entradas por unos <b>pesos</b>, suma, y pasa el resultado por una función de <b>activación</b> (<code>tanh</code>, ReLU o sigmoide). Una sola neurona solo sabe trazar una línea recta. Al apilar capas, las neuronas combinan líneas y la red puede dibujar curvas.</p>
-        <p>Para aprender, la red adivina, mide su error (<b>pérdida</b>, con entropía cruzada) y usa la <b>retropropagación</b> para saber cuánto culpar a cada peso. Luego ajusta los pesos un poquito con el optimizador <b>Adam</b>. Eso se repite miles de veces.</p>
-        <p>Prueba con 0 capas ocultas en el círculo o en XOR: una sola neurona no puede, y la precisión se queda en ~50 %. Con 1 o 2 capas sí. La <b>precisión de prueba</b> usa puntos que la red nunca vio: si la de entrenamiento sube y la de prueba no, está memorizando en vez de aprender.</p>
-      </details>
-    </section>
+    <div>
+      <section class="caja" aria-labelledby="t-mapa">
+        <h2 id="t-mapa">Lo que ve la red</h2>
+        <canvas id="mapa" width="400" height="400" role="img" aria-label="Mapa de colores con la zona que la red cree naranja o azul, y los puntos de entrenamiento y de prueba"></canvas>
+        <div class="leyenda"><span><i style="background:var(--naranja)"></i>clase 1</span><span><i style="background:var(--azul)"></i>clase 0</span><span>○ entrenamiento · △ prueba</span></div>
+        <canvas id="curva" width="400" height="120" role="img" aria-label="Curvas de la pérdida de entrenamiento (verde) y de prueba (naranja)"></canvas>
+        <div class="leyenda"><span><i style="background:var(--verde)"></i>pérdida de entrenamiento</span><span><i style="background:var(--naranja)"></i>pérdida de prueba</span></div>
+        <div id="estado" role="status" aria-live="off"></div>
+        <div id="aviso" role="status" aria-live="polite"></div>
+      </section>
+      <section class="caja" aria-labelledby="t-resp">
+        <h2 id="t-resp">Responsabilidad por capa (retropropagación)</h2>
+        <div id="resp"></div>
+        <div class="salud" id="salud"></div>
+      </section>
+    </div>
+    <div>
+      <section class="caja" aria-labelledby="t-red">
+        <h2 id="t-red">La red por dentro</h2>
+        <svg id="red" viewBox="0 0 560 300" role="img" aria-label="Diagrama de la red neuronal: cada línea es un peso"></svg>
+        <div class="botones">
+          <button type="button" id="jugar" class="principal">Entrenar</button>
+          <button type="button" id="paso">1 época</button>
+          <button type="button" id="reiniciar">Reiniciar pesos</button>
+        </div>
+        <div class="botones" aria-label="Experimentos listos">
+          <button type="button" class="chico" id="x-ceros">Experimento: todo en ceros (simetría)</button>
+          <button type="button" class="chico" id="x-sobre">Experimento: sobreajuste</button>
+          <button type="button" class="chico" id="x-arreglo">Experimento: arreglarlo (dropout + L2)</button>
+        </div>
+
+        <h3>Datos</h3>
+        <div class="controles">
+          <label>Forma de los datos
+            <select id="datos"><option value="circulo">Círculo dentro de anillo</option><option value="xor">XOR (esquinas opuestas)</option><option value="lunas">Dos lunas</option><option value="espiral">Dos espirales (difícil)</option></select>
+          </label>
+          <label><span>Puntos de entrenamiento: <b id="v-n">200</b></span><input type="range" id="n" min="20" max="300" step="10" value="200"></label>
+          <label><span>Ruido en los datos: <b id="v-ruido">0.08</b></span><input type="range" id="ruido" min="0" max="40" value="8"></label>
+        </div>
+
+        <h3>La red</h3>
+        <div class="controles">
+          <label>Activación de cada neurona (no lineal)
+            <select id="activacion">
+              <option value="relu">ReLU (lineal rectificada)</option>
+              <option value="leaky">Leaky ReLU</option>
+              <option value="elu">ELU</option>
+              <option value="gelu">GELU (la de los transformers)</option>
+              <option value="silu">SiLU / Swish</option>
+              <option value="tanh">tanh</option>
+              <option value="sigmoid">sigmoide</option>
+            </select>
+          </label>
+          <label><span>Capas ocultas: <b id="v-capas">2</b></span><input type="range" id="capas" min="0" max="5" value="2"></label>
+          <label><span>Neuronas por capa: <b id="v-neuronas">8</b></span><input type="range" id="neuronas" min="1" max="16" value="8"></label>
+          <label>Inicialización de los pesos
+            <select id="init">
+              <option value="inteligente">Inteligente (He / Xavier)</option>
+              <option value="pequena">Aleatoria muy pequeña</option>
+              <option value="grande">Aleatoria muy grande</option>
+              <option value="ceros">Todo en ceros (¡rompe la red!)</option>
+            </select>
+          </label>
+        </div>
+
+        <h3>Aprendizaje</h3>
+        <div class="controles">
+          <label>Error que se mide
+            <select id="perdida">
+              <option value="cuadratico">Error cuadrático ½(real − pred)²</option>
+              <option value="cruzada" selected>Entropía cruzada</option>
+            </select>
+          </label>
+          <label>Algoritmo de descenso
+            <select id="opt">
+              <option value="sgd">Descenso de gradiente</option>
+              <option value="momentum">Gradiente con momentum</option>
+              <option value="adam" selected>Adam</option>
+            </select>
+          </label>
+          <label>Datos por paso
+            <select id="lote"><option value="1">1 (estocástico)</option><option value="10" selected>10 (mini-lote)</option><option value="0">Todos (lote completo)</option></select>
+          </label>
+          <label><span>Velocidad de aprendizaje: <b id="v-lr">0.01</b></span><input type="range" id="lr" min="0" max="100" value="33"></label>
+        </div>
+
+        <h3>Regularización (contra el sobreajuste)</h3>
+        <div class="controles">
+          <label><span>Dropout: <b id="v-drop">0.00</b></span><input type="range" id="dropout" min="0" max="70" value="0"></label>
+          <label>Regularización L2 (castiga pesos grandes)
+            <select id="l2"><option value="0">Apagada</option><option value="0.0003">Suave (0.0003)</option><option value="0.003">Media (0.003)</option><option value="0.01">Fuerte (0.01)</option></select>
+          </label>
+        </div>
+
+        <details>
+          <summary>¿Qué está pasando? (cada pieza)</summary>
+          <p><b>Activación no lineal.</b> Cada neurona hace <code>z = suma(peso × entrada) + sesgo</code> y luego pasa <code>z</code> por una función no lineal. <b>ReLU</b> (unidad lineal rectificada) es <code>max(0, z)</code>: barata y la más usada. Sus variantes modernas: <b>Leaky ReLU</b> deja pasar un poquito de lo negativo; <b>ELU</b>, <b>GELU</b> y <b>SiLU</b> son versiones suaves (GELU está en los transformers). Sin no linealidad, apilar capas no sirve: todo colapsa en una sola línea recta.</p>
+          <p><b>Error = real − predicción.</b> La red adivina una probabilidad <code>pred</code> y se compara con la respuesta <code>real</code> (0 o 1). El <b>error cuadrático</b> usa <code>½·(real − pred)²</code>; la <b>entropía cruzada</b> castiga más las respuestas muy seguras y equivocadas.</p>
+          <p><b>Descenso de gradiente.</b> El gradiente dice hacia dónde sube el error; cada peso se mueve en contra: <code>peso ← peso − velocidad × gradiente</code>. <b>Momentum</b> recuerda la dirección anterior y <b>Adam</b> ajusta la velocidad de cada peso por separado.</p>
+          <p><b>Retropropagación.</b> Va de la salida hacia atrás repartiendo la responsabilidad del error: primero la capa de salida, y de ahí cada capa anterior según cuánto influyó cada peso. El panel «Responsabilidad por capa» muestra cuánto gradiente le toca a cada capa. Si llega casi nada a las primeras capas, se llama <b>gradiente que se desvanece</b> (pasa con sigmoide y muchas capas).</p>
+          <p><b>Inicialización.</b> Si todos los pesos empiezan igual (ceros), todas las neuronas de una capa calculan lo mismo y reciben el mismo gradiente: nunca se diferencian (<b>simetría</b>) y la red no aprende. La inicialización inteligente usa números al azar con la escala correcta: <b>He</b> para ReLU (√(2/entradas)) y <b>Xavier</b> para tanh y sigmoide. Así las neuronas arrancan distintas y «vivas». Con ReLU una neurona «muerta» da siempre 0 y deja de aprender.</p>
+          <p><b>Sobreajuste.</b> Con pocos puntos y una red grande, la red memoriza: acierta el entrenamiento y falla la prueba (curva naranja arriba de la verde). <b>Dropout</b> apaga neuronas al azar en cada paso, así ninguna puede depender de otra. <b>L2</b> castiga los pesos grandes y mantiene la curva suave. Al predecir, el dropout se apaga. En mis pruebas (30 puntos, ruido alto) la regularización casi no cambia la precisión de prueba (87 % → 89 %), pero baja mucho la <b>pérdida de prueba</b> (1,44 → 0,31): la red deja de estar tan segura de respuestas equivocadas. L2 hace la mayor parte; dropout solo, con valor alto, no ayudó.</p>
+        </details>
+      </section>
+    </div>
   </div>
 </main>
 <script>
@@ -98,68 +172,118 @@
 function azar(semilla) { return function () { semilla |= 0; semilla = semilla + 0x6D2B79F5 | 0; let t = Math.imul(semilla ^ semilla >>> 15, 1 | semilla); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function gauss(r) { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); }
 
-/* ---------- Funciones de activación: f(z) y su derivada d(a) usando la salida a = f(z) ---------- */
+/* ---------- Activaciones NO LINEALES: f(z) y su derivada d(z). Cada neurona oculta usa una. ---------- */
+const GK = 0.7978845608028654, GC = 0.044715;
+const sig = z => 1 / (1 + Math.exp(-z));
 const ACT = {
-  tanh: { f: Math.tanh, d: a => 1 - a * a },
-  relu: { f: z => z > 0 ? z : 0, d: a => a > 0 ? 1 : 0 },
-  sigmoid: { f: z => 1 / (1 + Math.exp(-z)), d: a => a * (1 - a) }
+  relu:    { f: z => z > 0 ? z : 0,                         d: z => z > 0 ? 1 : 0 },                       /* unidad lineal rectificada */
+  leaky:   { f: z => z > 0 ? z : 0.01 * z,                  d: z => z > 0 ? 1 : 0.01 },
+  elu:     { f: z => z > 0 ? z : Math.exp(z) - 1,           d: z => z > 0 ? 1 : Math.exp(z) },
+  gelu:    { f: z => 0.5 * z * (1 + Math.tanh(GK * (z + GC * z * z * z))),
+             d: z => { const u = GK * (z + GC * z * z * z), t = Math.tanh(u); return 0.5 * (1 + t) + 0.5 * z * (1 - t * t) * GK * (1 + 3 * GC * z * z); } },
+  silu:    { f: z => z * sig(z),                            d: z => { const s = sig(z); return s * (1 + z * (1 - s)); } },
+  tanh:    { f: Math.tanh,                                  d: z => { const t = Math.tanh(z); return 1 - t * t; } },
+  sigmoid: { f: sig,                                        d: z => { const s = sig(z); return s * (1 - s); } }
 };
+const FAMILIA_RELU = new Set(['relu', 'leaky', 'elu', 'gelu', 'silu']);
 
 /* ---------- El perceptrón multicapa ----------
-   tam = [entradas, ...capas ocultas, 1]. La salida es una sigmoide (probabilidad de ser clase 1) y la pérdida es entropía cruzada. */
+   tam = [entradas, ...capas ocultas, 1]. La salida es una sigmoide (probabilidad de ser clase 1).
+   Error: «cuadratico» = ½(real − pred)²   ·   «cruzada» = entropía cruzada.
+   Ajustes que se pueden cambiar en vivo: perdida, opt ('sgd' | 'momentum' | 'adam'), l2, dropout. */
 class Red {
-  constructor(tam, activacion, r) {
-    this.tam = tam; this.act = ACT[activacion]; this.L = tam.length - 1; this.t = 0;
-    this.W = []; this.b = []; this.mW = []; this.vW = []; this.mb = []; this.vb = [];
+  constructor(tam, activacion, init, r, ajustes = {}) {
+    this.tam = tam; this.nombreAct = activacion; this.act = ACT[activacion]; this.L = tam.length - 1; this.t = 0; this.r = r; this.init = init;
+    this.perdida = ajustes.perdida || 'cruzada'; this.opt = ajustes.opt || 'adam'; this.l2 = ajustes.l2 || 0; this.dropout = ajustes.dropout || 0;
+    this.W = []; this.b = []; this.mW = []; this.vW = []; this.mb = []; this.vb = []; this.gradW = null; this.resp = new Array(this.L).fill(0);
     const cero = (n, m) => Array.from({ length: n }, () => new Float64Array(m));
     for (let l = 0; l < this.L; l++) {
-      const ent = tam[l], sal = tam[l + 1], esc = Math.sqrt(2 / (ent + sal)) * (activacion === 'relu' ? 1.4 : 1);
-      this.W.push(Array.from({ length: sal }, () => Float64Array.from({ length: ent }, () => gauss(r) * esc)));
-      this.b.push(new Float64Array(sal));
+      const ent = tam[l], sal = tam[l + 1], relu = FAMILIA_RELU.has(activacion);
+      /* Inicialización: la escala importa. He = √(2/entradas) para la familia ReLU; Xavier = √(2/(entradas+salidas)) para tanh y sigmoide. */
+      const esc = init === 'ceros' ? 0 : init === 'pequena' ? 0.01 : init === 'grande' ? 2 : relu ? Math.sqrt(2 / ent) : Math.sqrt(2 / (ent + sal));
+      this.W.push(Array.from({ length: sal }, () => Float64Array.from({ length: ent }, () => esc ? gauss(r) * esc : 0)));
+      this.b.push(new Float64Array(sal).fill(init === 'inteligente' && relu && l < this.L - 1 ? 0.01 : 0)); /* sesgo pequeño positivo: que ReLU arranque «despierta» */
       this.mW.push(cero(sal, ent)); this.vW.push(cero(sal, ent)); this.mb.push(new Float64Array(sal)); this.vb.push(new Float64Array(sal));
     }
   }
-  /* Pasada hacia adelante: devuelve las salidas de todas las capas */
-  adelante(x) {
-    const a = [Float64Array.from(x)];
+  /* Pasada hacia adelante. Guarda z (antes de activar), a (después) y la máscara del dropout. Con entrenar=false no hay dropout. */
+  pasada(x, entrenar) {
+    const a = [Float64Array.from(x)], z = [], m = [];
     for (let l = 0; l < this.L; l++) {
-      const ent = a[l], sal = new Float64Array(this.tam[l + 1]), ultima = l === this.L - 1;
-      for (let j = 0; j < sal.length; j++) {
-        let z = this.b[l][j]; const w = this.W[l][j];
-        for (let i = 0; i < ent.length; i++) z += w[i] * ent[i];
-        sal[j] = ultima ? 1 / (1 + Math.exp(-z)) : this.act.f(z);
+      const ent = a[l], n = this.tam[l + 1], zz = new Float64Array(n), sal = new Float64Array(n), ultima = l === this.L - 1;
+      for (let j = 0; j < n; j++) {
+        let s = this.b[l][j]; const w = this.W[l][j];
+        for (let i = 0; i < ent.length; i++) s += w[i] * ent[i];
+        zz[j] = s; sal[j] = ultima ? sig(s) : this.act.f(s);
       }
-      a.push(sal);
+      let mask = null;
+      if (!ultima && entrenar && this.dropout > 0) { /* dropout «invertido»: apaga neuronas al azar y escala las demás para que la suma se mantenga */
+        const keep = 1 - this.dropout; mask = new Float64Array(n);
+        for (let j = 0; j < n; j++) { mask[j] = this.r() < keep ? 1 / keep : 0; sal[j] *= mask[j]; }
+      }
+      z.push(zz); m.push(mask); a.push(sal);
     }
-    return a;
+    return { a, z, m };
   }
+  adelante(x) { return this.pasada(x, false).a; }
   predecir(x) { return this.adelante(x)[this.L][0]; }
-  /* Un paso de entrenamiento con un lote: retropropagación + Adam. Devuelve la pérdida media del lote. */
+  /* Pérdida y error medios de un conjunto (sin dropout) */
+  evaluar(X, Y) {
+    let p = 0, e = 0;
+    for (let k = 0; k < X.length; k++) {
+      const pr = this.predecir(X[k]), y = Y[k], err = y - pr; /* Error = Real − Predicción */
+      e += Math.abs(err);
+      p += this.perdida === 'cruzada' ? -(y * Math.log(pr + 1e-12) + (1 - y) * Math.log(1 - pr + 1e-12)) : 0.5 * err * err;
+    }
+    return { perdida: p / X.length, error: e / X.length };
+  }
+  /* Un paso: RETROPROPAGACIÓN (repartir la responsabilidad del error, capa por capa y peso por peso) + DESCENSO DE GRADIENTE. */
   entrenarLote(X, Y, lr) {
     const L = this.L, n = X.length, gW = this.W.map(c => c.map(f => new Float64Array(f.length))), gb = this.b.map(v => new Float64Array(v.length));
-    let perdida = 0;
     for (let k = 0; k < n; k++) {
-      const a = this.adelante(X[k]), p = a[L][0], y = Y[k];
-      perdida += -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
-      let delta = Float64Array.of(p - y); /* con sigmoide + entropía cruzada, el error de la salida es p − y */
+      const { a, z, m } = this.pasada(X[k], true), p = a[L][0], y = Y[k];
+      /* 1) Responsabilidad de la capa de salida: cuánto se equivocó y hacia dónde */
+      let delta = Float64Array.of(this.perdida === 'cruzada' ? p - y : (p - y) * p * (1 - p)); /* p − y = −(real − pred) */
       for (let l = L - 1; l >= 0; l--) {
         const ent = a[l];
+        /* 2) Responsabilidad de cada peso = (responsabilidad de la neurona) × (lo que le entró) */
         for (let j = 0; j < delta.length; j++) { gb[l][j] += delta[j]; const g = gW[l][j], d = delta[j]; for (let i = 0; i < ent.length; i++) g[i] += d * ent[i]; }
+        /* 3) Pasar la responsabilidad a la capa anterior, según el peso que las une, y por la pendiente de su activación */
         if (l > 0) {
-          const nuevo = new Float64Array(this.tam[l]);
-          for (let i = 0; i < nuevo.length; i++) { let s = 0; for (let j = 0; j < delta.length; j++) s += this.W[l][j][i] * delta[j]; nuevo[i] = s * this.act.d(a[l][i]); }
+          const nuevo = new Float64Array(this.tam[l]), mk = m[l - 1], zp = z[l - 1];
+          for (let i = 0; i < nuevo.length; i++) { let s = 0; for (let j = 0; j < delta.length; j++) s += this.W[l][j][i] * delta[j]; nuevo[i] = s * (mk ? mk[i] : 1) * this.act.d(zp[i]); }
           delta = nuevo;
         }
       }
     }
+    /* Cuánta responsabilidad (gradiente medio) le tocó a cada capa: así se ve si llega algo a las capas del principio */
+    this.gradW = gW.map(c => c.map(f => f.map(v => v / n)));
+    this.resp = this.gradW.map(c => { let s = 0, q = 0; c.forEach(f => f.forEach(v => { s += Math.abs(v); q++; })); return s / Math.max(1, q); });
+    /* 4) Descenso de gradiente: cada peso se mueve en contra de su gradiente */
     const b1 = 0.9, b2 = 0.999; this.t++;
-    const c1 = 1 - Math.pow(b1, this.t), c2 = 1 - Math.pow(b2, this.t);
-    const mover = (p, g, m, v, i) => { const gi = g[i] / n; m[i] = b1 * m[i] + (1 - b1) * gi; v[i] = b2 * v[i] + (1 - b2) * gi * gi; p[i] -= lr * (m[i] / c1) / (Math.sqrt(v[i] / c2) + 1e-8); };
+    const c1 = 1 - Math.pow(b1, this.t), c2 = 1 - Math.pow(b2, this.t), opt = this.opt, l2 = this.l2;
+    const mover = (p, g, m, v, i, decae) => {
+      const gi = g[i] / n + (decae ? l2 * p[i] : 0); /* L2: castiga los pesos grandes (no a los sesgos) */
+      if (opt === 'sgd') p[i] -= lr * gi;
+      else if (opt === 'momentum') { m[i] = 0.9 * m[i] + gi; p[i] -= lr * m[i]; }
+      else { m[i] = b1 * m[i] + (1 - b1) * gi; v[i] = b2 * v[i] + (1 - b2) * gi * gi; p[i] -= lr * (m[i] / c1) / (Math.sqrt(v[i] / c2) + 1e-8); }
+    };
     for (let l = 0; l < L; l++) for (let j = 0; j < this.W[l].length; j++) {
-      for (let i = 0; i < this.W[l][j].length; i++) mover(this.W[l][j], gW[l][j], this.mW[l][j], this.vW[l][j], i);
-      mover(this.b[l], gb[l], this.mb[l], this.vb[l], j);
+      for (let i = 0; i < this.W[l][j].length; i++) mover(this.W[l][j], gW[l][j], this.mW[l][j], this.vW[l][j], i, true);
+      mover(this.b[l], gb[l], this.mb[l], this.vb[l], j, false);
     }
-    return perdida / n;
+  }
+  /* ¿Está el «cerebro» activo? Neuronas ocultas vivas (su salida cambia según el dato) y diversidad (¿se rompió la simetría?) */
+  salud(X) {
+    let vivas = 0, total = 0; const muestra = X.slice(0, 120), salidas = muestra.map(x => this.adelante(x));
+    for (let l = 1; l < this.L; l++) for (let i = 0; i < this.tam[l]; i++) {
+      let s = 0, q = 0; salidas.forEach(a => { s += a[l][i]; q += a[l][i] * a[l][i]; });
+      const media = s / salidas.length, sd = Math.sqrt(Math.max(0, q / salidas.length - media * media));
+      total++; if (sd > 1e-3) vivas++;
+    }
+    let div = 0, c = 0;
+    for (let l = 0; l < this.L - 1; l++) { const W = this.W[l]; for (let i = 0; i < W[0].length; i++) { let s = 0, q = 0; W.forEach(f => { s += f[i]; q += f[i] * f[i]; }); const m = s / W.length; div += Math.sqrt(Math.max(0, q / W.length - m * m)); c++; } }
+    return { vivas, total, diversidad: c ? div / c : 0 };
   }
 }
 
@@ -184,80 +308,107 @@ if (typeof document !== 'undefined') (function () {
   const $ = id => document.getElementById(id);
   const mapa = $('mapa'), cm = mapa.getContext('2d'), curva = $('curva'), cc = curva.getContext('2d'), svg = $('red');
   const chico = document.createElement('canvas'); const RES = 56; chico.width = chico.height = RES; const cch = chico.getContext('2d');
-  let red, train, test, perdidas, epoca, jugando = false, semilla = 7, refresco = 0;
-  const lrDe = v => 0.001 * Math.pow(100, v / 100); /* 0.001 a 0.1, escala logarítmica */
-  const redondo = (v, d = 3) => String(+v.toFixed(d));
+  let red, train, test, hist, epoca, jugando = false, semilla = 7, refresco = 0, lineas = [];
+  const lrDe = v => 0.001 * Math.pow(1000, v / 100); /* 0.001 a 1, escala logarítmica */
+  const vDeLr = lr => Math.round(100 * Math.log(lr / 0.001) / Math.log(1000));
+  const redondo = (v, d = 3) => String(+Number(v).toFixed(d));
   const aXY = (x, y) => [(x + 1.15) / 2.3 * mapa.width, (1 - (y + 1.15) / 2.3) * mapa.height];
+  const ajustes = () => ({ perdida: $('perdida').value, opt: $('opt').value, l2: +$('l2').value, dropout: $('dropout').value / 100 });
+  const LR_BASE = { sgd: 0.1, momentum: 0.03, adam: 0.01 };
 
   function nueva(mismosDatos) {
     const r = azar(semilla++);
-    if (!mismosDatos || !train) { const tipo = $('datos').value, ruido = $('ruido').value / 100; train = crearDatos(tipo, 200, ruido, r); test = crearDatos(tipo, 100, ruido, r); }
+    if (!mismosDatos || !train) { const tipo = $('datos').value, ruido = $('ruido').value / 100; train = crearDatos(tipo, +$('n').value, ruido, r); test = crearDatos(tipo, 100, ruido, r); }
     const capas = +$('capas').value, neu = +$('neuronas').value;
-    red = new Red([2, ...Array(capas).fill(neu), 1], $('activacion').value, r);
-    perdidas = []; epoca = 0; armarDiagrama(); pintar(true);
+    red = new Red([2, ...Array(capas).fill(neu), 1], $('activacion').value, $('init').value, r, ajustes());
+    hist = { tr: [], te: [] }; epoca = 0; armarDiagrama(); medir(); pintar();
   }
+  function medir() { const a = red.evaluar(train.X, train.Y), b = red.evaluar(test.X, test.Y); hist.tr.push(a.perdida); hist.te.push(b.perdida); }
   function unaEpoca() {
-    const idx = train.X.map((_, i) => i); for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
-    const LOTE = 10; let total = 0, n = 0, lr = lrDe(+$('lr').value);
-    for (let s = 0; s < idx.length; s += LOTE) { const ii = idx.slice(s, s + LOTE); total += red.entrenarLote(ii.map(i => train.X[i]), ii.map(i => train.Y[i]), lr) * ii.length; n += ii.length; }
-    perdidas.push(total / n); epoca++;
+    Object.assign(red, ajustes());
+    const n = train.X.length, idx = train.X.map((_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(red.r() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    const LOTE = +$('lote').value || n, lr = lrDe(+$('lr').value);
+    for (let s = 0; s < n; s += LOTE) { const ii = idx.slice(s, s + LOTE); red.entrenarLote(ii.map(i => train.X[i]), ii.map(i => train.Y[i]), lr); }
+    epoca++; medir();
   }
   /* El mapa de colores: la red evalúa una rejilla de puntos; naranja = clase 1, azul = clase 0 */
   function pintarMapa() {
     const img = cch.createImageData(RES, RES);
     for (let j = 0; j < RES; j++) for (let i = 0; i < RES; i++) {
       const p = red.predecir([(i + 0.5) / RES * 2.3 - 1.15, 1.15 - (j + 0.5) / RES * 2.3]), k = (j * RES + i) * 4, f = Math.abs(p - 0.5) * 2;
-      const c = p >= 0.5 ? [229, 160, 91] : [91, 155, 229], base = 16;
-      img.data[k] = base + (c[0] - base) * (0.25 + 0.6 * f); img.data[k + 1] = base + (c[1] - base) * (0.25 + 0.6 * f); img.data[k + 2] = base + (c[2] - base) * (0.25 + 0.6 * f); img.data[k + 3] = 255;
+      const c = p >= 0.5 ? [229, 160, 91] : [91, 155, 229], base = 16, q = 0.25 + 0.6 * f;
+      img.data[k] = base + (c[0] - base) * q; img.data[k + 1] = base + (c[1] - base) * q; img.data[k + 2] = base + (c[2] - base) * q; img.data[k + 3] = 255;
     }
     cch.putImageData(img, 0, 0); cm.imageSmoothingEnabled = true; cm.drawImage(chico, 0, 0, mapa.width, mapa.height);
     const punto = (X, Y, triangulo) => X.forEach((p, k) => { const [x, y] = aXY(p[0], p[1]); cm.beginPath(); if (triangulo) { cm.moveTo(x, y - 5); cm.lineTo(x + 5, y + 4); cm.lineTo(x - 5, y + 4); cm.closePath(); } else cm.arc(x, y, 4, 0, 6.2832); cm.fillStyle = Y[k] ? '#e5a05b' : '#5b9be5'; cm.fill(); cm.lineWidth = 1.4; cm.strokeStyle = '#0c0c0c'; cm.stroke(); });
     punto(train.X, train.Y, false); punto(test.X, test.Y, true);
   }
   function pintarCurva() {
-    cc.clearRect(0, 0, curva.width, curva.height); if (perdidas.length < 2) return;
-    const datos = perdidas.slice(-300), max = Math.max(...datos, 0.7), w = curva.width, h = curva.height;
-    cc.strokeStyle = '#7fbf7f'; cc.lineWidth = 2; cc.beginPath();
-    datos.forEach((v, i) => { const x = i / (datos.length - 1) * (w - 10) + 5, y = h - 8 - v / max * (h - 18); i ? cc.lineTo(x, y) : cc.moveTo(x, y); }); cc.stroke();
+    cc.clearRect(0, 0, curva.width, curva.height); if (hist.tr.length < 2) return;
+    const tr = hist.tr.slice(-300), te = hist.te.slice(-300), max = Math.max(...tr, ...te, 0.3), w = curva.width, h = curva.height;
+    const linea = (d, color) => { cc.strokeStyle = color; cc.lineWidth = 2; cc.beginPath(); d.forEach((v, i) => { const x = i / (d.length - 1) * (w - 10) + 5, y = h - 8 - Math.min(v, max) / max * (h - 18); i ? cc.lineTo(x, y) : cc.moveTo(x, y); }); cc.stroke(); };
+    linea(te, '#e5a05b'); linea(tr, '#7fbf7f');
     cc.fillStyle = '#8d8d8d'; cc.font = '11px system-ui'; cc.fillText('pérdida (más baja = mejor)', 8, 12);
   }
-  /* El dibujo de la red: cada línea es un peso; naranja positivo, azul negativo, más gruesa = más fuerte */
-  let lineas = [];
+  /* El dibujo de la red. Modo «pesos»: naranja positivo, azul negativo. Modo «responsabilidad»: más verde y gruesa = más gradiente. */
   function armarDiagrama() {
     svg.innerHTML = ''; lineas = []; const tam = red.tam, W = 560, H = 300, ns = 'http://www.w3.org/2000/svg';
-    const pos = tam.map((n, l) => Array.from({ length: n }, (_, i) => [40 + l * (W - 80) / (tam.length - 1), H / 2 + (i - (n - 1) / 2) * Math.min(34, (H - 50) / Math.max(1, n - 1 || 1))]));
+    const pos = tam.map((n, l) => Array.from({ length: n }, (_, i) => [40 + l * (W - 80) / (tam.length - 1), H / 2 + (i - (n - 1) / 2) * Math.min(30, (H - 50) / Math.max(1, n - 1))]));
     const crear = (tipo, at) => { const e = document.createElementNS(ns, tipo); for (const k in at) e.setAttribute(k, at[k]); svg.appendChild(e); return e; };
     for (let l = 0; l < red.L; l++) for (let j = 0; j < tam[l + 1]; j++) for (let i = 0; i < tam[l]; i++) lineas.push({ l, j, i, e: crear('line', { x1: pos[l][i][0], y1: pos[l][i][1], x2: pos[l + 1][j][0], y2: pos[l + 1][j][1], 'stroke-linecap': 'round' }) });
-    pos.forEach((capa, l) => capa.forEach(([x, y]) => crear('circle', { cx: x, cy: y, r: tam[l] > 8 ? 7 : 10, fill: '#161616', stroke: '#bbb', 'stroke-width': 1.5 })));
+    pos.forEach((capa, l) => capa.forEach(([x, y]) => crear('circle', { cx: x, cy: y, r: tam[l] > 10 ? 6 : 9, fill: '#161616', stroke: '#bbb', 'stroke-width': 1.5 })));
     const rotulo = (x, t) => { const e = crear('text', { x, y: H - 6, 'text-anchor': 'middle', fill: '#8d8d8d', 'font-size': 12 }); e.textContent = t; };
     rotulo(pos[0][0][0], 'entrada (x, y)'); if (tam.length > 2) rotulo((pos[1][0][0] + pos[tam.length - 2][0][0]) / 2, tam.length > 3 ? 'capas ocultas' : 'capa oculta'); rotulo(pos[tam.length - 1][0][0], 'salida');
   }
-  function pintarPesos() { lineas.forEach(({ l, j, i, e }) => { const w = red.W[l][j][i]; e.setAttribute('stroke', w >= 0 ? '#e5a05b' : '#5b9be5'); e.setAttribute('stroke-width', Math.min(4, 0.3 + Math.abs(w) * 1.5)); e.setAttribute('stroke-opacity', Math.min(1, 0.25 + Math.abs(w) * 0.5)); }); }
-  function pintar(todo) {
-    pintarMapa(); pintarCurva(); pintarPesos();
-    const ul = perdidas.length ? perdidas[perdidas.length - 1] : null;
-    $('estado').innerHTML = '<span>Época <b>' + epoca + '</b></span><span>Pérdida <b>' + (ul == null ? '—' : redondo(ul)) + '</b></span><span>Precisión entrenamiento <b>' + Math.round(precision(red, train.X, train.Y) * 100) + ' %</b></span><span>Precisión prueba <b>' + Math.round(precision(red, test.X, test.Y) * 100) + ' %</b></span><span>Pesos <b>' + red.W.reduce((a, c) => a + c.length * c[0].length, 0) + '</b></span>';
+  function pintarLineas() {
+    lineas.forEach(({ l, j, i, e }) => {
+      const w = red.W[l][j][i];
+      e.setAttribute('stroke', w >= 0 ? '#e5a05b' : '#5b9be5'); e.setAttribute('stroke-width', Math.min(4, 0.3 + Math.abs(w) * 1.5)); e.setAttribute('stroke-opacity', Math.min(1, 0.25 + Math.abs(w) * 0.5));
+    });
+  }
+  function pintarResponsabilidad() {
+    const nom = l => l === red.L - 1 ? 'Capa de salida' : 'Capa ' + (l + 1) + (l === 0 ? ' (entrada→oculta)' : '');
+    $('resp').innerHTML = red.resp.map((v, l) => { const ancho = v > 0 ? Math.max(2, Math.min(100, (Math.log10(v) + 6) / 6 * 100)) : 0; return '<div class="barra"><span>' + nom(l) + '</span><span class="pista"><span class="relleno" style="display:block;width:' + ancho + '%"></span></span><span class="val">' + (v > 0 ? v.toExponential(1) : '0') + '</span></div>'; }).join('')
+      + '<div class="leyenda">Gradiente medio por peso (escala logarítmica). Si las primeras capas reciben casi nada, el error no llega hasta ellas.</div>';
+  }
+  function pintarSalud() {
+    const s = red.salud(train.X), clon = s.diversidad < 1e-6, pocas = s.total && s.vivas / s.total < 0.5;
+    $('salud').innerHTML = '<span>Neuronas ocultas vivas: <b class="' + (pocas ? 'mal' : '') + '">' + s.vivas + ' de ' + s.total + '</b></span>'
+      + '<span>Diversidad entre neuronas: <b class="' + (clon ? 'mal' : '') + '">' + (clon ? '0 (clones: hay simetría)' : redondo(s.diversidad, 2)) + '</b></span>';
+  }
+  function pintar() {
+    pintarMapa(); pintarCurva(); pintarLineas(); pintarResponsabilidad(); pintarSalud();
+    const tr = hist.tr[hist.tr.length - 1], te = hist.te[hist.te.length - 1], e = red.evaluar(train.X, train.Y).error;
+    const at = precision(red, train.X, train.Y), ap = precision(red, test.X, test.Y);
+    $('estado').innerHTML = '<span>Época <b>' + epoca + '</b></span><span>Pérdida <b>' + redondo(tr) + '</b> (prueba <b>' + redondo(te) + '</b>)</span><span>Error medio |real − pred| <b>' + redondo(e) + '</b></span><span>Precisión: entrenamiento <b>' + Math.round(at * 100) + ' %</b> · prueba <b>' + Math.round(ap * 100) + ' %</b></span><span>Pesos <b>' + red.W.reduce((a, c) => a + c.length * c[0].length, 0) + '</b></span>';
+    const brecha = at - ap;
+    $('aviso').textContent = epoca > 25 && brecha > 0.12 && te > tr * 1.4 ? '⚠ Sobreajuste: acierta el entrenamiento (' + Math.round(at * 100) + ' %) pero falla la prueba (' + Math.round(ap * 100) + ' %). Prueba dropout o L2.'
+      : epoca > 40 && at < 0.62 && red.init === 'ceros' ? '⚠ Con todo en ceros las neuronas son clones y no aprenden. Cambia a inicialización inteligente.' : '';
   }
   function bucle() {
     if (!jugando) return;
-    for (let k = 0; k < 3; k++) unaEpoca();
-    if (++refresco % 2 === 0) pintar(false);
+    const lote = +$('lote').value, n = train.X.length, pasos = Math.max(1, Math.ceil(n / (lote || n))), porCuadro = Math.max(1, Math.round(60 / pasos));
+    for (let k = 0; k < porCuadro; k++) unaEpoca();
+    if (++refresco % 2 === 0) pintar();
     requestAnimationFrame(bucle);
   }
   function poner(j) { jugando = j; $('jugar').textContent = j ? 'Pausar' : 'Entrenar'; if (j) requestAnimationFrame(bucle); }
+  function ver() { $('v-capas').textContent = $('capas').value; $('v-neuronas').textContent = $('neuronas').value; $('v-n').textContent = $('n').value; $('v-ruido').textContent = (+$('ruido').value / 100).toFixed(2); $('v-drop').textContent = (+$('dropout').value / 100).toFixed(2); $('v-lr').textContent = redondo(lrDe(+$('lr').value), 3); }
+  function poner_(valores, datosNuevos) { for (const k in valores) $(k).value = valores[k]; ver(); if (valores.opt) $('lr').value = vDeLr(LR_BASE[valores.opt]); ver(); if (datosNuevos) train = null; nueva(false); poner(true); }
 
   $('jugar').onclick = () => poner(!jugando);
-  $('paso').onclick = () => { poner(false); unaEpoca(); pintar(false); };
+  $('paso').onclick = () => { poner(false); unaEpoca(); pintar(); };
   $('reiniciar').onclick = () => nueva(true);
-  ['datos', 'ruido'].forEach(id => $(id).addEventListener('change', () => { train = null; nueva(false); }));
-  ['activacion', 'capas', 'neuronas'].forEach(id => $(id).addEventListener('change', () => nueva(true)));
-  $('capas').oninput = e => $('v-capas').textContent = e.target.value;
-  $('neuronas').oninput = e => $('v-neuronas').textContent = e.target.value;
-  $('ruido').oninput = e => $('v-ruido').textContent = (e.target.value / 100).toFixed(2);
-  $('lr').oninput = e => $('v-lr').textContent = redondo(lrDe(+e.target.value), 3);
-  $('v-lr').textContent = redondo(lrDe(+$('lr').value), 3);
+  ['datos', 'ruido', 'n'].forEach(id => $(id).addEventListener('change', () => { train = null; nueva(false); }));
+  ['activacion', 'capas', 'neuronas', 'init'].forEach(id => $(id).addEventListener('change', () => nueva(true)));
+  ['perdida', 'l2', 'lote'].forEach(id => $(id).addEventListener('change', () => { Object.assign(red, ajustes()); }));
+  $('opt').addEventListener('change', () => { $('lr').value = vDeLr(LR_BASE[$('opt').value]); ver(); Object.assign(red, ajustes()); });
+  ['capas', 'neuronas', 'n', 'ruido', 'dropout', 'lr'].forEach(id => $(id).addEventListener('input', ver));
+  $('x-ceros').onclick = () => poner_({ init: 'ceros', activacion: 'tanh', datos: 'circulo', n: 200, dropout: 0, l2: 0 }, true);
+  $('x-sobre').onclick = () => poner_({ init: 'inteligente', activacion: 'relu', datos: 'lunas', n: 30, ruido: 25, capas: 4, neuronas: 16, dropout: 0, l2: 0, opt: 'adam' }, true);
+  $('x-arreglo').onclick = () => poner_({ init: 'inteligente', activacion: 'relu', datos: 'lunas', n: 30, ruido: 25, capas: 4, neuronas: 16, dropout: 10, l2: 0.01, opt: 'adam' }, true);
 
-  nueva(false);
+  ver(); nueva(false);
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) poner(true);
 })();
 </script>

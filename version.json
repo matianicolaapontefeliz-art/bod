@@ -1,12 +1,22 @@
 {
-  "version": "3.28",
-  "nombre": "Red neuronal",
+  "version": "3.29",
+  "nombre": "Red neuronal completa",
   "fecha": "2026-12-21",
   "novedades": [
-    "Nuevo: un perceptrón multicapa hecho desde cero que se entrena en vivo dentro del chat (/perceptron o menú ☰): mapa de colores, curva de pérdida y el dibujo de la red con sus pesos.",
-    "Aprendí la habilidad «perceptron-multicapa»: sé explicarlo, construirlo en JavaScript (retropropagación y Adam) y mostrarlo."
+    "El perceptrón multicapa ahora tiene activaciones modernas (ReLU, Leaky ReLU, ELU, GELU, SiLU, tanh, sigmoide), error real − pred (cuadrático o entropía cruzada) y descenso de gradiente (puro, con momentum y Adam).",
+    "Se ve la retropropagación: un panel muestra cuánta responsabilidad (gradiente) le toca a cada capa. La inicialización inteligente (He/Xavier) rompe la simetría, y hay un experimento con todo en ceros para ver que la red no aprende.",
+    "Contra el sobreajuste: dropout y regularización L2, con curvas de pérdida de entrenamiento y de prueba y un aviso cuando la red memoriza. Mi habilidad «perceptron-multicapa» quedó actualizada con todo esto."
   ],
   "historial": [
+    {
+      "version": "3.28",
+      "nombre": "Red neuronal",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "Nuevo: un perceptrón multicapa hecho desde cero que se entrena en vivo dentro del chat (/perceptron o menú ☰): mapa de colores, curva de pérdida y el dibujo de la red con sus pesos.",
+        "Aprendí la habilidad «perceptron-multicapa»: sé explicarlo, construirlo en JavaScript (retropropagación y Adam) y mostrarlo."
+      ]
+    },
     {
       "version": "3.27",
       "nombre": "Prueba de nivel",
