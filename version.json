@@ -1,13 +1,23 @@
 {
-  "version": "3.41",
-  "nombre": "Ahorro de lecturas: rápido y estable",
+  "version": "3.42",
+  "nombre": "Dos bases de datos: D1 y Turso",
   "fecha": "2026-12-21",
   "novedades": [
-    "El reloj del servidor pasa de cada minuto a cada 5 minutos y los vectores se rellenan cada 10: se acaban las 1.440 revisiones diarias que agotaban el límite gratis de D1 (error 500 «Algo falló en el servidor»).",
-    "Groq y Cerebras siguen de primeras para hablar rápido; Gemini, OpenRouter y Cloudflare hacen el trabajo de fondo.",
-    "Copia completa guardada antes de este cambio en bod-respaldos."
+    "Todo lo que estudia Luz (charlas, apuntes, saberes, repasos, pruebas, exámenes) puede vivir en Turso mientras D1 guarda lo demás. Se activa solo si el servidor tiene TURSO_URL y TURSO_TOKEN; sin ellos todo sigue en D1 igual que antes.",
+    "Incluye servidor/migrar-a-turso.mjs para copiar esas tablas y comprobar el número de filas.",
+    "Pruebas nuevas: ninguna de las 314 consultas del código mezcla tablas de las dos bases."
   ],
   "historial": [
+    {
+      "version": "3.41",
+      "nombre": "Ahorro de lecturas: rápido y estable",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "El reloj del servidor pasa de cada minuto a cada 5 minutos y los vectores se rellenan cada 10: se acaban las 1.440 revisiones diarias que agotaban el límite gratis de D1 (error 500 «Algo falló en el servidor»).",
+        "Groq y Cerebras siguen de primeras para hablar rápido; Gemini, OpenRouter y Cloudflare hacen el trabajo de fondo.",
+        "Copia completa guardada antes de este cambio en bod-respaldos."
+      ]
+    },
     {
       "version": "3.40.1",
       "nombre": "Páginas completas y pausa de Luz",

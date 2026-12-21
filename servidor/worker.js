@@ -17,6 +17,7 @@ import H_SKILL from '../habilidades/skill-creator/SKILL.md';
 import H_SEGURIDAD from '../habilidades/ciberseguridad/SKILL.md';
 import VERSION from '../version.json';
 import { LENGUAJES, identificarLenguaje, analizarArchivo, analizarProyecto, recomendarTecnologias, estadoDeLenguajes, salidaCorrecta, lenguajeDePrueba, aIdLenguaje } from './ingenieria.js';
+import { conBases } from './bases.js';
 import { CATEGORIAS, conjunto, PREGUNTA_EXAMEN, calificar, resumir, rutasMedidas } from './examen.js';
 import { evaluarCriterio, nombresIguales, extraerRespuesta, validarPregunta, decidirNivel, siguienteNivel, puntuaciones, confianzaDe, repasosPendientes, decidirAccion, jaccard, ETAPAS, UMBRAL, NIVELES } from './aprendizaje.js';
 
@@ -2838,11 +2839,13 @@ async function rutas(req, env, ctx) {
 
 export default {
   async fetch(req, env, ctx) {
+    env = conBases(env); /* D1 + Turso si hay claves de Turso */
     try { return await rutas(req, env, ctx); }
     catch (e) { console.log('error', e.stack || e.message); return json({ error: 'Algo falló en el servidor.' }, 500, cors(req.headers.get('Origin'))); }
   },
   /* Una vez al día (ver [triggers] en wrangler.toml): XIOM.IA estudia solo */
   async scheduled(evento, env, ctx) {
+    env = conBases(env);
     /* El reloj suena cada 5 minutos (cada minuto agotaba las lecturas gratis de D1). Las tareas programadas y el estudio diario siguen una vez por hora (en el minuto 0) */
     const cuando = new Date(evento.scheduledTime), enPunto = cuando.getUTCMinutes() === 0;
     if (cuando.getUTCMinutes() === 45) ctx.waitUntil(sincronizarHabilidadesMemoria(env).then(r => console.log('habilidades en memoria', r), e => console.log('habilidades en memoria falló', e.message)));
