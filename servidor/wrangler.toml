@@ -19,8 +19,6 @@ binding = "AI"
 MODELOS = "@cf/qwen/qwen3.8-27b,@cf/openai/gpt-oss-120b,@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/zai-org/glm-4.7-flash"
 # Mente de respaldo cuando se acaba la IA gratis de Cloudflare (la clave va en el secreto GEMINI_CLAVE)
 GEMINI_MODELOS = "gemini-4-helium,gemini-helium,gemini-flash-lite-latest"
-# ChatGPT (de pago; la clave va en el secreto OPENAI_CLAVE)
-OPENAI_MODELOS = "gpt-5.4-mini,gpt-5.5"
 # OpenRouter: SOLO modelos gratis (terminan en :free; el código ignora cualquier otro)
 OPENROUTER_MODELOS = "z-ai/glm-5.3:free,nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free,prime-intellect/intellect-4:free"
 # Groq (gratis, la clave va en el secreto GROQ_CLAVE)

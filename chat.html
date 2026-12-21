@@ -892,7 +892,7 @@ const AYUDA = `Comandos:
   (en la laptop puedo crear carpetas, escribir archivos, leer e instalar cosas: siempre te pido permiso)
   /github             tus repositorios de GitHub (puedo programar en ellos con tu permiso)
   /imagen <idea>      hago una imagen (también /logo, /foto, /comercial)
-  /mente [nombre]     quién piensa: auto, deepseek, chatgpt, gemini, groq, openrouter, zai, cerebras, cloudflare; en la laptop también antigravity, hermes o geminicli
+  /mente [nombre]     quién piensa: auto, deepseek, gemini, groq, openrouter, zai, cerebras, cloudflare; en la laptop también antigravity, hermes o geminicli
   /bots               mis bots (asistentes con su propia tarea, como los GPTs)
   /bot crear <nombre>: <qué hace>   ·   /bot <nombre>   ·   /bot salir   ·   /bot borrar <nombre>
   /tarea <hora> <qué hago>   tarea diaria, por ejemplo: /tarea 8 dame una idea de proyecto
@@ -1030,12 +1030,12 @@ async function comando(t) {
   }
   if (['imagen', 'foto', 'logo', 'comercial', 'dibuja'].includes(cmd)) return arg ? crearImagen(arg, { imagen: 'libre', dibuja: 'libre' }[cmd] || cmd) : decir('Dime qué hago: /' + cmd + ' un robot amable', 'err');
   if (cmd === 'mente' || cmd === 'mentes') {
-    const n = { chatgpt: 'openai', gpt: 'openai' }[arg.toLowerCase()] || arg.toLowerCase();
+    const n = arg.toLowerCase();
     if (LAPTOP.includes(n)) { if (!(await cualesLaptop()).includes(n)) return decir(NOMBRE_MENTE[n] + ' solo funciona en el programa de la laptop (y tiene que estar instalado).', 'err'); estado.mente = n; guardar(); return decir('Listo: ' + NOMBRE_MENTE[n] + ' piensa primero, aquí en la laptop. /mente auto para volver a las de internet.', 'ok'); }
-    if (['deepseek', 'gemini', 'cloudflare', 'openai', 'groq', 'openrouter', 'zai', 'cerebras'].includes(n)) { estado.mente = n; guardar(); return decir('Listo: ' + n + ' piensa primero (si falla, ayudan las otras). /mente auto para repartir el trabajo.', 'ok'); }
+    if (['deepseek', 'gemini', 'cloudflare', 'groq', 'openrouter', 'zai', 'cerebras'].includes(n)) { estado.mente = n; guardar(); return decir('Listo: ' + n + ' piensa primero (si falla, ayudan las otras). /mente auto para repartir el trabajo.', 'ok'); }
     if (n === 'auto' || n === 'todas') { estado.mente = ''; guardar(); return decir('Listo: cada mente hace lo que mejor sabe. DeepSeek programa y crea, Gemini conversa y explica, Cloudflare ayuda si alguna falla.', 'ok'); }
     try { const j = await apiJson('/estado'); const m = j.mentes || {};
-      decir('Mis mentes:\n  cloudflare  ' + (m.cloudflare ? 'conectada (gratis)' : '—') + '\n  gemini      ' + (m.gemini ? 'conectada (gratis)' : 'sin conectar') + '\n  deepseek    ' + (m.deepseek ? 'conectada (de pago, muy barata)' : 'sin conectar') + '\n  chatgpt     ' + (m.openai ? 'conectada (de pago)' : 'sin conectar') + '\n  groq        ' + (m.groq ? 'conectada (gratis, muy rápida)' : 'sin conectar') + '\n  openrouter  ' + (m.openrouter ? 'conectada (gratis)' : 'sin conectar') + (await cualesLaptop()).map(n => '\n  ' + n.padEnd(12) + 'en la laptop (' + NOMBRE_MENTE[n] + ')').join('') + '\nAhora: ' + (estado.mente ? estado.mente + ' primero' : 'auto: DeepSeek programa y crea, Gemini conversa y explica, Cloudflare de respaldo') + '.\nCambiar: /mente auto | deepseek | chatgpt | gemini | groq | openrouter | cloudflare' + (HOST ? ' | antigravity | hermes | geminicli' : ''));
+      decir('Mis mentes:\n  cloudflare  ' + (m.cloudflare ? 'conectada (gratis)' : '—') + '\n  gemini      ' + (m.gemini ? 'conectada (gratis)' : 'sin conectar') + '\n  deepseek    ' + (m.deepseek ? 'conectada (de pago, muy barata)' : 'sin conectar')  + '\n  groq        ' + (m.groq ? 'conectada (gratis, muy rápida)' : 'sin conectar') + '\n  openrouter  ' + (m.openrouter ? 'conectada (gratis)' : 'sin conectar') + (await cualesLaptop()).map(n => '\n  ' + n.padEnd(12) + 'en la laptop (' + NOMBRE_MENTE[n] + ')').join('') + '\nAhora: ' + (estado.mente ? estado.mente + ' primero' : 'auto: DeepSeek programa y crea, Gemini conversa y explica, Cloudflare de respaldo') + '.\nCambiar: /mente auto | deepseek | chatgpt | gemini | groq | openrouter | cloudflare' + (HOST ? ' | antigravity | hermes | geminicli' : ''));
     } catch (e) { decir(mensajeError(e), 'err'); } return;
   }
   if (cmd === 'github') {
@@ -1432,8 +1432,8 @@ async function verConfiguracion() {
   try {
     const j = await apiJson('/configuracion');
     const hoy = Object.fromEntries(j.hoy.map(x => [x.mente, x]));
-    const nombres = { gemini: 'Gemini', cloudflare: 'Cloudflare', openrouter: 'OpenRouter', groq: 'Groq', openai: 'ChatGPT', deepseek: 'DeepSeek', zai: 'Z.ai (GLM)', cerebras: 'Cerebras', laptop: 'Laptop' };
-    const orden = ['gemini', 'openrouter', 'groq', 'cerebras', 'cloudflare', 'zai', 'openai', 'deepseek', 'laptop'].filter(m => j.conectadas[m] || hoy[m] || m === 'laptop' && HOST);
+    const nombres = { gemini: 'Gemini', cloudflare: 'Cloudflare', openrouter: 'OpenRouter', groq: 'Groq', deepseek: 'DeepSeek', zai: 'Z.ai (GLM)', cerebras: 'Cerebras', laptop: 'Laptop' };
+    const orden = ['gemini', 'openrouter', 'groq', 'cerebras', 'cloudflare', 'zai', 'deepseek', 'laptop'].filter(m => j.conectadas[m] || hoy[m] || m === 'laptop' && HOST);
     const total = j.hoy.reduce((a, x) => a + x.entrada + x.salida, 0), maxT = Math.max(1, ...j.hoy.map(x => x.entrada + x.salida));
     let t = 'CONFIGURACIÓN\n\n';
     t += '  Versión       ' + j.version + '\n  Este aparato  ' + (ES_MOVIL ? nombreAparato() : 'laptop (programa Bod)') + '\n';

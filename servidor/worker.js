@@ -1406,7 +1406,7 @@ function separarPensamiento(t) {
 async function guardarPensamiento(env, chat, pensamiento, modelo) {
   if (pensamiento) await env.DB.prepare('INSERT INTO pensamientos (chat, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4)').bind(chat, texto(pensamiento, 1000), modelo || '', ahora()).run();
 }
-const LIMITES = { gemini: 'gratis: unas 1.000 peticiones al día (Flash Lite)', cloudflare: 'gratis: 10.000 neuronas al día (las comparte con Empanadas Real)', openrouter: 'gratis: 50 peticiones al día', groq: 'gratis: unas 1.000 peticiones al día', zai: 'gratis: GLM Flash (1 petición a la vez)', cerebras: 'gratis: 1 millón de tokens al día (rapidísima, 5 a 15 por minuto)', openai: 'de pago: según tu saldo', deepseek: 'de pago: según tu saldo', laptop: 'en la laptop: Antigravity (plan Starter) y Hermes (usa Gemini)' };
+const LIMITES = { gemini: 'gratis: unas 1.000 peticiones al día (Flash Lite)', cloudflare: 'gratis: 10.000 neuronas al día (las comparte con Empanadas Real)', openrouter: 'gratis: 50 peticiones al día', groq: 'gratis: unas 1.000 peticiones al día', zai: 'gratis: GLM Flash (1 petición a la vez)', cerebras: 'gratis: 1 millón de tokens al día (rapidísima, 5 a 15 por minuto)', deepseek: 'de pago: según tu saldo', laptop: 'en la laptop: Antigravity (plan Starter) y Hermes (usa Gemini)' };
 const sinCupo = m => /4006|daily free allocation|neurons/i.test(m || '');
 /* Si Cloudflare dijo «sin cupo» hoy, no se le vuelve a preguntar hasta mañana (día UTC) */
 let cloudflareSinCupo = -1;
@@ -1417,7 +1417,6 @@ function proveedores(env) {
   const lista = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
   return {
     gemini: env.GEMINI_CLAVE && { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', clave: env.GEMINI_CLAVE, modelos: lista(env.GEMINI_MODELOS), extra: { reasoning_effort: 'low' }, maxTope: 16000 },
-    openai: env.OPENAI_CLAVE && { url: 'https://api.openai.com/v1/chat/completions', clave: env.OPENAI_CLAVE, modelos: lista(env.OPENAI_MODELOS), extra: {}, maxTope: 16000, maxNuevo: true },
     /* Groq: la más rápida (≈1 s). gpt-oss piensa por dentro: «medium» para programar, «low» para conversar; Qwen sin mostrar lo que piensa */
     groq: env.GROQ_CLAVE && { url: 'https://api.groq.com/openai/v1/chat/completions', clave: env.GROQ_CLAVE, modelos: lista(env.GROQ_MODELOS), extra: {}, maxTope: 8000, tpm: 8000,
       extraModelo: (m, tarea) => /gpt-oss/.test(m) ? { reasoning_effort: tarea === 'codigo' ? 'medium' : 'low' } : /qwen/.test(m) ? { reasoning_format: 'hidden' } : {} },
@@ -1502,9 +1501,9 @@ async function pensarProveedor(nombre, p, messages, { stream, max, tarea }) {
 /* Reparto del trabajo: cada mente hace lo que mejor sabe.
    Programar y crear → DeepSeek; conversar, explicar y español → Gemini; Cloudflare de respaldo (y para lo rápido). */
 /* Medido el 20-dic: Groq ≈1 s, Gemini Flash Lite ≈2 s, Gemini grandes 3–5 s, OpenRouter gratis lento. Groq va primero en todo. */
-const ORDEN = { codigo: ['groq', 'cerebras', 'deepseek', 'gemini', 'zai', 'openrouter', 'openai', 'cloudflare'], general: ['groq', 'cerebras', 'gemini', 'openrouter', 'zai', 'cloudflare', 'openai', 'deepseek'], rapido: ['groq', 'cerebras', 'gemini', 'cloudflare', 'openrouter', 'zai', 'openai', 'deepseek'],
+const ORDEN = { codigo: ['groq', 'cerebras', 'deepseek', 'gemini', 'zai', 'openrouter', 'cloudflare'], general: ['groq', 'cerebras', 'gemini', 'openrouter', 'zai', 'cloudflare', 'deepseek'], rapido: ['groq', 'cerebras', 'gemini', 'cloudflare', 'openrouter', 'zai', 'deepseek'],
   /* Trabajo de fondo (traducir, estudiar, reflexionar, aprender, tareas programadas): lo hacen Gemini, OpenRouter y Cloudflare, para que Groq —el más rápido— quede libre para hablar con Matías */
-  fondo: ['gemini', 'openrouter', 'cloudflare', 'cerebras', 'zai', 'groq', 'openai', 'deepseek'] };
+  fondo: ['gemini', 'openrouter', 'cloudflare', 'cerebras', 'zai', 'groq', 'deepseek'] };
 const ES_CODIGO = /\b(rust|cargo|codigo|programa|programar|programacion|funcion|javascript|typescript|python|html|css|react|node|api|error|bug|script|app|aplicacion|pagina|web|servidor|base de datos|sql|github|repositorio|instala|comando|archivo|carpeta|crea|creame|hazme|construye|desarrolla|logo|animacion|3d)\b/;
 function tareaDe(t, habilidad, autonomo) {
   if (autonomo || (habilidad && habilidad.nombre !== 'espanol')) return 'codigo';
@@ -2295,7 +2294,7 @@ async function rutas(req, env, ctx) {
       env.DB.prepare('SELECT mensajes, sin_ia FROM uso WHERE dia = ?1').bind(diaHoy()),
       env.DB.prepare('SELECT COUNT(*) n FROM diario'),
     ]);
-    return json({ version: VERSION.version, memorias: mem.results[0].n, porTipo: tipos.results, mensajes: msgs.results[0].n, chats: msgs.results[0].chats, hoy: uso.results[0] || { mensajes: 0, sin_ia: 0 }, dias: dias.results[0].n, habilidades: (await todasHabilidades(env.DB)).length, tope: TOPE_DIA, modelos: String(env.MODELOS || MODELOS_INICIALES).split(','), respaldo: env.GEMINI_CLAVE && env.GEMINI_MODELOS ? String(env.GEMINI_MODELOS).split(',').map(m => 'gemini/' + m.trim()) : [], mentes: { cloudflare: true, gemini: !!env.GEMINI_CLAVE, deepseek: !!env.DEEPSEEK_CLAVE, openai: !!(env.OPENAI_CLAVE && env.OPENAI_MODELOS), groq: !!(env.GROQ_CLAVE && env.GROQ_MODELOS), openrouter: !!(env.OPENROUTER_CLAVE && env.OPENROUTER_MODELOS) } }, 200, h);
+    return json({ version: VERSION.version, memorias: mem.results[0].n, porTipo: tipos.results, mensajes: msgs.results[0].n, chats: msgs.results[0].chats, hoy: uso.results[0] || { mensajes: 0, sin_ia: 0 }, dias: dias.results[0].n, habilidades: (await todasHabilidades(env.DB)).length, tope: TOPE_DIA, modelos: String(env.MODELOS || MODELOS_INICIALES).split(','), respaldo: env.GEMINI_CLAVE && env.GEMINI_MODELOS ? String(env.GEMINI_MODELOS).split(',').map(m => 'gemini/' + m.trim()) : [], mentes: { cloudflare: true, gemini: !!env.GEMINI_CLAVE, deepseek: !!env.DEEPSEEK_CLAVE, groq: !!(env.GROQ_CLAVE && env.GROQ_MODELOS), openrouter: !!(env.OPENROUTER_CLAVE && env.OPENROUTER_MODELOS) } }, 200, h);
   }
   if (url.pathname === '/exportar' && req.method === 'GET') {
     /* Las conversaciones en formato para entrenar un modelo (JSONL: una conversación por línea) */

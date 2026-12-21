@@ -1,13 +1,21 @@
 {
-  "version": "3.31",
-  "nombre": "Bod más listo",
+  "version": "3.31.1",
+  "nombre": "Solo mentes gratis",
   "fecha": "2026-12-21",
   "novedades": [
-    "Examen (/examen): 15 preguntas difíciles (o 17 fáciles, o 52) de código, cálculo, lógica e instrucciones, corregidas por un programa y no por una IA, para saber de verdad si Bod mejora. Las respuestas esperadas se calcularon ejecutando código.",
-    "Memoria que entiende significado: cada recuerdo tiene un vector (Gemini, gratis) y busco por palabras y por significado a la vez. /memoria limpiar propone borrar repetidas, notas sueltas y títulos sin contenido; solo borra si confirmas, lo borrado se guarda aparte y /memoria restaurar lo devuelve.",
-    "/piensa resuelve dos veces por caminos distintos y un revisor comprueba los pasos. /reglas: cuando me corriges («te equivocaste», «recuerda que…») saco una regla y la sigo después. /examen mentes mide a cada mente y /rutas muestra el orden medido (cuando haya cupo para medir)."
+    "Quité ChatGPT (OpenAI de pago) de mis mentes: ya no puedo gastar tu dinero. Solo uso mentes gratis. Los modelos abiertos gpt-oss de Groq, Cerebras y Cloudflare siguen, porque son gratis."
   ],
   "historial": [
+    {
+      "version": "3.31",
+      "nombre": "Bod más listo",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "Examen (/examen): 15 preguntas difíciles (o 17 fáciles, o 52) de código, cálculo, lógica e instrucciones, corregidas por un programa y no por una IA, para saber de verdad si Bod mejora. Las respuestas esperadas se calcularon ejecutando código.",
+        "Memoria que entiende significado: cada recuerdo tiene un vector (Gemini, gratis) y busco por palabras y por significado a la vez. /memoria limpiar propone borrar repetidas, notas sueltas y títulos sin contenido; solo borra si confirmas, lo borrado se guarda aparte y /memoria restaurar lo devuelve.",
+        "/piensa resuelve dos veces por caminos distintos y un revisor comprueba los pasos. /reglas: cuando me corriges («te equivocaste», «recuerda que…») saco una regla y la sigo después. /examen mentes mide a cada mente y /rutas muestra el orden medido (cuando haya cupo para medir)."
+      ]
+    },
     {
       "version": "3.30",
       "nombre": "Redes neuronales modernas",
