@@ -1,13 +1,23 @@
 {
-  "version": "3.30",
-  "nombre": "Redes neuronales modernas",
+  "version": "3.31",
+  "nombre": "Bod más listo",
   "fecha": "2026-12-21",
   "novedades": [
-    "Nuevas herramientas dentro del chat: /cnn (red convolucional con filtros y mapas de características), /rnn (RNN, LSTM y GRU: mide cuánto gradiente llega al pasado y compáralas entrenando) y /transformer (atención: aprende a invertir secuencias y muestra a qué mira cada posición).",
-    "El perceptrón (/perceptron) ahora tiene normalización por lotes y RMSprop además de Adam, dropout y L2. Todo corre sobre un mini-Keras propio y cada página muestra el código de Keras real equivalente para Google Colab (Keras real no se instaló: es muy pesado para tu internet).",
-    "Hugging Face: /hf busca modelos, datasets y Spaces (público y gratis), y yo puedo hacerlo solo con web:hf. Muestro fichas con tarea, licencia y descargas; no ejecuto los modelos. Nueva habilidad «redes-neuronales-avanzadas» con lo que medí, incluidas las limitaciones."
+    "Examen (/examen): 15 preguntas difíciles (o 17 fáciles, o 52) de código, cálculo, lógica e instrucciones, corregidas por un programa y no por una IA, para saber de verdad si Bod mejora. Las respuestas esperadas se calcularon ejecutando código.",
+    "Memoria que entiende significado: cada recuerdo tiene un vector (Gemini, gratis) y busco por palabras y por significado a la vez. /memoria limpiar propone borrar repetidas, notas sueltas y títulos sin contenido; solo borra si confirmas, lo borrado se guarda aparte y /memoria restaurar lo devuelve.",
+    "/piensa resuelve dos veces por caminos distintos y un revisor comprueba los pasos. /reglas: cuando me corriges («te equivocaste», «recuerda que…») saco una regla y la sigo después. /examen mentes mide a cada mente y /rutas muestra el orden medido (cuando haya cupo para medir)."
   ],
   "historial": [
+    {
+      "version": "3.30",
+      "nombre": "Redes neuronales modernas",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "Nuevas herramientas dentro del chat: /cnn (red convolucional con filtros y mapas de características), /rnn (RNN, LSTM y GRU: mide cuánto gradiente llega al pasado y compáralas entrenando) y /transformer (atención: aprende a invertir secuencias y muestra a qué mira cada posición).",
+        "El perceptrón (/perceptron) ahora tiene normalización por lotes y RMSprop además de Adam, dropout y L2. Todo corre sobre un mini-Keras propio y cada página muestra el código de Keras real equivalente para Google Colab (Keras real no se instaló: es muy pesado para tu internet).",
+        "Hugging Face: /hf busca modelos, datasets y Spaces (público y gratis), y yo puedo hacerlo solo con web:hf. Muestro fichas con tarea, licencia y descargas; no ejecuto los modelos. Nueva habilidad «redes-neuronales-avanzadas» con lo que medí, incluidas las limitaciones."
+      ]
+    },
     {
       "version": "3.29",
       "nombre": "Red neuronal completa",

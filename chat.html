@@ -256,6 +256,9 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 <button type="button" data-cmd="/google"><span>✉</span>Google: correo, calendario, Drive</button>
 <button type="button" data-cmd="/pantalla"><span>👀</span>Mirar la pantalla de la laptop</button>
 <button type="button" data-cmd="/perceptron"><span>🧠</span>Red neuronal (perceptrón multicapa)</button>
+<button type="button" data-cmd="/examen"><span>📝</span>Examen (¿qué tan listo es Bod?)</button>
+<button type="button" data-cmd="/memoria"><span>🗂</span>Memoria (limpiar y buscar por significado)</button>
+<button type="button" data-cmd="/reglas"><span>📏</span>Reglas que aprendí de mis errores</button>
 <button type="button" data-cmd="/cnn"><span>🖼</span>Red convolucional (CNN, imágenes)</button>
 <button type="button" data-cmd="/rnn"><span>🔁</span>Redes recurrentes (RNN, LSTM, GRU)</button>
 <button type="button" data-cmd="/transformer"><span>✨</span>Atención y Transformers</button>
@@ -294,7 +297,7 @@ const $ = s => document.querySelector(s);
 const lista = $('#lista'), caja = $('#caja');
 const GUARDADO = 'bod-chat-v1';
 let estado = (() => { try { return JSON.parse(localStorage.getItem(GUARDADO)) || null; } catch (e) { return null; } })() || { chat: nuevoId(), msgs: [], desdeRepaso: 0 };
-let ocupado = false, parar = null, cancelado = false;
+let ocupado = false, parar = null, cancelado = false, ultimaLimpieza = [];
 let VER = { version: '', novedades: [], historial: [] };
 
 /* ---------- Bod.exe: guardar y abrir archivos en «Proyectos de Bod» ---------- */
@@ -874,6 +877,10 @@ async function repasar(callado) {
 /* ---------- Comandos ---------- */
 const AYUDA = `Comandos:
   /perceptron         un perceptrón multicapa (red neuronal) que se entrena en vivo
+  /examen [piensa|mentes|facil|completo]  mido qué tan bien respondo (lo corrige un programa)
+  /piensa <pregunta>  la resuelvo dos veces y un revisor verifica (más lento, se equivoca menos)
+  /memoria [limpiar]  mi memoria: busco por significado y limpio repetidos (tú confirmas)
+  /reglas  /rutas     lo que aprendí de tus correcciones · qué mente uso para qué
   /cnn  /rnn  /transformer   red convolucional, redes recurrentes (RNN, LSTM, GRU) y atención
   /hf <qué>           busca modelos en Hugging Face (/hf datasets mnist, /hf distilbert/distilbert-base-uncased)
   /crea <idea>        trabajo SOLO: decido el plan y creo los archivos por pasos
@@ -1116,6 +1123,79 @@ async function comando(t) {
       const html = await r.text(), l = decir(texto + ' Pídeme que te lo explique.', 'ok');
       vistaPrevia([{ ruta: archivo, contenido: html }], l);
     } catch (e) { return decir(mensajeError(e), 'err'); } return;
+  }
+  if (cmd === 'examen' || cmd === 'examenes') {
+    const CAT = { calculo: 'Cálculo', logica: 'Lógica', codigo: 'Código', instrucciones: 'Instrucciones', espanol: 'Español y datos' }, barra = k => '█'.repeat(k.ok) + '░'.repeat(k.de - k.ok);
+    const mostrar = (r, titulo) => titulo + '\n' + Object.entries(CAT).filter(([k]) => r.resumen[k]).map(([k, n]) => '  ' + n.padEnd(16) + barra(r.resumen[k]) + ' ' + r.resumen[k].ok + '/' + r.resumen[k].de).join('\n') + '\n  TOTAL ' + r.resumen.total.ok + '/' + r.resumen.total.de + ' (' + Math.round(100 * r.resumen.total.ok / Math.max(1, r.resumen.total.de)) + ' %) · ' + (r.ms / 1000).toFixed(1) + ' s por respuesta' + (r.errores ? ' · ' + r.errores + ' sin responder (' + (r.erroresTexto[0] || '') + ')' : '') + (r.fallas.length ? '\n  Falló: ' + r.fallas.map(f => f.id + ' «' + String(f.resp).slice(0, 24) + '»').join(', ') : '');
+    const correr = async (modo, mente, set) => { const c = await apiJson('/examen', { modo, mente, set }); let r = { hechas: 0 }; do { ponerEstado('examen' + (modo === 'piensa' ? ' (razonando)' : '') + (mente ? ' · ' + mente : '') + ' ' + r.hechas + '/' + c.total); r = await apiJson('/examen/seguir', { id: c.id }); } while (r.estado === 'en curso'); if (r.estado === 'fallido') throw new Error('Casi todas las mentes estaban sin cupo o descansando (' + (r.erroresTexto[0] || 'sin detalle').slice(0, 90) + '). Mira /bateria y repite el examen más tarde.'); return r; };
+    const nombre = mente => mente || 'Bod tal como está';
+    if (/^(resultados|historial|ver)$/i.test(arg)) {
+      try { const j = await apiJson('/examen'); if (!j.examenes.length) return decir('Todavía no hay exámenes. Escribe /examen.'); return decir('Últimos exámenes:\n' + j.examenes.filter(e => e.estado === 'listo').map(e => '#' + e.id + ' ' + (e.modo === 'piensa' ? 'razonando' : 'directo') + ' · ' + nombre(e.mente) + ' · ' + (e.conjunto === 'completo' ? 'completo' : 'corto') + ' → ' + e.resumen.total.ok + '/' + e.resumen.total.de + ' (' + (e.ms / 1000).toFixed(1) + ' s)').join('\n'), 'ok'); } catch (e) { return decir(mensajeError(e), 'err'); }
+    }
+    if (ocupado) return decir('Estoy ocupado con otra cosa. Espera a que termine.', 'err');
+    ocupado = true; reportar('📝', 'Bod está haciendo su examen');
+    try {
+      if (/^mentes?$/i.test(arg)) {
+        const j = await apiJson('/examen'); decir('Voy a examinar a cada mente gratis (' + j.mentes.join(', ') + '). Son 15 preguntas difíciles por mente, unos minutos en total. Gasta un poco del cupo gratis de cada una.', 'ok'); const filas = [];
+        for (const m of j.mentes) { try { const r = await correr('directo', m, 'dificil'); filas.push(r); decir(mostrar(r, '▸ ' + m), r.errores > 5 ? 'err' : 'ok'); } catch (e) { decir('▸ ' + m + ': ' + mensajeError(e), 'err'); } }
+        const rr = await apiJson('/examen/rutas', { aplicar: true });
+        decir(rr.aplicado ? 'Listo. Ya ordeno las mentes por lo que midió el examen (más acierto primero; entre las que empatan, la más rápida):\n  Programar → ' + rr.rutas.codigo.join(' › ') + '\n  Conversar → ' + rr.rutas.general.join(' › ') + '\n/rutas borrar lo devuelve al orden de antes.' : 'No pude calcular rutas (hacen falta al menos 3 mentes con examen).', rr.aplicado ? 'ok' : 'err');
+        return;
+      }
+      const ant = ((await apiJson('/examen')).examenes || []).filter(e => e.estado === 'listo' && e.modo === 'directo' && !e.mente && e.conjunto === (arg === 'completo' ? 'completo' : arg === 'facil' ? 'corto' : 'dificil'))[0];
+      if (/^(piensa|razona|razonar)$/i.test(arg)) {
+        decir('Examen de 15 preguntas difíciles dos veces: contestando directo y razonando con verificación (dos soluciones y un revisor). Tarda unos minutos.', 'ok');
+        const a = await correr('directo', '', 'dificil'); decir(mostrar(a, '▸ Directo'), 'ok'); const b = await correr('piensa', '', 'dificil'); decir(mostrar(b, '▸ Razonando con verificación'), 'ok');
+        const d = b.resumen.total.ok - a.resumen.total.ok; return decir(d > 0 ? 'Razonar con verificación acertó ' + d + ' más (' + a.resumen.total.ok + ' → ' + b.resumen.total.ok + ' de ' + a.resumen.total.de + ').' + (b.ms > a.ms * 2 ? ' A cambio tarda ' + (b.ms / a.ms).toFixed(1) + ' veces más y gasta unas 3 veces más cupo.' : '') : d < 0 ? 'Razonar con verificación acertó ' + (-d) + ' menos. En este examen no ayudó.' : 'Acertó lo mismo (' + a.resumen.total.ok + ' de ' + a.resumen.total.de + '). Con 15 preguntas no se nota diferencia.', 'ok');
+      }
+      const completo = arg === 'completo', facil = arg === 'facil', r = await correr('directo', '', completo ? 'completo' : facil ? 'corto' : 'dificil');
+      decir(mostrar(r, 'Examen de Bod (' + (completo ? '52' : facil ? '17 fáciles' : '15 difíciles') + ' preguntas, corregidas por un programa, no por una IA)') + (ant ? '\n  Antes: ' + ant.resumen.total.ok + '/' + ant.resumen.total.de + ' → ahora ' + r.resumen.total.ok + '/' + r.resumen.total.de : '\n  Es el primero: queda como punto de partida.') + '\nOtros: /examen piensa · /examen mentes · /examen facil · /examen completo · /examen resultados', 'ok');
+    } catch (e) { decir('El examen se cortó: ' + mensajeError(e), 'err'); } finally { ocupado = false; ponerEstado(); }
+    return;
+  }
+  if (cmd === 'rutas' || cmd === 'ruta') {
+    try {
+      if (/^(borrar|quitar|reiniciar)$/i.test(arg)) { await apiJson('/examen/rutas', { borrar: true }); return decir('Listo: vuelvo al orden de mentes de antes.', 'ok'); }
+      const j = await apiJson('/examen'), f = o => o.join(' › ');
+      return decir(j.rutaActiva ? 'Orden de mentes MEDIDO por el examen (el que uso ahora):\n  Programar → ' + f(j.rutaActiva.codigo || j.orden.codigo) + '\n  Conversar → ' + f(j.rutaActiva.general || j.orden.general) + '\nVolver al de antes: /rutas borrar. Volver a medir: /examen mentes.' : 'Uso el orden fijo de siempre (el más rápido primero):\n  Programar → ' + f(j.orden.codigo) + '\n  Conversar → ' + f(j.orden.general) + '\nPara que lo decida un examen: /examen mentes.', 'ok');
+    } catch (e) { return decir(mensajeError(e), 'err'); }
+  }
+  if (cmd === 'memoria' || cmd === 'memorias') {
+    try {
+      if (/^restaurar/i.test(arg)) { const j = await apiJson('/memoria/restaurar', {}); return decir(j.restauradas ? 'Devolví ' + j.restauradas + ' recuerdo(s) que había borrado en la última limpieza.' : 'No hay nada que restaurar.', j.restauradas ? 'ok' : 'err'); }
+      if (/^limpiar/i.test(arg)) {
+        if (/\bsi\b|\bsí\b|confirmo/i.test(arg)) {
+          if (!ultimaLimpieza.length) return decir('Primero mira qué borraría con /memoria limpiar.', 'err');
+          const todo = /todo|todos/i.test(arg), tit = /t[ií]tulos?/i.test(arg), ids = ultimaLimpieza.filter(x => todo || (tit ? x.grupo === 'titulo' : x.grupo !== 'titulo')).map(x => x.id);
+          if (!ids.length) return decir('En esa categoría no hay nada que borrar.', 'err');
+          const j = await apiJson('/memoria/limpiar', { aplicar: true, ids }); ultimaLimpieza = ultimaLimpieza.filter(x => !ids.includes(x.id));
+          return decir('Borré ' + j.borradas + ' recuerdo(s). Los guardé aparte: /memoria restaurar los devuelve.' + (ultimaLimpieza.length ? ' Quedan ' + ultimaLimpieza.length + ' propuestos sin borrar.' : ''), 'ok');
+        }
+        ponerEstado('revisando mi memoria…'); const j = await apiJson('/memoria/limpiar', {}); ponerEstado();
+        if (!j.candidatos.length) return decir('Revisé ' + j.revisadas + ' recuerdos (' + j.conVector + ' con significado calculado) y no encontré nada que sobre.', 'ok');
+        ultimaLimpieza = j.candidatos.map(c => ({ id: c.id, grupo: c.grupo }));
+        const NOM = { repetida: 'Repetidas: dicen casi lo mismo que otra que conservo', nota: 'Notas sobre un trabajo puntual (no son conocimiento)', titulo: 'Títulos sin contenido (dudosas: dicen de qué trata, no la respuesta)' }, grupos = {}; j.candidatos.forEach(c => { const k = NOM[c.grupo] || c.motivo; (grupos[k] = grupos[k] || []).push(c); });
+        return decir('Revisé ' + j.revisadas + ' recuerdos y propongo borrar ' + j.candidatos.length + ' (NO borré nada todavía):\n\n' + Object.entries(grupos).map(([k, l]) => '▸ ' + k + ' (' + l.length + ')\n' + l.slice(0, 12).map(c => '  #' + c.id + ' ' + c.texto + (c.conserva ? '\n     ↳ (' + c.similitud + ' % igual) me quedo con la #' + c.conserva + ': ' + c.conservaTexto : '')).join('\n') + (l.length > 12 ? '\n  … y ' + (l.length - 12) + ' más' : '')).join('\n\n') + '\n\nBorrar repetidas y notas: /memoria limpiar sí\nBorrar los títulos (decide tú, son dudosos): /memoria limpiar sí títulos\nBorrar todo: /memoria limpiar sí todo\nTodo se guarda aparte y /memoria restaurar lo devuelve.', 'ok');
+      }
+      const j = await apiJson('/memoria/estado');
+      return decir('Mi memoria: ' + j.total + ' recuerdos · ' + j.conVector + ' con significado calculado (busco por lo que quieren decir, no solo por palabras) · ' + j.sinUsar + ' nunca usados · ' + j.reglas + ' reglas aprendidas de mis errores' + (j.borradasGuardadas ? ' · ' + j.borradasGuardadas + ' borrados guardados' : '') + '.\n  /memoria limpiar    propongo qué repetidos o sin contenido borrar (tú confirmas)\n  /memoria restaurar  devuelvo lo de la última limpieza\n  /reglas             lo que aprendí de tus correcciones', 'ok');
+    } catch (e) { ponerEstado(); return decir(mensajeError(e), 'err'); }
+  }
+  if (cmd === 'piensa' || cmd === 'razona') {
+    if (!arg) return decir('Escribe la pregunta: /piensa <pregunta>. La resuelvo dos veces por caminos distintos y un revisor comprueba los pasos. Va más lento, pero se equivoca menos en cálculos, lógica y código.');
+    if (ocupado) return decir('Estoy ocupado con otra cosa. Espera a que termine.', 'err');
+    ocupado = true; ponerEstado('razonando con verificación…'); reportar('🧩', 'Bod está razonando con verificación');
+    try { const j = await apiJson('/razonar', { pregunta: arg }); decir(j.texto, 'bod'); decir('✓ ' + j.pasos.join(' · ') + ' · ' + j.modelo, 'ok'); } catch (e) { decir(mensajeError(e), 'err'); } finally { ocupado = false; ponerEstado(); }
+    return;
+  }
+  if (cmd === 'reglas' || cmd === 'regla') {
+    try {
+      const ag = arg.match(/^(agregar|añadir|anadir|nueva)\s+([\s\S]+)/i), bo = arg.match(/^(borrar|quitar)\s+#?(\d+)/i);
+      if (ag) { await apiJson('/reglas', { regla: ag[2] }); return decir('Anotada. La voy a seguir.', 'ok'); }
+      if (bo) { const j = await apiJson('/reglas/' + bo[2], null, 'DELETE'); return decir(j.borradas ? 'Borré la regla #' + bo[2] + '.' : 'No encontré esa regla.', j.borradas ? 'ok' : 'err'); }
+      const j = await apiJson('/reglas');
+      return decir(j.reglas.length ? 'Reglas que aprendí de tus correcciones (' + j.reglas.length + '):\n' + j.reglas.map(r => '  #' + r.id + (r.general ? ' [siempre] ' : ' ') + r.regla).join('\n') + '\n\nQuitar: /reglas borrar N · Añadir una: /reglas agregar <regla>' : 'Todavía no tengo reglas. Cuando me corrijas («te equivocaste», «no era así», «recuerda que…», «nunca hagas…»), saco una regla y la sigo. También puedes escribirla: /reglas agregar <regla>', 'ok');
+    } catch (e) { return decir(mensajeError(e), 'err'); }
   }
   if (cmd === 'hf' || cmd === 'huggingface') {
     if (!arg) return decir('Hugging Face es como GitHub, pero para machine learning: ahí se publican modelos, datasets (datos para entrenar) y Spaces (demos). Búscalos con:\n  /hf modelos sentimiento español\n  /hf datasets mnist\n  /hf spaces imágenes\n  /hf distilbert/distilbert-base-uncased   (la ficha de un modelo)\nLa búsqueda es literal y casi todo está en inglés: «/hf modelos sentiment spanish» da más resultados que en español. Solo busco y leo fichas (público y gratis); no ejecuto los modelos.');

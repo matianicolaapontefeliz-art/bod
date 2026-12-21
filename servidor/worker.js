@@ -16,6 +16,7 @@ import H_MCP from '../habilidades/mcp-builder/SKILL.md';
 import H_SKILL from '../habilidades/skill-creator/SKILL.md';
 import H_SEGURIDAD from '../habilidades/ciberseguridad/SKILL.md';
 import VERSION from '../version.json';
+import { CATEGORIAS, conjunto, PREGUNTA_EXAMEN, calificar, resumir, rutasMedidas } from './examen.js';
 
 const MODELOS_INICIALES = '@cf/qwen/qwen3.8-27b,@cf/openai/gpt-oss-120b,@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/zai-org/glm-4.7-flash';
 const MODELO_REFLEXION = '@cf/zai-org/glm-4.7-flash';
@@ -48,6 +49,10 @@ const ESQUEMA = [
   `CREATE INDEX IF NOT EXISTS idx_apuntes_clase ON apuntes (clase, id)`,
   `CREATE TABLE IF NOT EXISTS pruebas (id INTEGER PRIMARY KEY AUTOINCREMENT, hechas INTEGER NOT NULL, puntaje INTEGER NOT NULL, detalle TEXT NOT NULL, modelo TEXT, largo INTEGER, html TEXT, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS avisos (id INTEGER PRIMARY KEY AUTOINCREMENT, tarea INTEGER, titulo TEXT NOT NULL, texto TEXT NOT NULL, creado INTEGER NOT NULL, visto INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS memoria_vec (id INTEGER PRIMARY KEY, vec TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS memorias_borradas (id INTEGER NOT NULL, texto TEXT NOT NULL, tipo TEXT NOT NULL, fuente TEXT DEFAULT '', creado INTEGER NOT NULL, usos INTEGER NOT NULL DEFAULT 0, motivo TEXT DEFAULT '', lote INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS examenes (id INTEGER PRIMARY KEY AUTOINCREMENT, modo TEXT NOT NULL, mente TEXT NOT NULL DEFAULT '', conjunto TEXT NOT NULL, estado TEXT NOT NULL, hechas INTEGER NOT NULL DEFAULT 0, resultados TEXT NOT NULL DEFAULT '[]', creado INTEGER NOT NULL, terminado INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS reglas (id INTEGER PRIMARY KEY AUTOINCREMENT, regla TEXT NOT NULL, palabras TEXT NOT NULL DEFAULT '', general INTEGER NOT NULL DEFAULT 0, origen TEXT DEFAULT '', usos INTEGER NOT NULL DEFAULT 0, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS diario (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL, metas TEXT NOT NULL DEFAULT '[]', tema TEXT DEFAULT '', fuente TEXT DEFAULT '', creado INTEGER NOT NULL)`,
 ];
 let esquemaListo = false;
@@ -736,6 +741,215 @@ async function huggingFace(q) {
   return { q: resto, clase, resultados, texto: 'Hugging Face · ' + clase + ' · «' + resto + '» (los más ' + (clase === 'spaces' ? 'queridos' : 'descargados') + ')\n' + (resultados.map(r => '- ' + r.id + (r.tarea ? ' [' + r.tarea + ']' : '') + ' — ' + n(r.descargas) + ' descargas, ' + r.me_gusta + ' ♥ — ' + r.url).join('\n') || '(sin resultados)') };
 }
 
+/* ====================================================================================================
+   MÁS INTELIGENTE: memoria que entiende significado, limpieza, razonar con verificación,
+   examen medible, rutas de modelos medidas y reglas aprendidas de las correcciones de Matías
+   ==================================================================================================== */
+
+/* ---------- 1. Memoria semántica: cada memoria tiene un «vector» (su significado en 768 números) ---------- */
+const aB64 = u => { let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i] & 255); return btoa(s); };
+const deB64 = s => { const b = atob(s), u = new Int8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+function cuantizar(v) { let n = 0; for (let i = 0; i < v.length; i++) n += v[i] * v[i]; n = Math.sqrt(n) || 1; const u = new Int8Array(v.length); for (let i = 0; i < v.length; i++) u[i] = Math.round(v[i] / n * 127); return u; }
+const coseno = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s / 16129; };
+/* Los vectores los calcula Gemini (gratis, entiende español). Cloudflare no: su cupo gratis es el que se gasta en las clases de Luz y en Empanadas Real. */
+let modeloVec = null, vecPausa = 0;
+async function modeloDeVectores(env) {
+  if (modeloVec) return modeloVec; if (env.GEMINI_VEC) return (modeloVec = env.GEMINI_VEC);
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': env.GEMINI_CLAVE } });
+  if (!r.ok) throw new Error('Gemini ' + r.status + ' al buscar el modelo de vectores');
+  const m = ((await r.json()).models || []).filter(x => /embed/i.test(x.name) && (x.supportedGenerationMethods || []).some(y => /embedContent/i.test(y))), el = m.find(x => /gemini-embedding/.test(x.name)) || m[0];
+  if (!el) throw new Error('Gemini no tiene modelo de vectores'); return (modeloVec = el.name.replace(/^models\//, ''));
+}
+async function incrustar(env, textos, tarea = 'RETRIEVAL_DOCUMENT') {
+  if (!env.GEMINI_CLAVE) throw new Error('falta la clave de Gemini');
+  if (Date.now() < vecPausa) throw new Error('los vectores descansan un rato (límite de Gemini)');
+  const m = await modeloDeVectores(env);
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':batchEmbedContents', { method: 'POST', headers: { 'x-goog-api-key': env.GEMINI_CLAVE, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requests: textos.map(t => ({ model: 'models/' + m, content: { parts: [{ text: String(t).slice(0, 2000) }] }, taskType: tarea, outputDimensionality: 768 })) }) });
+  if (!r.ok) { const cuerpo = (await r.text()).slice(0, 160); if (r.status === 429) vecPausa = Date.now() + 10 * 60000; throw new Error('Gemini vectores ' + r.status + ': ' + cuerpo); }
+  const d = ((await r.json()).embeddings || []).map(e => e.values); if (d.length !== textos.length || !Array.isArray(d[0])) throw new Error('Gemini no devolvió vectores');
+  return d.map(cuantizar);
+}
+let vecs = { n: -1, mapa: new Map() };
+async function cargarVectores(db) {
+  const n = ((await db.prepare('SELECT COUNT(*) n FROM memoria_vec').first()) || {}).n || 0;
+  if (vecs.n === n) return vecs.mapa;
+  const filas = (await db.prepare('SELECT id, vec FROM memoria_vec').all()).results || [];
+  vecs = { n, mapa: new Map(filas.map(f => [f.id, deB64(f.vec)])) }; return vecs.mapa;
+}
+/* El reloj de cada minuto le pone vector a las memorias que no lo tienen (24 por minuto) */
+async function rellenarVectores(env, tope = 60) {
+  if (!env.GEMINI_CLAVE || Date.now() < vecPausa) return 0;
+  const filas = (await env.DB.prepare('SELECT m.id, m.texto FROM memorias m LEFT JOIN memoria_vec v ON v.id = m.id WHERE v.id IS NULL LIMIT ?1').bind(tope).all()).results || [];
+  if (!filas.length) { await env.DB.prepare('DELETE FROM memoria_vec WHERE id NOT IN (SELECT id FROM memorias)').run(); return 0; }
+  const vs = await incrustar(env, filas.map(f => f.texto));
+  await env.DB.batch(filas.map((f, i) => env.DB.prepare('INSERT OR REPLACE INTO memoria_vec (id, vec) VALUES (?1, ?2)').bind(f.id, aB64(vs[i]))));
+  return filas.length;
+}
+/* Búsqueda mixta: por palabras (FTS) y por significado, unidas por posición (RRF). Si algo falla, sigue solo con palabras. */
+async function buscarMemorias(db, t, limite = MAX_MEMORIAS_EN_PROMPT, env = null) {
+  const lex = await buscarPorPalabras(db, t, env ? limite * 2 : limite);
+  if (!env || !env.GEMINI_CLAVE || Date.now() < vecPausa) return lex.slice(0, limite);
+  try {
+    const mapa = await cargarVectores(db); if (mapa.size < 20) return lex.slice(0, limite);
+    const [q] = await Promise.race([incrustar(env, [texto(t, 1500)], 'RETRIEVAL_QUERY'), new Promise((_, no) => setTimeout(() => no(new Error('tardó demasiado')), 3000))]);
+    const sem = [...mapa].map(([id, v]) => [id, coseno(q, v)]).filter(x => x[1] >= 0.35).sort((a, b) => b[1] - a[1]).slice(0, limite * 2);
+    const puntos = new Map(); lex.forEach((m, i) => puntos.set(m.id, (puntos.get(m.id) || 0) + 1 / (60 + i))); sem.forEach(([id], i) => puntos.set(id, (puntos.get(id) || 0) + 1 / (60 + i)));
+    const ids = [...puntos].sort((a, b) => b[1] - a[1]).slice(0, limite).map(x => x[0]), tengo = new Map(lex.map(m => [m.id, m])), faltan = ids.filter(id => !tengo.has(id));
+    if (faltan.length) for (const m of ((await db.prepare(`SELECT id, texto, tipo, fuente, creado FROM memorias WHERE id IN (${faltan.map(Number).join(',')})`).all()).results || [])) tengo.set(m.id, m);
+    return ids.map(id => tengo.get(id)).filter(Boolean);
+  } catch (e) { console.log('búsqueda semántica', e.message); return lex.slice(0, limite); }
+}
+
+/* ---------- 2. Limpiar la memoria: solo propone; borra cuando Matías confirma, y todo lo borrado se puede restaurar ---------- */
+const RUIDO_META = /^(el punto \d|en el punto \d|falta\b|falt[oó]\b|faltaba\b|bod (entendi[oó]|aprendi[oó]|hizo|corrigi[oó])|luz (corrigi[oó]|dijo))|(corregido por luz|fue corregido)/i;
+const RUIDO_TITULO = /^(c[oó]mo|t[eé]cnicas)\s/i;
+async function candidatosLimpieza(env, umbral = 0.94) {
+  const filas = (await env.DB.prepare("SELECT id, texto, usos, creado FROM memorias WHERE tipo = 'aprendido'").all()).results || [], cand = new Map();
+  const corto = t => (t.length > 130 ? t.slice(0, 130) + '…' : t);
+  for (const m of filas) {
+    const t = m.texto.trim();
+    if (RUIDO_META.test(t)) cand.set(m.id, { id: m.id, grupo: 'nota', motivo: 'nota sobre un trabajo puntual (no es un conocimiento)', texto: corto(t) });
+    else if (RUIDO_TITULO.test(t) && t.length < 150 && !/[:;]/.test(t)) cand.set(m.id, { id: m.id, grupo: 'titulo', motivo: 'título sin contenido (dice de qué trata, no lo que enseña)', texto: corto(t) });
+  }
+  const mapa = await cargarVectores(env.DB), tengo = filas.filter(f => mapa.has(f.id) && !cand.has(f.id)).sort((a, b) => b.usos - a.usos || b.texto.length - a.texto.length || a.id - b.id), caido = new Set();
+  for (let i = 0; i < tengo.length; i++) {
+    if (caido.has(tengo[i].id)) continue; const vi = mapa.get(tengo[i].id);
+    for (let j = i + 1; j < tengo.length; j++) { if (caido.has(tengo[j].id)) continue; const s = coseno(vi, mapa.get(tengo[j].id)); if (s >= umbral) { caido.add(tengo[j].id); cand.set(tengo[j].id, { id: tengo[j].id, grupo: 'repetida', similitud: Math.round(s * 100), motivo: 'dice casi lo mismo que la #' + tengo[i].id + ' (' + Math.round(s * 100) + ' % parecida)', texto: corto(tengo[j].texto), conserva: tengo[i].id, conservaTexto: corto(tengo[i].texto) }); } }
+  }
+  return { candidatos: [...cand.values()], revisadas: filas.length, conVector: mapa.size };
+}
+async function limpiarMemoria(env, { aplicar = false, ids = null, umbral = 0.94 } = {}) {
+  const c = await candidatosLimpieza(env, umbral); let lista = c.candidatos;
+  if (!aplicar) return { ...c, aplicado: false };
+  if (Array.isArray(ids)) { const pedidos = new Set(ids.map(Number)); lista = lista.filter(x => pedidos.has(x.id)); }
+  if (!lista.length) return { ...c, aplicado: true, borradas: 0 };
+  const lote = ahora(), marcas = lista.map(x => +x.id).join(',');
+  await env.DB.prepare(`INSERT INTO memorias_borradas (id, texto, tipo, fuente, creado, usos, motivo, lote) SELECT m.id, m.texto, m.tipo, m.fuente, m.creado, m.usos, '', ?1 FROM memorias m WHERE m.id IN (${marcas})`).bind(lote).run();
+  for (const x of lista) await env.DB.prepare('UPDATE memorias_borradas SET motivo = ?1 WHERE id = ?2 AND lote = ?3').bind(x.motivo.slice(0, 160), x.id, lote).run();
+  await env.DB.prepare(`DELETE FROM memorias WHERE id IN (${marcas})`).run(); await env.DB.prepare(`DELETE FROM memoria_vec WHERE id IN (${marcas})`).run(); vecs.n = -1;
+  return { ...c, aplicado: true, borradas: lista.length, lote };
+}
+async function restaurarMemoria(env) {
+  const u = await env.DB.prepare('SELECT MAX(lote) l FROM memorias_borradas').first(); if (!u || !u.l) return { restauradas: 0 };
+  const n = ((await env.DB.prepare('SELECT COUNT(*) n FROM memorias_borradas WHERE lote = ?1').bind(u.l).first()) || {}).n || 0;
+  await env.DB.prepare('INSERT OR IGNORE INTO memorias (id, texto, tipo, fuente, creado, usos) SELECT id, texto, tipo, fuente, creado, usos FROM memorias_borradas WHERE lote = ?1').bind(u.l).run();
+  await env.DB.prepare('DELETE FROM memorias_borradas WHERE lote = ?1').bind(u.l).run(); return { restauradas: n };
+}
+
+/* ---------- 3. Razonar con verificación: dos soluciones por caminos distintos y un revisor que rehace los pasos ---------- */
+const SIS_RAZONAR = 'Eres un solucionador de problemas muy cuidadoso. Piensas paso a paso, compruebas cada cálculo dos veces y nunca das una respuesta sin revisar si tiene sentido. Respondes en español.';
+async function razonar(env, pregunta, { mente = '', solo = null, memorias = [], tarea = 'general' } = {}) {
+  const ctx = memorias.length ? '\n\nDATOS QUE YA SÉ (úsalos solo si ayudan):\n' + memorias.map(m => '- ' + m.texto).join('\n') : '';
+  const op = { max: 1800, tarea, mente, solo }, pasos = [];
+  const [a, b] = await Promise.allSettled([
+    pensar(env, [{ role: 'system', content: SIS_RAZONAR }, { role: 'user', content: pregunta + ctx + '\n\nResuelve paso a paso y comprueba tu resultado antes de responder.' }], op),
+    pensar(env, [{ role: 'system', content: SIS_RAZONAR }, { role: 'user', content: pregunta + ctx + '\n\nResuélvelo por un camino DISTINTO al más obvio (otro método, o verificando con casos concretos) y comprueba tu resultado.' }], op)]);
+  const buenas = [a, b].filter(x => x.status === 'fulfilled').map(x => x.value);
+  if (!buenas.length) throw a.reason || b.reason || new Error('ningún modelo respondió');
+  pasos.push(buenas.length + ' solución(es) independiente(s)');
+  if (buenas.length === 1) return { texto: buenas[0].texto, modelo: buenas[0].modelo, pasos: [...pasos, 'sin segunda solución: no se pudo comparar'], borradores: [buenas[0].texto] };
+  const juez = await pensar(env, [{ role: 'system', content: SIS_RAZONAR }, { role: 'user', content: 'PREGUNTA:\n' + pregunta + ctx + '\n\nSOLUCIÓN A:\n' + buenas[0].texto.slice(0, 5000) + '\n\nSOLUCIÓN B:\n' + buenas[1].texto.slice(0, 5000) + '\n\nEres el revisor. Rehaz tú mismo los cálculos y los pasos de las dos soluciones, buscando errores. Si coinciden y están bien, confírmalo. Si difieren, decide cuál es correcta (o corrígelas). Entrega la respuesta final siguiendo el formato que pide la pregunta (si pide una línea «RESPUESTA:», termina con ella).' }], { ...op, max: 2200 });
+  pasos.push('un revisor comparó y verificó');
+  return { texto: juez.texto, modelo: juez.modelo, pasos, borradores: buenas.map(x => x.texto) };
+}
+
+/* ---------- 4 y 5. El examen: se corrige con programa, y se mide cada mente ---------- */
+const MENTES_GRATIS = ['groq', 'cerebras', 'gemini', 'zai', 'openrouter'];
+function mentesExamen(env) { const ps = proveedores(env); return [...MENTES_GRATIS.filter(k => ps[k] && ps[k].modelos.length), ...(cloudflareSinCupo === diaUTC() ? [] : ['cloudflare'])]; }
+async function hacerTareaExamen(env, t, modo, mente) {
+  const t0 = Date.now();
+  try {
+    const q = PREGUNTA_EXAMEN(t.p), solo = mente ? [mente] : [...MENTES_GRATIS, 'cloudflare']; let r;
+    if (modo === 'piensa') r = await razonar(env, q, { mente, solo });
+    else r = await pensar(env, [{ role: 'system', content: 'Eres un asistente preciso. Respondes en español.' }, { role: 'user', content: q }], { max: 1200, tarea: 'general', mente, solo });
+    const { ok, r: resp } = calificar(t, r.texto);
+    return { id: t.id, c: t.c, ok, ms: Date.now() - t0, modelo: r.modelo || '', resp: resp.slice(0, 80) };
+  } catch (e) { return { id: t.id, c: t.c, err: texto(e.message, 140), ms: Date.now() - t0 }; }
+}
+async function seguirExamen(env, id) {
+  const e = await env.DB.prepare('SELECT * FROM examenes WHERE id = ?1').bind(id).first(); if (!e) throw new Error('No existe ese examen.');
+  const lista = conjunto(e.conjunto), res = JSON.parse(e.resultados || '[]');
+  if (e.estado !== 'en curso' || res.length >= lista.length) return examenResumen(e, res);
+  /* De una en una: varias a la vez gastan los tokens por minuto de Groq y todas las mentes quedan «descansando» */
+  for (const t of lista.slice(res.length, res.length + (e.modo === 'piensa' ? 1 : 3))) res.push(await hacerTareaExamen(env, t, e.modo, e.mente));
+  const listo = res.length >= lista.length, fallido = res.length >= 4 && res.filter(x => x.err).length * 2 > res.length, estado = fallido ? 'fallido' : listo ? 'listo' : 'en curso';
+  await env.DB.prepare('UPDATE examenes SET resultados = ?1, hechas = ?2, estado = ?3, terminado = ?4 WHERE id = ?5').bind(JSON.stringify(res), res.length, estado, estado === 'en curso' ? null : ahora(), id).run();
+  return examenResumen({ ...e, estado, hechas: res.length }, res);
+}
+function examenResumen(e, res) {
+  const ok = res.filter(x => !x.err && x.ms != null), ms = ok.length ? Math.round(ok.reduce((a, x) => a + x.ms, 0) / ok.length) : 0;
+  return { id: e.id, modo: e.modo, mente: e.mente || '', conjunto: e.conjunto, estado: e.estado, hechas: res.length, total: conjunto(e.conjunto).length, resumen: resumir(res), ms, errores: res.filter(x => x.err).length, fallas: res.filter(x => !x.err && !x.ok).map(x => ({ id: x.id, c: x.c, resp: x.resp })), erroresTexto: [...new Set(res.filter(x => x.err).map(x => x.err))].slice(0, 3), creado: e.creado };
+}
+async function rutasDesdeExamenes(env) {
+  const filas = (await env.DB.prepare("SELECT * FROM examenes WHERE estado = 'listo' AND modo = 'directo' AND conjunto = 'dificil' AND mente != '' ORDER BY id DESC").all()).results || [], por = {};
+  for (const f of filas) { if (por[f.mente]) continue; const r = examenResumen(f, JSON.parse(f.resultados || '[]')); por[f.mente] = { resumen: r.resumen, ms: r.ms, errores: r.errores, intentos: r.total, id: f.id }; }
+  return { por, rutas: rutasMedidas(por, ORDEN) };
+}
+let rutaCache = { t: 0, v: null };
+async function rutaMedida(env) {
+  if (Date.now() - rutaCache.t < 60000) return rutaCache.v;
+  let v = null; try { const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'ruta_medida'").first(); v = f ? JSON.parse(f.valor) : null; } catch (e) {}
+  rutaCache = { t: Date.now(), v }; return v;
+}
+async function examenes(url, req, env, h) {
+  const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+  try {
+    if (url.pathname === '/examen' && req.method === 'POST') {
+      const modo = b.modo === 'piensa' ? 'piensa' : 'directo', conj = ['completo', 'dificil'].includes(b.set) ? b.set : 'corto', mente = texto(b.mente, 20).toLowerCase();
+      if (mente && !mentesExamen(env).includes(mente)) throw new Error('Esa mente no existe o no tiene clave: ' + mente);
+      const r = await env.DB.prepare('INSERT INTO examenes (modo, mente, conjunto, estado, hechas, resultados, creado) VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6)').bind(modo, mente, conj, 'en curso', '[]', ahora()).run();
+      return json({ id: r.meta.last_row_id, total: conjunto(conj).length, modo, mente, conjunto: conj }, 200, h);
+    }
+    if (url.pathname === '/examen/seguir' && req.method === 'POST') return json(await seguirExamen(env, +b.id), 200, h);
+    if (url.pathname === '/examen/rutas' && req.method === 'POST') {
+      if (b.borrar) { await env.DB.prepare("DELETE FROM ajustes WHERE clave = 'ruta_medida'").run(); rutaCache = { t: 0, v: null }; return json({ ok: true, borrado: true }, 200, h); }
+      const m = await rutasDesdeExamenes(env);
+      if (b.aplicar && m.rutas) { await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('ruta_medida', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(JSON.stringify(m.rutas)).run(); rutaCache = { t: Date.now(), v: m.rutas }; }
+      return json({ ...m, aplicado: !!(b.aplicar && m.rutas) }, 200, h);
+    }
+    if (url.pathname === '/examen' && req.method === 'GET') {
+      const filas = (await env.DB.prepare('SELECT * FROM examenes ORDER BY id DESC LIMIT 14').all()).results || [];
+      const act = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'ruta_medida'").first(); let activa = null; try { activa = act ? JSON.parse(act.valor) : null; } catch (e) {}
+      return json({ examenes: filas.map(f => examenResumen(f, JSON.parse(f.resultados || '[]'))), mentes: mentesExamen(env), rutaActiva: activa, orden: ORDEN, categorias: CATEGORIAS }, 200, h);
+    }
+  } catch (e) { return json({ error: e.message }, 400, h); }
+  return json({ error: 'No existe.' }, 404, h);
+}
+
+/* ---------- 6. Reglas: lo que Matías me corrige se vuelve una regla que sigo la próxima vez ---------- */
+const CORRECCION = /\b(te equivocaste|esta mal|no era asi|incorrecto|eso es falso|no es asi|corrige|ten en cuenta|recuerda que|siempre (haz|usa|responde|ponme|dime)|nunca (hagas|uses|respondas|digas|pongas)|no vuelvas a|la proxima vez|error tuyo|eso no es|no me gusta que)\b/;
+async function aprenderRegla(env, previo, correccion) {
+  const pedido = [{ role: 'system', content: 'Extraes reglas de conducta para una IA a partir de las correcciones de su dueño. Respondes SOLO con JSON.' }, { role: 'user', content:
+    'Matías corrigió a Bod.\nLo último que dijo Bod: ' + texto(previo, 1200) + '\nCorrección de Matías: ' + texto(correccion, 800) + '\n\nSi la corrección enseña algo GENERAL que Bod debe recordar siempre (una preferencia, un dato verdadero, una forma de hacer las cosas), responde {"regla":"frase corta en imperativo en español (máx. 200 letras)","palabras":["3 a 6 palabras clave del tema"],"general":true o false}. «general» es true si aplica a cualquier conversación (estilo, tono, formato) y false si solo aplica a un tema. Si es solo un detalle de esta conversación, o no es una corrección, responde {"regla":null}.' }];
+  let j = null; for (let intento = 0; intento < 2 && !j; intento++) { try { j = jsonDe((await pensar(env, pedido, { max: 300, tarea: 'general' })).texto); } catch (e) { console.log('regla intento', intento + 1, e.message); } }
+  if (!j || !j.regla || typeof j.regla !== 'string') return null;
+  const regla = texto(j.regla, 220), palabras = (Array.isArray(j.palabras) ? j.palabras : []).map(x => sinAcentos(texto(x, 30))).filter(Boolean).slice(0, 6);
+  const norm = t => new Set(sinAcentos(t).match(/[a-z0-9ñ]{4,}/g) || []), nueva = norm(regla);
+  for (const f of ((await env.DB.prepare('SELECT id, regla FROM reglas').all()).results || [])) { const o = norm(f.regla), comun = [...nueva].filter(x => o.has(x)).length; if (comun / Math.max(1, Math.min(nueva.size, o.size)) >= 0.7) return { repetida: f.id, regla }; }
+  if ((((await env.DB.prepare('SELECT COUNT(*) n FROM reglas').first()) || {}).n || 0) >= 200) return null;
+  const id = (await env.DB.prepare('INSERT INTO reglas (regla, palabras, general, origen, usos, creado) VALUES (?1, ?2, ?3, ?4, 0, ?5)').bind(regla, palabras.join(' '), j.general ? 1 : 0, texto(correccion, 300), ahora()).run()).meta.last_row_id;
+  return { id, regla };
+}
+async function reglasPara(db, contexto) {
+  const todas = (await db.prepare('SELECT id, regla, palabras, general FROM reglas ORDER BY id DESC').all()).results || []; if (!todas.length) return [];
+  const w = new Set((sinAcentos(contexto).match(/[a-z0-9ñ]{3,}/g) || []));
+  const punt = r => { let s = 0; for (const p of (r.palabras || '').split(' ')) if (p && (w.has(p) || [...w].some(x => x.length > 4 && p.length > 4 && (x.startsWith(p.slice(0, 5)) || p.startsWith(x.slice(0, 5)))))) s++; return s; };
+  const gen = todas.filter(r => r.general).slice(0, 3), esp = todas.filter(r => !r.general).map(r => ({ r, s: punt(r) })).filter(x => x.s >= 1).sort((a, b) => b.s - a.s).slice(0, 4).map(x => x.r);
+  return [...gen, ...esp];
+}
+async function reglas(url, req, env, h) {
+  const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+  if (req.method === 'GET') return json({ reglas: ((await env.DB.prepare('SELECT id, regla, palabras, general, origen, usos, creado FROM reglas ORDER BY id DESC LIMIT 200').all()).results || []) }, 200, h);
+  if (req.method === 'POST') {
+    const r = texto(b.regla, 220); if (r.length < 8) return json({ error: 'Escribe la regla completa.' }, 400, h);
+    const id = (await env.DB.prepare('INSERT INTO reglas (regla, palabras, general, origen, usos, creado) VALUES (?1, ?2, ?3, ?4, 0, ?5)').bind(r, (sinAcentos(r).match(/[a-z0-9ñ]{5,}/g) || []).slice(0, 6).join(' '), b.general === false ? 0 : 1, 'la escribió Matías', ahora()).run()).meta.last_row_id;
+    return json({ id, regla: r }, 200, h);
+  }
+  const m = url.pathname.match(/^\/reglas\/(\d+)$/); if (m && req.method === 'DELETE') return json({ borradas: (await env.DB.prepare('DELETE FROM reglas WHERE id = ?1').bind(+m[1]).run()).meta.changes }, 200, h);
+  return json({ error: 'No existe.' }, 404, h);
+}
+
 /* ---------- Imágenes: fotos, logos, ilustraciones (FLUX de Cloudflare, gratis con la cuota diaria) ---------- */
 const ESTILOS = {
   logo: p => `Professional minimalist logo design: ${p}. Flat vector style, simple bold shapes, centered, plain white background, clean, brand identity, high contrast.`,
@@ -849,7 +1063,7 @@ function consultaFts(t) {
   const palabras = [...new Set(texto(t, 2000).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9_ñ]{3,}/g) || [])].filter(w => !VACIAS.has(w)).slice(0, 24);
   return palabras.length ? palabras.map(w => '"' + w + '"' + (w.length > 4 ? '*' : '')).join(' OR ') : '';
 }
-async function buscarMemorias(db, t, limite = MAX_MEMORIAS_EN_PROMPT) {
+async function buscarPorPalabras(db, t, limite = MAX_MEMORIAS_EN_PROMPT) {
   const q = consultaFts(t); if (!q) return [];
   try {
     const r = await db.prepare(`SELECT m.id, m.texto, m.tipo, m.fuente, m.creado FROM memorias_fts f JOIN memorias m ON m.id = f.rowid WHERE memorias_fts MATCH ?1 ORDER BY bm25(memorias_fts) LIMIT ?2`).bind(q, limite).all();
@@ -1111,7 +1325,7 @@ Si te preguntan qué sabes de algo, responde con lo que está en tu memoria.
 
 LO QUE RECUERDAS SOBRE ESTE TEMA:
 ${memorias.length ? memorias.map(linea).join('\n') : '(nada guardado sobre esto todavía)'}
-${recientes.length ? '\nLO ÚLTIMO QUE TE ENSEÑARON:\n' + recientes.map(linea).join('\n') : ''}${extra.autonomo ? `
+${extra.reglas && extra.reglas.length ? '\nREGLAS QUE APRENDÍ DE MIS ERRORES (Matías me corrigió; las sigo siempre):\n' + extra.reglas.map(r => '- ' + r.regla).join('\n') + '\n' : ''}${recientes.length ? '\nLO ÚLTIMO QUE TE ENSEÑARON:\n' + recientes.map(linea).join('\n') : ''}${extra.autonomo ? `
 
 MODO AUTÓNOMO (paso ${extra.autonomo.paso} de ${extra.autonomo.total})
 Matías te dio una meta y TÚ decides todo: el plan, las tecnologías, el diseño y los nombres. No hagas preguntas: si algo no está claro, elige lo más razonable y di en una frase por qué.
@@ -1298,7 +1512,7 @@ function tareaDe(t, habilidad, autonomo) {
 }
 
 async function pensar(env, messages, { stream = false, max = 2048, tarea = 'rapido', mente = '', solo = null, gasto = null } = {}) {
-  const ps = proveedores(env), base = ORDEN[tarea] || ORDEN.rapido, orden = (mente && base.includes(mente) ? [mente, ...base.filter(x => x !== mente)] : base).filter(x => !solo || solo.includes(x));
+  const ps = proveedores(env), med = tarea === 'codigo' || tarea === 'general' ? await rutaMedida(env).catch(() => null) : null, base = med && med[tarea] ? med[tarea] : (ORDEN[tarea] || ORDEN.rapido), orden = (mente && base.includes(mente) ? [mente, ...base.filter(x => x !== mente)] : base).filter(x => !solo || solo.includes(x));
   let ultimo = '';
   await cargarCupos(env);
   for (const nombre of orden) {
@@ -1366,7 +1580,7 @@ async function chat(req, env, ctx, h) {
   if (!b.reintento && !b.soloContexto) await anotarActividad(env, '💬', 'Bod está respondiendo a Matías');
   const historial = (Array.isArray(b.historial) ? b.historial : []).slice(-12).map(m => ({ role: m.rol === 'yo' ? 'user' : 'assistant', content: texto(m.texto, 3000) })).filter(m => m.content);
   const contexto = historial.slice(-4).map(m => m.content).join(' ') + ' ' + pregunta;
-  const memorias = await buscarMemorias(env.DB, contexto);
+  const memorias = await buscarMemorias(env.DB, contexto, MAX_MEMORIAS_EN_PROMPT, env), reglasAp = await reglasPara(env.DB, contexto).catch(() => []);
   const ids = new Set(memorias.map(m => m.id));
   const recientes = ((await env.DB.prepare("SELECT id, texto, tipo, fuente, creado FROM memorias WHERE tipo = 'enseñado' ORDER BY id DESC LIMIT 5").all()).results || []).filter(m => !ids.has(m.id));
   if (memorias.length) ctx.waitUntil(env.DB.prepare(`UPDATE memorias SET usos = usos + 1 WHERE id IN (${memorias.map(m => +m.id).join(',')})`).run());
@@ -1379,7 +1593,11 @@ async function chat(req, env, ctx, h) {
   const herramientas = (intentos ? 'ALERTA DE SEGURIDAD (dato real): en las últimas 24 horas hubo ' + intentos + ' intento(s) de entrar a tu servidor con una clave equivocada (los bloqueo solo). Si Matías pregunta por seguridad, díselo con calma; puede ver el detalle con /seguridad.\n' : '') + textoHerramientas(enPc, !!env.GITHUB_TOKEN) + (gEst.conectado ? 'CUENTA DE GOOGLE: conectada (' + gEst.correo + '). Puedes usar correo, calendario, drive y youtube.\n' : 'CUENTA DE GOOGLE: todavía NO conectada. Si Matías pide correo, calendario, drive o youtube, dile que escriba /google conectar (clima y noticias sí funcionan).\n') + (enPc ? 'ESTADO DE LA LAPTOP: Matías te escribe DESDE la laptop, así que está prendida.\n' : textoLaptop(await estadoLaptop(env)) + ' Si te pregunta si su laptop está prendida, responde con este dato.\n');
   const bot = b.bot ? await env.DB.prepare('SELECT nombre, titulo, instrucciones FROM bots WHERE nombre = ?1').bind(texto(b.bot, 40).toLowerCase()).first() : null;
   const autonomo = b.autonomo && +b.autonomo.total ? { paso: Math.max(1, +b.autonomo.paso || 1), total: Math.min(8, +b.autonomo.total) } : null;
-  const messages = [{ role: 'system', content: sistema(memorias, recientes, { habilidad, metas, autonomo, herramientas, bot }) + PENSAR }, ...historial, { role: 'user', content: pregunta }];
+  const messages = [{ role: 'system', content: sistema(memorias, recientes, { habilidad, metas, autonomo, herramientas, bot, reglas: reglasAp }) + PENSAR }, ...historial, { role: 'user', content: pregunta }];
+  if (!b.reintento && !b.soloContexto && !autonomo && !bot && CORRECCION.test(sinAcentos(pregunta))) {
+    const previo = [...historial].reverse().find(m => m.role === 'assistant');
+    if (previo) ctx.waitUntil(aprenderRegla(env, previo.content, pregunta).then(r => r && !r.repetida ? anotarActividad(env, '📏', 'Bod aprendió una regla de su error') : null).catch(e => console.log('regla', e.message)));
+  }
   const guardar = (t, modelo) => { if (!t) return; const sp = separarPensamiento(t); ctx.waitUntil(Promise.all([
     env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(chatId, 'bod', texto(sp.texto || t, 20000), modelo, ahora()).run(),
     guardarPensamiento(env, chatId, sp.pensamiento, modelo)])); };
@@ -2042,9 +2260,28 @@ async function rutas(req, env, ctx) {
   }
   const borrarHab = url.pathname.match(/^\/habilidades\/([a-z0-9-]+)$/);
   if (borrarHab && req.method === 'DELETE') { const r = await env.DB.prepare('DELETE FROM habilidades WHERE nombre = ?1').bind(borrarHab[1]).run(); return json({ borrado: r.meta.changes }, 200, h); }
+  if (url.pathname.startsWith('/examen')) return examenes(url, req, env, h);
+  if (url.pathname === '/reglas' || /^\/reglas\/\d+$/.test(url.pathname)) return reglas(url, req, env, h);
+  if (url.pathname === '/razonar' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({})), q = texto(b.pregunta, 4000); if (!q) return json({ error: '¿Qué pregunta razono?' }, 400, h);
+    try {
+      await anotarActividad(env, '🧩', 'Bod está razonando con verificación');
+      const mem = await buscarMemorias(env.DB, q, 5, env), r = await razonar(env, q, { memorias: mem, tarea: tareaDe(q, null, false) });
+      return json({ texto: separarPensamiento(r.texto).texto || r.texto, modelo: r.modelo, pasos: r.pasos, borradores: r.borradores.map(x => texto(x, 3000)) }, 200, h);
+    } catch (e) { return json({ error: 'No pude razonar ahora: ' + texto(e.message, 200) }, 502, h); }
+  }
+  if (url.pathname === '/memoria/estado' && req.method === 'GET') {
+    const n = async sql => ((await env.DB.prepare(sql).first()) || {}).n || 0;
+    return json({ total: await n('SELECT COUNT(*) n FROM memorias'), conVector: await n('SELECT COUNT(*) n FROM memoria_vec'), sinUsar: await n('SELECT COUNT(*) n FROM memorias WHERE usos = 0'), borradasGuardadas: await n('SELECT COUNT(*) n FROM memorias_borradas'), reglas: await n('SELECT COUNT(*) n FROM reglas') }, 200, h);
+  }
+  if (url.pathname === '/memoria/limpiar' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    try { return json(await limpiarMemoria(env, { aplicar: b.aplicar === true, ids: b.ids, umbral: Math.min(0.99, Math.max(0.8, +b.umbral || 0.94)) }), 200, h); } catch (e) { return json({ error: texto(e.message, 200) }, 500, h); }
+  }
+  if (url.pathname === '/memoria/restaurar' && req.method === 'POST') { vecs.n = -1; return json(await restaurarMemoria(env), 200, h); }
   if (url.pathname === '/memoria' && req.method === 'GET') {
     const q = texto(url.searchParams.get('q'), 300), limite = Math.min(50, +url.searchParams.get('limite') || 20);
-    const filas = q ? await buscarMemorias(env.DB, q, limite) : ((await env.DB.prepare('SELECT id, texto, tipo, fuente, creado FROM memorias ORDER BY id DESC LIMIT ?1').bind(limite).all()).results || []);
+    const filas = q ? await buscarMemorias(env.DB, q, limite, env) : ((await env.DB.prepare('SELECT id, texto, tipo, fuente, creado FROM memorias ORDER BY id DESC LIMIT ?1').bind(limite).all()).results || []);
     return json({ memorias: filas }, 200, h);
   }
   const borrar = url.pathname.match(/^\/memoria\/(\d+)$/);
@@ -2079,6 +2316,7 @@ export default {
   async scheduled(evento, env, ctx) {
     /* El reloj suena cada minuto. Las tareas programadas y el estudio diario siguen una vez por hora (en el minuto 0) */
     const cuando = new Date(evento.scheduledTime), enPunto = cuando.getUTCMinutes() === 0;
+    ctx.waitUntil(rellenarVectores(env).then(n => n && console.log('vectores', n), e => console.log('vectores falló', e.message)));
     if (enPunto) ctx.waitUntil(hacerTareas(env).then(n => n && console.log('tareas', n), e => console.log('tareas falló', e.message)));
     /* Cada hora: un rato con Luz (él decide si conversan o estudian), mientras a Gemini le quede más de la reserva para Matías */
     /* 3 de cada 4 horas: una lección de páginas web con una página real de internet; la otra, Bod elige (conversar o repasar lo que le salió mal) */
