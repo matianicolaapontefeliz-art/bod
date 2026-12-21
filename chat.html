@@ -849,7 +849,7 @@ function pintarTodo() {
   if (!estado.msgs.length) pintarInicio();
 }
 /* Conversación nueva: saludo grande e ideas para empezar (como en Claude) */
-const IDEAS = [['🧮 Hazme una calculadora', 'Hazme una calculadora bonita con botones grandes'], ['👀 Mira mi pantalla', '/pantalla'], ['✉ ¿Qué hay en mi correo?', '¿Qué correos nuevos tengo hoy?'], ['⛅ El clima de hoy', '¿Cómo está el clima hoy en Santo Domingo?'], ['📰 Noticias', '¿Cuáles son las noticias de hoy?'], ['🎓 Enséñame algo', 'Enséñame algo nuevo de programación en 5 minutos']];
+const IDEAS = [['💻 Página web en VS Code', 'Entra a Visual Studio Code, crea una carpeta y haz una página web profesional'], ['🧮 Hazme una calculadora', 'Hazme una calculadora bonita con botones grandes'], ['👀 Mira mi pantalla', '/pantalla'], ['✉ ¿Qué hay en mi correo?', '¿Qué correos nuevos tengo hoy?'], ['⛅ El clima de hoy', '¿Cómo está el clima hoy en Santo Domingo?'], ['📰 Noticias', '¿Cuáles son las noticias de hoy?'], ['🎓 Enséñame algo', 'Enséñame algo nuevo de programación en 5 minutos']];
 function pintarInicio() {
   const d = document.createElement('div'); d.className = 'inicio';
   d.innerHTML = '<div class="logo" aria-hidden="true">X</div><h1></h1><p>¿Qué vamos a aprender o crear hoy?</p><div class="ideas"></div>';
