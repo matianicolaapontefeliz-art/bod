@@ -1,11 +1,21 @@
 {
-  "version": "3.34.1",
-  "nombre": "Voz natural opcional (experimental)",
+  "version": "3.35",
+  "nombre": "Habilidades en la memoria",
   "fecha": "2026-12-21",
   "novedades": [
-    "En el panel de la llamada hay una voz «★ Natural (Piper)», de código abierto (MIT), que corre en tu aparato. Solo se baja si tú la eliges y confirmas (unos 63 MB, una vez). Si falla, vuelve sola a la voz del aparato. Es experimental: no se pudo probar completa con el internet de la laptop."
+    "Las 75 habilidades de XIOM.IA (diseño web, Rust, seguridad, depurar, español…) ahora también viven en su memoria como recuerdos de tipo «habilidad», con vectores de significado. Se mantienen al día solas cada hora y cuando se crea o borra una habilidad.",
+    "Para elegir qué habilidad usar, primero miran las palabras, y luego el significado: si las palabras no encontraron nada, o eligieron algo que no se parece a lo pedido, la habilidad más cercana por significado la corrige. Si Gemini no tiene cupo, sigue con las palabras como antes.",
+    "Nueva ruta /habilidades/probar: dice qué habilidad usaría para una frase, sin gastar mentes."
   ],
   "historial": [
+    {
+      "version": "3.34.1",
+      "nombre": "Voz natural opcional (experimental)",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "En el panel de la llamada hay una voz «★ Natural (Piper)», de código abierto (MIT), que corre en tu aparato. Solo se baja si tú la eliges y confirmas (unos 63 MB, una vez). Si falla, vuelve sola a la voz del aparato. Es experimental: no se pudo probar completa con el internet de la laptop."
+      ]
+    },
     {
       "version": "3.34",
       "nombre": "Modo llamada",

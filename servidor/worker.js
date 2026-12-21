@@ -778,6 +778,12 @@ async function incrustar(env, textos, tarea = 'RETRIEVAL_DOCUMENT') {
   const d = ((await r.json()).embeddings || []).map(e => e.values); if (d.length !== textos.length || !Array.isArray(d[0])) throw new Error('Gemini no devolvió vectores');
   return d.map(cuantizar);
 }
+const consultas = new Map();   /* el vector de lo que Matías acaba de decir se calcula una vez y lo usan la memoria y las habilidades */
+async function vectorDeConsulta(env, t) {
+  const k = texto(t, 1500); if (consultas.has(k)) return consultas.get(k);
+  const p = Promise.race([incrustar(env, [k], 'RETRIEVAL_QUERY'), new Promise((_, no) => setTimeout(() => no(new Error('tardó demasiado')), 3000))]).then(r => r[0]);
+  consultas.set(k, p); p.catch(() => consultas.delete(k)); if (consultas.size > 20) consultas.delete(consultas.keys().next().value); return p;
+}
 let vecs = { n: -1, mapa: new Map() };
 async function cargarVectores(db) {
   const n = ((await db.prepare('SELECT COUNT(*) n FROM memoria_vec').first()) || {}).n || 0;
@@ -800,7 +806,7 @@ async function buscarMemorias(db, t, limite = MAX_MEMORIAS_EN_PROMPT, env = null
   if (!env || !env.GEMINI_CLAVE || Date.now() < vecPausa) return lex.slice(0, limite);
   try {
     const mapa = await cargarVectores(db); if (mapa.size < 20) return lex.slice(0, limite);
-    const [q] = await Promise.race([incrustar(env, [texto(t, 1500)], 'RETRIEVAL_QUERY'), new Promise((_, no) => setTimeout(() => no(new Error('tardó demasiado')), 3000))]);
+    const q = await vectorDeConsulta(env, t);
     const sem = [...mapa].map(([id, v]) => [id, coseno(q, v)]).filter(x => x[1] >= 0.35).sort((a, b) => b[1] - a[1]).slice(0, limite * 2);
     const puntos = new Map(); lex.forEach((m, i) => puntos.set(m.id, (puntos.get(m.id) || 0) + 1 / (60 + i))); sem.forEach(([id], i) => puntos.set(id, (puntos.get(id) || 0) + 1 / (60 + i)));
     const ids = [...puntos].sort((a, b) => b[1] - a[1]).slice(0, limite).map(x => x[0]), tengo = new Map(lex.map(m => [m.id, m])), faltan = ids.filter(id => !tengo.has(id));
@@ -1333,6 +1339,7 @@ Responde SOLO con JSON:
     if (!descripcion || contenido.length < 80) return json({ creada: null }, 200, h);
     const existia = await env.DB.prepare('SELECT 1 FROM habilidades WHERE nombre = ?1').bind(nombre).first();
     await env.DB.prepare('INSERT INTO habilidades (nombre, descripcion, texto, creado) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(nombre) DO UPDATE SET descripcion = ?2, texto = ?3').bind(nombre, descripcion, contenido, ahora()).run();
+    await sincronizarHabilidadesMemoria(env).catch(e => console.log('sincronizar habilidades', e.message));
     return json({ creada: { nombre, descripcion, mejorada: !!existia } }, 200, h);
   } catch (e) { return json({ error: 'No pude sacar una habilidad de este trabajo.', detalle: texto(e.message, 200) }, 502, h); }
 }
@@ -1401,10 +1408,37 @@ const BASE = [
 ].map(h => { const p = partirSkill(h.md); return { nombre: p.nombre, descripcion: p.descripcion, titulo: h.titulo, claves: h.claves.split(' '), texto: p.cuerpo, base: true }; });
 
 async function todasHabilidades(db) {
-  const propias = ((await db.prepare('SELECT nombre, descripcion, texto FROM habilidades ORDER BY nombre').all()).results || [])
-    .map(h => ({ ...h, titulo: h.descripcion.slice(0, 80), claves: [...new Set(sinAcentos(h.nombre + ' ' + h.descripcion).match(/[a-z0-9ñ]{4,}/g) || [])].filter(w => !VACIAS.has(w)), base: false }));
+  const propias = (((await db.prepare('SELECT nombre, descripcion, texto FROM habilidades ORDER BY nombre').all()).results || [])
+    .map(h => ({ ...h, titulo: h.descripcion.slice(0, 80), claves: [...new Set(sinAcentos(h.nombre + ' ' + h.descripcion).match(/[a-z0-9ñ]{4,}/g) || [])].filter(w => !VACIAS.has(w)), base: false })));
   return [...BASE.filter(b => !propias.some(p => p.nombre === b.nombre)), ...propias];
 }
+/* Cada habilidad también es un recuerdo de XIOM.IA (tipo «habilidad»): así la encuentra por significado aunque no use las palabras exactas */
+function resumenDeHabilidad(h) {
+  const cuerpo = String(h.texto || '').replace(/```[\s\S]*?```/g, ' ').replace(/^#+\s*/gm, '').replace(/[*_>|`]/g, '').replace(/\n{2,}/g, '\n').trim();
+  return texto('HABILIDAD «' + h.nombre + '» (' + h.titulo + '). Cuándo usarla: ' + h.descripcion + '\nLo que sé hacer con ella: ' + cuerpo.slice(0, 1100), 1800);
+}
+async function sincronizarHabilidadesMemoria(env) {
+  const hs = await todasHabilidades(env.DB), hoy = new Map(hs.map(h => [h.nombre, resumenDeHabilidad(h)]));
+  const hay = new Map(((await env.DB.prepare("SELECT id, fuente, texto FROM memorias WHERE tipo = 'habilidad'").all()).results || []).map(m => [m.fuente, m]));
+  let nuevas = 0, cambiadas = 0, quitadas = 0; const sentencias = [];
+  for (const [nombre, t] of hoy) {
+    const m = hay.get('habilidad:' + nombre);
+    if (!m) { sentencias.push(env.DB.prepare("INSERT INTO memorias (texto, tipo, fuente, creado) VALUES (?1, 'habilidad', ?2, ?3)").bind(t, 'habilidad:' + nombre, ahora())); nuevas++; }
+    else if (m.texto !== t) { sentencias.push(env.DB.prepare('DELETE FROM memorias WHERE id = ?1').bind(m.id), env.DB.prepare('DELETE FROM memoria_vec WHERE id = ?1').bind(m.id), env.DB.prepare("INSERT INTO memorias (texto, tipo, fuente, creado) VALUES (?1, 'habilidad', ?2, ?3)").bind(t, 'habilidad:' + nombre, ahora())); cambiadas++; }
+  }
+  for (const [fuente, m] of hay) if (!hoy.has(fuente.slice(10))) { sentencias.push(env.DB.prepare('DELETE FROM memorias WHERE id = ?1').bind(m.id), env.DB.prepare('DELETE FROM memoria_vec WHERE id = ?1').bind(m.id)); quitadas++; }
+  for (let i = 0; i < sentencias.length; i += 40) await env.DB.batch(sentencias.slice(i, i + 40));
+  vecs.n = -1; return { habilidades: hs.length, nuevas, cambiadas, quitadas };
+}
+/* Si las palabras no bastan, se busca por significado entre las habilidades que están en la memoria */
+async function habilidadesPorSignificado(env, t, tope = 3) {
+  if (!env.GEMINI_CLAVE || Date.now() < vecPausa) return null;
+  const filas = (await env.DB.prepare("SELECT id, fuente FROM memorias WHERE tipo = 'habilidad'").all()).results || [], mapa = await cargarVectores(env.DB);
+  if (filas.filter(f => mapa.has(f.id)).length < 10) return null;
+  const q = await vectorDeConsulta(env, t);
+  return filas.filter(f => mapa.has(f.id)).map(f => ({ nombre: f.fuente.slice(10), p: coseno(q, mapa.get(f.id)) })).sort((a, b) => b.p - a.p).slice(0, tope);
+}
+const UMBRAL_HABILIDAD = 0.65;
 const VERBO_CREAR = /\b(crea|crear|creame|haz|hazme|hacer|construye|construir|disena|disenar|programa|programar|desarrolla|desarrollar|arma|armar|mejora|mejorar|corrige|corregir|corrigeme|revisa|revisar|escribe|escribeme|redacta|redactar|conjuga|conjugar)\b/;
 function elegirHabilidad(lista, t, forzada) {
   if (forzada === 'ninguna') return null;
@@ -1887,11 +1921,20 @@ async function chat(req, env, ctx, h) {
   if (!b.reintento && !b.soloContexto) await anotarActividad(env, '💬', 'XIOM.IA está respondiendo a Matías');
   const historial = (Array.isArray(b.historial) ? b.historial : []).slice(-12).map(m => ({ role: m.rol === 'yo' ? 'user' : 'assistant', content: texto(m.texto, 3000) })).filter(m => m.content);
   const contexto = historial.slice(-4).map(m => m.content).join(' ') + ' ' + pregunta;
-  const memorias = await buscarMemorias(env.DB, contexto, MAX_MEMORIAS_EN_PROMPT, env), reglasAp = await reglasPara(env.DB, contexto).catch(() => []);
+  const memorias = (await buscarMemorias(env.DB, contexto, MAX_MEMORIAS_EN_PROMPT + 4, env)).filter(m => m.tipo !== 'habilidad').slice(0, MAX_MEMORIAS_EN_PROMPT), reglasAp = await reglasPara(env.DB, contexto).catch(() => []);
   const ids = new Set(memorias.map(m => m.id));
   const recientes = ((await env.DB.prepare("SELECT id, texto, tipo, fuente, creado FROM memorias WHERE tipo = 'enseñado' ORDER BY id DESC LIMIT 5").all()).results || []).filter(m => !ids.has(m.id));
   if (memorias.length) ctx.waitUntil(env.DB.prepare(`UPDATE memorias SET usos = usos + 1 WHERE id IN (${memorias.map(m => +m.id).join(',')})`).run());
-  const habilidad = elegirHabilidad(await todasHabilidades(env.DB), contexto, texto(b.habilidad, 60));
+  const lista = await todasHabilidades(env.DB);
+  let habilidad = elegirHabilidad(lista, contexto, texto(b.habilidad, 60)), viaMemoria = '';
+  if (!b.habilidad && pregunta.length > 12 && !pregunta.startsWith('/')) {
+    /* Las palabras eligen primero; el significado corrige si las palabras no encontraron nada o eligieron algo que no se parece a lo pedido */
+    try {
+      const s = await habilidadesPorSignificado(env, contexto, 3);
+      if (s && s[0] && s[0].p >= UMBRAL_HABILIDAD && (!habilidad || !s.some(x => x.nombre === habilidad.nombre || (habilidad.apoyo && x.nombre === habilidad.apoyo.nombre)))) { const nueva = lista.find(x => x.nombre === s[0].nombre); if (nueva) { viaMemoria = ' (por significado ' + s[0].p.toFixed(2) + (habilidad ? ', en vez de ' + habilidad.nombre : '') + ')'; habilidad = nueva; } }
+    } catch (e) { console.log('habilidad por significado', e.message); }
+  }
+  if (viaMemoria) console.log('habilidad ' + habilidad.nombre + viaMemoria);
   const ultimoDiario = await env.DB.prepare('SELECT metas FROM diario ORDER BY id DESC LIMIT 1').first();
   let metas = []; try { metas = JSON.parse(ultimoDiario?.metas || '[]'); } catch (e) {}
   const enPc = b.dispositivo === 'pc';
@@ -2554,7 +2597,13 @@ async function rutas(req, env, ctx) {
     return json({ diario: filas.map(f => ({ ...f, metas: JSON.parse(f.metas || '[]') })) }, 200, h);
   }
   if (url.pathname === '/habilidades' && req.method === 'GET') {
-    return json({ habilidades: (await todasHabilidades(env.DB)).map(x => ({ nombre: x.nombre, titulo: x.titulo, descripcion: x.descripcion, propia: !x.base })) }, 200, h);
+    return json({ habilidades: (await todasHabilidades(env.DB)).map(x => ({ nombre: x.nombre, titulo: x.titulo, descripcion: x.descripcion, propia: !x.base, ...(url.searchParams.get('completo') ? { claves: x.claves, texto: x.texto } : {}) })) }, 200, h);
+  }
+  if (url.pathname === '/habilidades/sincronizar' && req.method === 'POST') return json(await sincronizarHabilidadesMemoria(env), 200, h);
+  if (url.pathname === '/habilidades/probar' && req.method === 'POST') {   /* ¿qué habilidad usaría para esto? (no gasta mentes) */
+    const b = await req.json().catch(() => ({})), t = texto(b.texto, 1500), lista = await todasHabilidades(env.DB), palabras = elegirHabilidad(lista, t, '');
+    let sig = null, error = ''; try { sig = await habilidadesPorSignificado(env, t, 5); } catch (e) { error = texto(e.message, 120); }
+    return json({ palabras: palabras ? palabras.nombre + (palabras.apoyo ? ' + ' + palabras.apoyo.nombre : '') : null, significado: sig && sig.map(x => ({ nombre: x.nombre, p: +x.p.toFixed(3) })), umbral: UMBRAL_HABILIDAD, error }, 200, h);
   }
   if (url.pathname === '/habilidades' && req.method === 'POST') {
     const b = await req.json().catch(() => ({}));
@@ -2563,10 +2612,11 @@ async function rutas(req, env, ctx) {
     if (BASE.some(x => x.nombre === nombre)) return json({ error: 'Ese nombre es de una habilidad oficial.' }, 400, h);
     const descripcion = texto(b.descripcion || p.descripcion, 1000); if (!descripcion || p.cuerpo.length < 50) return json({ error: 'A la habilidad le falta descripción o contenido.' }, 400, h);
     await env.DB.prepare('INSERT INTO habilidades (nombre, descripcion, texto, creado) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(nombre) DO UPDATE SET descripcion = ?2, texto = ?3').bind(nombre, descripcion, p.cuerpo, ahora()).run();
+    ctx.waitUntil(sincronizarHabilidadesMemoria(env).catch(e => console.log('sincronizar habilidades', e.message)));
     return json({ nombre, descripcion }, 200, h);
   }
   const borrarHab = url.pathname.match(/^\/habilidades\/([a-z0-9-]+)$/);
-  if (borrarHab && req.method === 'DELETE') { const r = await env.DB.prepare('DELETE FROM habilidades WHERE nombre = ?1').bind(borrarHab[1]).run(); return json({ borrado: r.meta.changes }, 200, h); }
+  if (borrarHab && req.method === 'DELETE') { const r = await env.DB.prepare('DELETE FROM habilidades WHERE nombre = ?1').bind(borrarHab[1]).run(); ctx.waitUntil(sincronizarHabilidadesMemoria(env).catch(() => {})); return json({ borrado: r.meta.changes }, 200, h); }
   if (url.pathname.startsWith('/examen')) return examenes(url, req, env, h);
   if (url.pathname.startsWith('/aprendizaje')) return aprendizajeRutas(url, req, env, h);
   if (url.pathname === '/reglas' || /^\/reglas\/\d+$/.test(url.pathname)) return reglas(url, req, env, h);
@@ -2624,6 +2674,7 @@ export default {
   async scheduled(evento, env, ctx) {
     /* El reloj suena cada minuto. Las tareas programadas y el estudio diario siguen una vez por hora (en el minuto 0) */
     const cuando = new Date(evento.scheduledTime), enPunto = cuando.getUTCMinutes() === 0;
+    if (cuando.getUTCMinutes() === 45) ctx.waitUntil(sincronizarHabilidadesMemoria(env).then(r => console.log('habilidades en memoria', r), e => console.log('habilidades en memoria falló', e.message)));
     if (cuando.getUTCMinutes() === 30) ctx.waitUntil(tickAprendizaje(env).then(r => console.log('aprendizaje', r), e => console.log('aprendizaje falló', e.message)));
     ctx.waitUntil(rellenarVectores(env).then(n => n && console.log('vectores', n), e => console.log('vectores falló', e.message)));
     if (enPunto) ctx.waitUntil(hacerTareas(env).then(n => n && console.log('tareas', n), e => console.log('tareas falló', e.message)));
