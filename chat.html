@@ -255,6 +255,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 <button type="button" data-cmd="/mente"><span>🧠</span>Mente (qué IA uso)</button>
 <button type="button" data-cmd="/google"><span>✉</span>Google: correo, calendario, Drive</button>
 <button type="button" data-cmd="/pantalla"><span>👀</span>Mirar la pantalla de la laptop</button>
+<button type="button" data-cmd="/apuntes"><span>📒</span>Mi cuaderno de clases</button>
 <button type="button" id="actMenu"><span>⚡</span>Actividad en vivo (qué hace Bod)</button>
 <button type="button" data-cmd="/laptop"><span>💻</span>¿Está prendida la laptop?</button>
 <button type="button" data-cmd="/imagenes"><span>🖼</span>Galería de imágenes</button>
@@ -1091,6 +1092,18 @@ async function comando(t) {
     } catch (e) { return decir(mensajeError(e), 'err'); }
   }
   if (cmd === 'actividad' || cmd === 'quehaces' || cmd === 'vivo') return abrirActividad();
+  if (cmd === 'apuntes' || cmd === 'cuaderno' || cmd === 'clases') {
+    const n = parseInt(arg, 10);
+    try {
+      const j = await apiJson('/apuntes' + (n ? '?clase=' + n : ''));
+      if (n) {
+        if (!j.apuntes.length) return decir('CLASE ' + n + ' de ' + j.de + ': ' + j.titulo + '\nTodavía no he tomado apuntes de esta clase.');
+        return decir(j.apuntes.map(a => 'CLASE ' + j.clase + ' de ' + j.de + ' · ' + a.tema + (a.vuelta > 1 ? ' (vuelta ' + a.vuelta + ')' : '') + '\n' + (a.nota ? 'Nota de Luz: ' + a.nota + '/5' + (a.repaso ? ' (repaso)' : '') + '\n' : '') + (a.aprendido.length ? 'Aprendí:\n' + a.aprendido.map(x => '  • ' + x).join('\n') + '\n' : '') + (a.corregido.length ? 'Luz me corrigió:\n' + a.corregido.map(x => '  • ' + x).join('\n') + '\n' : '') + (a.reflexion ? 'Reflexión: ' + a.reflexion + '\n' : '') + (a.luz ? 'Luz: ' + a.luz : '')).join('\n\n──────\n\n'));
+      }
+      if (!j.clases.length) return decir('Todavía no he anotado ninguna clase. Voy en la clase ' + j.siguiente + ' de ' + j.de + '.');
+      return decir('MI CUADERNO · voy en la clase ' + j.siguiente + ' de ' + j.de + (j.vuelta > 1 ? ' (vuelta ' + j.vuelta + ')' : '') + '\n' + j.clases.map(c => String(c.clase).padStart(3, ' ') + '. ' + (c.nota ? '★'.repeat(c.nota) + '☆'.repeat(5 - c.nota) : '·····') + '  ' + c.titulo).join('\n') + '\n\nEscribe /apuntes 12 para leer lo que anoté en la clase 12.');
+    } catch (e) { return decir(mensajeError(e), 'err'); }
+  }
   if (cmd === 'laptop' || cmd === 'computadora' || cmd === 'pc') {
     if (!ES_MOVIL) return decir('💻 Estás en la laptop, así que está prendida.', 'ok');
     try { laptopEstado = await apiJson('/laptop'); ponerEstado(); return decir(textoLaptopCorto(laptopEstado), laptopEstado.prendida ? 'ok' : 'sis'); } catch (e) { return decir(mensajeError(e), 'err'); }

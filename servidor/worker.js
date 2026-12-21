@@ -44,6 +44,8 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS bots (nombre TEXT PRIMARY KEY, titulo TEXT NOT NULL, instrucciones TEXT NOT NULL, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS tareas (id INTEGER PRIMARY KEY AUTOINCREMENT, hora INTEGER NOT NULL, instruccion TEXT NOT NULL, ultimo_dia INTEGER NOT NULL DEFAULT 0, creado INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS apuntes (id INTEGER PRIMARY KEY AUTOINCREMENT, clase INTEGER NOT NULL, vuelta INTEGER NOT NULL DEFAULT 1, tema TEXT, nota INTEGER, repaso INTEGER NOT NULL DEFAULT 0, aprendido TEXT NOT NULL DEFAULT '[]', corregido TEXT NOT NULL DEFAULT '[]', reflexion TEXT, luz TEXT, charla INTEGER, creado INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_apuntes_clase ON apuntes (clase, id)`,
   `CREATE TABLE IF NOT EXISTS avisos (id INTEGER PRIMARY KEY AUTOINCREMENT, tarea INTEGER, titulo TEXT NOT NULL, texto TEXT NOT NULL, creado INTEGER NOT NULL, visto INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS diario (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL, metas TEXT NOT NULL DEFAULT '[]', tema TEXT DEFAULT '', fuente TEXT DEFAULT '', creado INTEGER NOT NULL)`,
 ];
@@ -490,8 +492,14 @@ async function leccionEscuela(env) {
   return { tema, tipo, ejemplo, pos: e.pos, clase: (e.pos % CURSO.length) + 1, de: CURSO.length };
 }
 /* Avanza si Luz le puso 4 o más; si no, repite la clase una vez y después sigue (lo débil vuelve en los repasos) */
-async function avanzarEscuela(env, l, nota) {
+async function avanzarEscuela(env, l, nota, c) {
   const e = await leerEscuela(env); if (e.pos !== l.pos) return;
+  /* El cuaderno de Bod: cada clase queda anotada con su número (1 a ' + CURSO.length + '), lo que aprendió, la nota de Luz y lo que ella le corrigió */
+  try {
+    c = c || {};
+    await env.DB.prepare('INSERT INTO apuntes (clase, vuelta, tema, nota, repaso, aprendido, corregido, reflexion, luz, charla, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)')
+      .bind(l.clase, Math.floor(l.pos / CURSO.length) + 1, texto(l.tema, 200), nota == null ? null : Math.round(nota), e.intentos ? 1 : 0, JSON.stringify((c.aprendido || []).slice(0, 8)), JSON.stringify(((c.luz || {}).corregidos || []).slice(0, 5)), texto(c.reflexion || '', 600), texto(((c.luz || {}).revision || '') + ((c.luz || {}).diario ? ' · ' + c.luz.diario : ''), 700), c.id || null, ahora()).run();
+  } catch (er) { console.log('apuntes', er.message); }
   const sigue = nota == null || nota >= 4 || e.intentos >= 1;
   const n = sigue ? { pos: e.pos + 1, intentos: 0 } : { pos: e.pos, intentos: e.intentos + 1 };
   await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('escuela', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(JSON.stringify(n)).run();
@@ -1774,7 +1782,7 @@ async function rutas(req, env, ctx) {
     const b = await req.json().catch(() => ({}));
     const modo = ['hablar', 'estudiar'].includes(b.modo) ? b.modo : '';
     if (b.web) { try { const plan = await planParaLuz(env); if (!plan) return json({ error: 'Luz descansa: a Gemini y a Cloudflare no les queda cupo para estudiar hoy (guardo el resto para ti).' }, 429, h);
-      const l = await leccionEscuela(env); const c = await charlaConLuz(env, { plan, modo: 'estudiar', tema: l.tema, ejemplo: l.ejemplo, turnos: 4 }); await anotarCfLuz(env, plan); await avanzarEscuela(env, l, c.nota);
+      const l = await leccionEscuela(env); const c = await charlaConLuz(env, { plan, modo: 'estudiar', tema: l.tema, ejemplo: l.ejemplo, turnos: 4 }); await anotarCfLuz(env, plan); await avanzarEscuela(env, l, c.nota, c);
       c.clase = l.clase + ' de ' + l.de;
       try { c.trabajo = await cerrarSesion(env, c, l.tipo); } catch (e) { c.trabajo = { error: e.message }; }
       return json(c, 200, h); } catch (e) { return json({ error: e.message }, 502, h); } }
@@ -1893,6 +1901,17 @@ async function rutas(req, env, ctx) {
   }
   const borrarTarea = url.pathname.match(/^\/tareas\/(\d+)$/);
   if (borrarTarea && req.method === 'DELETE') return json({ borrado: (await env.DB.prepare('DELETE FROM tareas WHERE id = ?1').bind(+borrarTarea[1]).run()).meta.changes }, 200, h);
+  if (url.pathname === '/apuntes' && req.method === 'GET') {
+    const n = Math.floor(Number(url.searchParams.get('clase')));
+    const e = await leerEscuela(env), total = CURSO.length;
+    if (n >= 1 && n <= total) {
+      const filas = ((await env.DB.prepare('SELECT vuelta, tema, nota, repaso, aprendido, corregido, reflexion, luz, creado FROM apuntes WHERE clase = ?1 ORDER BY id DESC LIMIT 5').bind(n).all()).results || [])
+        .map(f => ({ ...f, aprendido: JSON.parse(f.aprendido || '[]'), corregido: JSON.parse(f.corregido || '[]') }));
+      return json({ clase: n, de: total, titulo: CURSO[n - 1][0], apuntes: filas }, 200, h);
+    }
+    const filas = ((await env.DB.prepare('SELECT a.clase, a.nota, a.vuelta, a.creado FROM apuntes a WHERE a.id IN (SELECT MAX(id) FROM apuntes GROUP BY clase) ORDER BY a.clase').all()).results || []);
+    return json({ de: total, siguiente: (e.pos % total) + 1, vuelta: Math.floor(e.pos / total) + 1, clases: filas.map(f => ({ ...f, titulo: CURSO[f.clase - 1] ? CURSO[f.clase - 1][0] : '' })) }, 200, h);
+  }
   if (url.pathname === '/actividad' && req.method === 'GET') {
     const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'actividad'").first(); let log = []; try { log = JSON.parse(f.valor).log || []; } catch (e) {}
     return json({ ahora: ahora(), log: log.slice(0, 30), laptop: (await estadoLaptop(env)).prendida }, 200, h);
@@ -1983,7 +2002,7 @@ export default {
       const l = libre ? {} : await leccionEscuela(env);
       const r = await charlaConLuz(env, libre ? { plan } : { plan, modo: 'estudiar', tema: l.tema, ejemplo: l.ejemplo, turnos: 4 });
       await anotarCfLuz(env, plan);
-      if (!libre) await avanzarEscuela(env, l, r.nota);
+      if (!libre) await avanzarEscuela(env, l, r.nota, r);
       console.log('luz', r.modo, r.tema, 'cloudflare', plan.gasto.cf, 'neuronas');
       try { const p = await cerrarSesion(env, r, l.tipo); if (p) console.log(p.carpeta ? 'práctica lista ' + p.carpeta + ' ' + p.modelo + ' ' + p.letras : 'sesión: ' + p.pendiente); } catch (e) { console.log('práctica falló', e.message); }
       } finally { await env.DB.prepare("UPDATE ajustes SET valor = '0' WHERE clave = 'luz_clase'").run(); }
