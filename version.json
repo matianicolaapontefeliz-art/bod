@@ -1,12 +1,21 @@
 {
-  "version": "3.36.1",
-  "nombre": "Terminal visible",
+  "version": "3.37",
+  "nombre": "Foco en Matías",
   "fecha": "2026-12-21",
   "novedades": [
-    "Cada comando que XIOM.IA corre en la laptop (también los que le encargas desde el teléfono) se abre ahora en una ventana de PowerShell que puedes mirar: ves el comando y su salida en vivo. La ventana se cierra sola unos segundos después de terminar y el resultado vuelve al chat igual que antes.",
-    "Se apaga con /terminal off y se prende con /terminal on. Hay que reinstalar el programa de la laptop (construir.ps1) para tenerla."
+    "Cuando hablas con XIOM.IA (chat, voz, ejecutar código o encargos), Luz y XIOM.IA dejan de estudiar solas: no empiezan clases nuevas, no repasan y no hacen el estudio diario. Así el cupo gratis y el tiempo son tuyos. Vuelven 15 minutos después de tu último mensaje.",
+    "Límite: una clase que ya estaba empezada cuando escribes termina antes de parar."
   ],
   "historial": [
+    {
+      "version": "3.36.1",
+      "nombre": "Terminal visible",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "Cada comando que XIOM.IA corre en la laptop (también los que le encargas desde el teléfono) se abre ahora en una ventana de PowerShell que puedes mirar: ves el comando y su salida en vivo. La ventana se cierra sola unos segundos después de terminar y el resultado vuelve al chat igual que antes.",
+        "Se apaga con /terminal off y se prende con /terminal on. Hay que reinstalar el programa de la laptop (construir.ps1) para tenerla."
+      ]
+    },
     {
       "version": "3.36",
       "nombre": "Terminal con todos los lenguajes",

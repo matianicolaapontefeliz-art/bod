@@ -1343,6 +1343,10 @@ Responde SOLO con JSON:
     return json({ creada: { nombre, descripcion, mejorada: !!existia } }, 200, h);
   } catch (e) { return json({ error: 'No pude sacar una habilidad de este trabajo.', detalle: texto(e.message, 200) }, 502, h); }
 }
+/* Cuando Matías habla con XIOM.IA, Luz y XIOM.IA dejan de estudiar solas y le dedican el cupo y el tiempo a él (vuelven 15 minutos después de su último mensaje) */
+const ACTIVO_SEG = 900;
+async function marcarActivo(env) { await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('matias_activo', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(String(ahora())).run(); }
+async function matiasActivo(env) { const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'matias_activo'").first(); return !!f && ahora() - (+f.valor || 0) < ACTIVO_SEG; }
 async function hacerTareas(env) {
   await prepararBase(env.DB);
   const horaRD = new Date(Date.now() - 4 * 3600000).getUTCHours(), dia = diaHoy();
@@ -2400,6 +2404,7 @@ async function rutas(req, env, ctx) {
     return json({ borrado: (await env.DB.prepare('DELETE FROM dispositivos WHERE id = ?1').bind(+quitar[1]).run()).meta.changes }, 200, h);
   }
 
+  if (req.method === 'POST' && ['/chat', '/escuchar', '/ejecutar', '/encargos'].includes(url.pathname)) ctx.waitUntil(marcarActivo(env).catch(() => {}));
   if (url.pathname === '/chat' && req.method === 'POST') return chat(req, env, ctx, h);
   if (url.pathname === '/reflexionar' && req.method === 'POST') return reflexionar(req, env, h);
   if (url.pathname === '/aprender' && req.method === 'POST') {
@@ -2709,13 +2714,14 @@ export default {
     /* El reloj suena cada minuto. Las tareas programadas y el estudio diario siguen una vez por hora (en el minuto 0) */
     const cuando = new Date(evento.scheduledTime), enPunto = cuando.getUTCMinutes() === 0;
     if (cuando.getUTCMinutes() === 45) ctx.waitUntil(sincronizarHabilidadesMemoria(env).then(r => console.log('habilidades en memoria', r), e => console.log('habilidades en memoria falló', e.message)));
-    if (cuando.getUTCMinutes() === 30) ctx.waitUntil(tickAprendizaje(env).then(r => console.log('aprendizaje', r), e => console.log('aprendizaje falló', e.message)));
+    if (cuando.getUTCMinutes() === 30) ctx.waitUntil(matiasActivo(env).then(a => a ? 'Matías está aquí: no repaso' : tickAprendizaje(env)).then(r => console.log('aprendizaje', r), e => console.log('aprendizaje falló', e.message)));
     ctx.waitUntil(rellenarVectores(env).then(n => n && console.log('vectores', n), e => console.log('vectores falló', e.message)));
     if (enPunto) ctx.waitUntil(hacerTareas(env).then(n => n && console.log('tareas', n), e => console.log('tareas falló', e.message)));
     /* Cada hora: un rato con Luz (él decide si conversan o estudian), mientras a Gemini le quede más de la reserva para Matías */
     /* 3 de cada 4 horas: una lección de páginas web con una página real de internet; la otra, XIOM.IA elige (conversar o repasar lo que le salió mal) */
     /* Estudian SIN PARAR: en cuanto termina una clase empieza la siguiente (el reloj revisa cada minuto), mientras quede cupo de estudio */
     ctx.waitUntil(planParaLuz(env).then(async plan => {
+      if (plan && await matiasActivo(env)) return console.log('luz y XIOM.IA descansan: Matías está hablando con XIOM.IA');
       if (!plan) return console.log('luz descansa: sin cupo de Gemini ni de Cloudflare para estudiar');
       /* que no se encimen dos clases (si una tarda mucho, la siguiente espera) */
       const ocupada = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'luz_clase'").first();
@@ -2737,6 +2743,6 @@ export default {
       } catch (e) { console.log('prueba de nivel falló', e.message); }
       } finally { await env.DB.prepare("UPDATE ajustes SET valor = '0' WHERE clave = 'luz_clase'").run(); }
     }).catch(e => console.log('luz falló', e.message)));
-    if (enPunto && cuando.getUTCHours() === 7) ctx.waitUntil(estudiar(env).then(r => console.log('estudio', r.tema, r.guardado), e => console.log('estudio falló', e.message)));
+    if (enPunto && cuando.getUTCHours() === 7) ctx.waitUntil(matiasActivo(env).then(a => a ? { tema: '(pausado: Matías está aquí)', guardado: 0 } : estudiar(env)).then(r => console.log('estudio', r.tema, r.guardado), e => console.log('estudio falló', e.message)));
   },
 };
