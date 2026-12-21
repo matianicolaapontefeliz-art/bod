@@ -2843,15 +2843,15 @@ export default {
   },
   /* Una vez al día (ver [triggers] en wrangler.toml): XIOM.IA estudia solo */
   async scheduled(evento, env, ctx) {
-    /* El reloj suena cada minuto. Las tareas programadas y el estudio diario siguen una vez por hora (en el minuto 0) */
+    /* El reloj suena cada 5 minutos (cada minuto agotaba las lecturas gratis de D1). Las tareas programadas y el estudio diario siguen una vez por hora (en el minuto 0) */
     const cuando = new Date(evento.scheduledTime), enPunto = cuando.getUTCMinutes() === 0;
     if (cuando.getUTCMinutes() === 45) ctx.waitUntil(sincronizarHabilidadesMemoria(env).then(r => console.log('habilidades en memoria', r), e => console.log('habilidades en memoria falló', e.message)));
     if (cuando.getUTCMinutes() === 30) ctx.waitUntil(matiasActivo(env).then(a => a ? 'Matías está aquí: no repaso' : tickAprendizaje(env)).then(r => console.log('aprendizaje', r), e => console.log('aprendizaje falló', e.message)));
-    ctx.waitUntil(rellenarVectores(env).then(n => n && console.log('vectores', n), e => console.log('vectores falló', e.message)));
+    if (cuando.getUTCMinutes() % 10 === 5) ctx.waitUntil(rellenarVectores(env).then(n => n && console.log('vectores', n), e => console.log('vectores falló', e.message)));
     if (enPunto) ctx.waitUntil(hacerTareas(env).then(n => n && console.log('tareas', n), e => console.log('tareas falló', e.message)));
     /* Cada hora: un rato con Luz (él decide si conversan o estudian), mientras a Gemini le quede más de la reserva para Matías */
     /* 3 de cada 4 horas: una lección de páginas web con una página real de internet; la otra, XIOM.IA elige (conversar o repasar lo que le salió mal) */
-    /* Estudian SIN PARAR: en cuanto termina una clase empieza la siguiente (el reloj revisa cada minuto), mientras quede cupo de estudio */
+    /* Estudian SIN PARAR: en cuanto termina una clase empieza la siguiente (el reloj revisa cada 5 minutos), mientras quede cupo de estudio */
     ctx.waitUntil(planParaLuz(env).then(async plan => {
       if (plan && await matiasActivo(env)) return console.log('luz y XIOM.IA descansan: Matías está hablando con XIOM.IA');
       if (!plan) return console.log('luz descansa: sin cupo de Gemini ni de Cloudflare para estudiar');
