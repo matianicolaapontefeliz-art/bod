@@ -1,15 +1,25 @@
 {
-  "version": "3.39",
-  "nombre": "Sin terminal: solo Visual Studio Code",
+  "version": "3.39.1",
+  "nombre": "Cloudflare de reserva",
   "fecha": "2026-12-21",
   "novedades": [
-    "XIOM.IA ya no tiene terminal: no puede ejecutar comandos de PowerShell en tu laptop. De todos los comandos solo puede ABRIR Visual Studio Code. Sigue pudiendo crear carpetas y archivos, leer, mirar la pantalla y probar código de un archivo con ejecutar:LENGUAJE (eso corre en un servicio público, no en tu laptop).",
-    "Para correr un programa, XIOM.IA te escribe el comando y lo corres tú en la terminal de VS Code.",
-    "La regla se aplica en 4 sitios: el prompt de XIOM.IA y sus dos habilidades de proyectos, el servidor (rechaza los encargos con comandos), el chat de la laptop y Bod.cs. La práctica automática de XIOM.IA ya no ejecuta python ni cargo.",
-    "Para devolverle la terminal: escribir «on» en %LOCALAPPDATA%\\Bod\\comandos.txt (necesita Bod.exe reconstruido).",
-    "Pendiente: Bod.exe instalado todavía es el anterior; mientras tanto la regla vale por el servidor y el chat."
+    "Cloudflare ahora es la reserva: va siempre de último en todas las listas de mentes y solo le responde a Matías si todas las demás fallaron.",
+    "Luz y XIOM.IA ya no estudian con Cloudflare, los exámenes de mentes no la usan y la reflexión de la memoria tampoco: el trabajo de fondo nunca la gasta.",
+    "Siguen usándola solo las cosas que pides tú directamente: dibujar imágenes, oír tu voz si Groq falla y la segunda opinión de GPT si no hay otra salida."
   ],
   "historial": [
+    {
+      "version": "3.39",
+      "nombre": "Sin terminal: solo Visual Studio Code",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "XIOM.IA ya no tiene terminal: no puede ejecutar comandos de PowerShell en tu laptop. De todos los comandos solo puede ABRIR Visual Studio Code. Sigue pudiendo crear carpetas y archivos, leer, mirar la pantalla y probar código de un archivo con ejecutar:LENGUAJE (eso corre en un servicio público, no en tu laptop).",
+        "Para correr un programa, XIOM.IA te escribe el comando y lo corres tú en la terminal de VS Code.",
+        "La regla se aplica en 4 sitios: el prompt de XIOM.IA y sus dos habilidades de proyectos, el servidor (rechaza los encargos con comandos), el chat de la laptop y Bod.cs. La práctica automática de XIOM.IA ya no ejecuta python ni cargo.",
+        "Para devolverle la terminal: escribir «on» en %LOCALAPPDATA%\\Bod\\comandos.txt (necesita Bod.exe reconstruido).",
+        "Pendiente: Bod.exe instalado todavía es el anterior; mientras tanto la regla vale por el servidor y el chat."
+      ]
+    },
     {
       "version": "3.38",
       "nombre": "Ingeniero multilenguaje",

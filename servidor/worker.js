@@ -1212,11 +1212,11 @@ async function aprendizajeRutas(url, req, env, h) {
 
 /* ---------- 4 y 5. El examen: se corrige con programa, y se mide cada mente ---------- */
 const MENTES_GRATIS = ['groq', 'cerebras', 'gemini', 'zai', 'openrouter'];
-function mentesExamen(env) { const ps = proveedores(env); return [...MENTES_GRATIS.filter(k => ps[k] && ps[k].modelos.length), ...(cloudflareSinCupo === diaUTC() ? [] : ['cloudflare'])]; }
+function mentesExamen(env) { const ps = proveedores(env); return MENTES_GRATIS.filter(k => ps[k] && ps[k].modelos.length); }
 async function hacerTareaExamen(env, t, modo, mente) {
   const t0 = Date.now();
   try {
-    const q = PREGUNTA_EXAMEN(t.p), solo = mente ? [mente] : [...MENTES_GRATIS, 'cloudflare']; let r;
+    const q = PREGUNTA_EXAMEN(t.p), solo = mente ? [mente] : [...MENTES_GRATIS]; let r;
     if (modo === 'piensa') r = await razonar(env, q, { mente, solo });
     else r = await pensar(env, [{ role: 'system', content: 'Eres un asistente preciso. Respondes en español.' }, { role: 'user', content: q }], { max: 1200, tarea: 'general', mente, solo });
     const { ok, r: resp } = calificar(t, r.texto);
@@ -1946,11 +1946,17 @@ function tareaDe(t, habilidad, autonomo) {
   return ES_CODIGO.test(sinAcentos(t)) ? 'codigo' : 'general';
 }
 
+/* Cloudflare es la RESERVA: va siempre en el último lugar y solo habla con Matías cuando todas las demás mentes fallaron. El trabajo de fondo (estudio, reflexión, tareas) nunca la gasta. Solo la usa si Matías la pide por nombre. */
+function reservaCloudflare(orden, tarea, mente) {
+  if (mente === 'cloudflare') return orden;
+  const sin = orden.filter(x => x !== 'cloudflare');
+  return orden.includes('cloudflare') && tarea !== 'fondo' ? [...sin, 'cloudflare'] : sin;
+}
 async function pensar(env, messages, { stream = false, max = 2048, tarea = 'rapido', mente = '', solo = null, gasto = null } = {}) {
   const ps = proveedores(env), med = tarea === 'codigo' || tarea === 'general' ? await rutaMedida(env).catch(() => null) : null, base = med && med[tarea] ? med[tarea] : (ORDEN[tarea] || ORDEN.rapido), orden = (mente && base.includes(mente) ? [mente, ...base.filter(x => x !== mente)] : base).filter(x => !solo || solo.includes(x));
   let ultimo = '';
   await cargarCupos(env);
-  for (const nombre of orden) {
+  for (const nombre of reservaCloudflare(orden, tarea, mente)) {
     const entrada = tokensDe(messages.map(m => m.content).join(' '));
     const listo = async r => { r.entrada = entrada; if (!r.flujo) await anotarConsumo(env, menteDe(r.modelo), entrada, tokensDe(r.texto)); if (gasto && menteDe(r.modelo) === 'cloudflare') gasto.cf += neuronasDe(entrada, tokensDe(r.texto || '')); return r; };
     if (nombre !== 'cloudflare') { const p = ps[nombre]; if (!p || !p.modelos.length) continue; try { const r = await pensarProveedor(nombre, p, messages, { stream, max, tarea }); await guardarCupos(env); return await listo(r); } catch (e) { ultimo = e.message; await guardarCupos(env); if (!/sin cupo o descansando/.test(ultimo)) await anotarConsumo(env, nombre, 0, 0, true); continue; } }
@@ -2110,7 +2116,7 @@ ${charla}` },
   ];
   let lista = [];
   try {
-    let r; try { if (cloudflareSinCupo === diaUTC()) throw new Error('sin cupo'); r = await env.AI.run(MODELO_REFLEXION, { messages: pedido, max_tokens: 600, temperature: 0.2 }); } catch (e) { if (sinCupo(e.message)) cloudflareSinCupo = diaUTC(); r = (await pensar(env, pedido, { max: 600, tarea: 'fondo' })).texto; }
+    const r = (await pensar(env, pedido, { max: 600, tarea: 'fondo' })).texto;
     const t = textoDe(r), m = t.match(/\{[\s\S]*\}/);
     lista = m ? (JSON.parse(m[0]).aprendizajes || []) : [];
   } catch (e) {
@@ -2382,13 +2388,13 @@ async function cupoParaLuz(env) {
 }
 /* Cloudflare gratis: 10 000 neuronas al día (se renueva a las 8:00 p. m. en RD). Matías decidió que la mitad sea para estudiar con Luz.
    Las neuronas se estiman por lo alto (como un modelo grande), para no pasarse. */
-const CF_DIA = 10000, CF_LUZ = 0.9; /* Cloudflare deja 10 % porque lo comparte Empanadas Real */
+const CF_DIA = 10000, CF_LUZ = 0; /* Cloudflare es la reserva de Matías y de Empanadas Real: el estudio de Luz no gasta ni una neurona */
 const neuronasDe = (entrada, salida) => Math.ceil(entrada * 0.03 + salida * 0.21);
 async function planParaLuz(env) {
   const c = await cupoParaLuz(env);
   const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'luz_cf'").first();
   let usado = 0; try { const v = JSON.parse(f.valor); if (v.dia === diaUTC()) usado = v.n; } catch (e) {}
-  const geminiOk = c > LIMITE_DIA.gemini * RESERVA_LUZ, cfOk = cloudflareSinCupo !== diaUTC() && usado < CF_DIA * CF_LUZ;
+  const geminiOk = c > LIMITE_DIA.gemini * RESERVA_LUZ, cfOk = CF_LUZ > 0 && cloudflareSinCupo !== diaUTC() && usado < CF_DIA * CF_LUZ;
   /* Cerebras (rapidísima) y Z.ai toman el relevo cuando Gemini y Cloudflare ya dieron su parte: así el estudio no se detiene. Cerebras deja el 10 % de su cupo para Matías */
   const ps = proveedores(env); await cargarCupos(env);
   const r120 = ps.cerebras ? restoAhora('cerebras/gpt-oss-120b') : 0, rIn = ps.cerebras ? restoAhora('cerebras/inkling-2-small') : 0;
@@ -2429,7 +2435,7 @@ async function bateria(env) {
   const total = mentes.reduce((a, m) => a + m.limite, 0), resto = mentes.reduce((a, m) => a + m.resto, 0);
   const porMensaje = uso && uso.mensajes ? Math.max(1, Object.values(usado).reduce((a, n) => a + n, 0) / uso.mensajes) : 1.5;
   return { porcentaje: total ? Math.round(100 * resto / total) : 0, resto, total, respuestas: Math.floor(resto / porMensaje), mentes,
-    cloudflare: { agotado: cloudflareSinCupo === diaUTC(), papel: 'dibuja imágenes, estudia con Luz y es el último respaldo (comparte cupo con Empanadas Real)', vuelve: '8:00 p. m.', limite: CF_DIA, usadas: cfUsadas, exacto: false }, notebook,
+    cloudflare: { agotado: cloudflareSinCupo === diaUTC(), papel: 'RESERVA: solo habla contigo si todas las demás mentes fallan; el estudio de Luz no la gasta (dibuja imágenes y oye la voz si se lo pides; comparte cupo con Empanadas Real)', vuelve: '8:00 p. m.', limite: CF_DIA, usadas: cfUsadas, exacto: false }, notebook,
     hoy: { mensajes: uso ? uso.mensajes : 0, tope: TOPE_DIA } };
 }
 
