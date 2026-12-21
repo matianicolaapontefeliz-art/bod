@@ -46,6 +46,7 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS tareas (id INTEGER PRIMARY KEY AUTOINCREMENT, hora INTEGER NOT NULL, instruccion TEXT NOT NULL, ultimo_dia INTEGER NOT NULL DEFAULT 0, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS apuntes (id INTEGER PRIMARY KEY AUTOINCREMENT, clase INTEGER NOT NULL, vuelta INTEGER NOT NULL DEFAULT 1, tema TEXT, nota INTEGER, repaso INTEGER NOT NULL DEFAULT 0, aprendido TEXT NOT NULL DEFAULT '[]', corregido TEXT NOT NULL DEFAULT '[]', reflexion TEXT, luz TEXT, charla INTEGER, creado INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS idx_apuntes_clase ON apuntes (clase, id)`,
+  `CREATE TABLE IF NOT EXISTS pruebas (id INTEGER PRIMARY KEY AUTOINCREMENT, hechas INTEGER NOT NULL, puntaje INTEGER NOT NULL, detalle TEXT NOT NULL, modelo TEXT, largo INTEGER, html TEXT, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS avisos (id INTEGER PRIMARY KEY AUTOINCREMENT, tarea INTEGER, titulo TEXT NOT NULL, texto TEXT NOT NULL, creado INTEGER NOT NULL, visto INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS diario (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL, metas TEXT NOT NULL DEFAULT '[]', tema TEXT DEFAULT '', fuente TEXT DEFAULT '', creado INTEGER NOT NULL)`,
 ];
@@ -474,6 +475,61 @@ const CURSO = [
   ['Página profesional 34: revisión final de experto (lista de calidad antes de entregar)', 'pagina', 'web'],
   /* Para más adelante, cuando Bod sea experto en páginas web (Matías lo decidió): Python, Rust, apps y juegos 2D */
 ];
+/* ---------- Prueba de nivel: ¿Bod mejora de verdad? ----------
+   Cada 10 clases Bod hace LA MISMA página (una panadería), con lo que ha aprendido en su memoria. Un programa fijo (no una IA, no Luz)
+   la puntúa con una lista de comprobaciones: así las pruebas se pueden comparar entre sí. No es Lighthouse (necesita un navegador); mide lo que se puede ver en el código. */
+const PRUEBA_PEDIDO = 'Haz UNA página web completa en un solo archivo index.html (CSS y JavaScript dentro, sin librerías ni imágenes externas; si quieres dibujos usa SVG) para «Pan de Casa», una panadería de barrio en Santo Domingo. Debe tener: portada con botón de acción, menú de productos con precios en pesos (RD$), historia de la panadería, testimonios, formulario de pedido (nombre, teléfono, producto y mensaje) que valide, ubicación y horarios, y pie de página. Textos reales en español. Responde SOLO con el código dentro de un bloque ```html.';
+function puntuarHtml(h) {
+  const tiene = r => (r.test(h) ? 1 : 0), cuenta = r => (h.match(r) || []).length;
+  const css = (h.match(/<style[\s\S]*?<\/style>/gi) || []).join('\n'), js = (h.match(/<script(?![^>]*\bsrc=)[\s\S]*?<\/script>/gi) || []).join('\n');
+  const cuerpo = h.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<script[\s\S]*?<\/script>/gi, '');
+  const visible = cuerpo.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const partes = [];
+  const p = (n, max, ok) => partes.push({ n, max, p: Math.round(max * Math.max(0, Math.min(1, ok)) * 10) / 10 });
+  p('Documento completo (doctype, idioma, charset)', 5, (tiene(/<!doctype html/i) + tiene(/<html[^>]+lang=/i) + tiene(/<meta[^>]+charset/i)) / 3);
+  p('Título y descripción para buscadores', 6, (tiene(/<title>\s*\S/i) + tiene(/<meta[^>]+name=["']description["'][^>]+content=["'][^"']{20,}/i)) / 2);
+  p('Se adapta al celular (viewport)', 5, tiene(/<meta[^>]+name=["']viewport["']/i));
+  p('Zonas semánticas (header, nav, main, footer, secciones)', 15, (tiene(/<header\b/i) + tiene(/<nav\b/i) + tiene(/<main\b/i) + tiene(/<footer\b/i) + Math.min(cuenta(/<(section|article)\b/gi), 3) / 3) / 5);
+  const niv = [...cuerpo.matchAll(/<h([1-6])\b/gi)].map(m => +m[1]); let salta = false; niv.forEach((n, i) => { if (n > (i ? niv[i - 1] : 0) + 1 && i) salta = true; });
+  p('Títulos en orden (un solo h1, sin saltos)', 8, (niv.filter(n => n === 1).length === 1 ? 0.5 : 0) + (niv.length >= 4 && !salta ? 0.5 : 0));
+  const imgs = cuerpo.match(/<img\b[^>]*>/gi) || [];
+  p('Imágenes con texto alternativo', 5, imgs.length ? imgs.filter(i => /\balt=/i.test(i)).length / imgs.length : (/<svg\b/i.test(cuerpo) ? 0.8 : 0.5));
+  const ctl = (cuerpo.match(/<(input|select|textarea)\b[^>]*>/gi) || []).filter(c => !/type=["'](hidden|submit|button)["']/i.test(c));
+  const conEtiqueta = ctl.filter(c => { const id = (c.match(/\bid=["']([^"']+)/i) || [])[1]; return /aria-label(ledby)?=/i.test(c) || (id && new RegExp('<label[^>]+for=["\']' + id.replace(/[^\w-]/g, '') + '["\']', 'i').test(cuerpo)); }).length;
+  p('Formulario con etiquetas (label)', 7, ctl.length >= 3 ? conEtiqueta / ctl.length : 0);
+  p('Validación del formulario (required, pattern, mensajes)', 5, Math.min(1, (tiene(/\brequired\b/i) + tiene(/\bpattern=/i) + tiene(/setCustomValidity|aria-invalid|novalidate|checkValidity/i)) / 2));
+  const enl = cuerpo.match(/<(a|button)\b[^>]*>[\s\S]*?<\/\1>/gi) || [];
+  p('Botones y enlaces con texto claro', 4, enl.length ? enl.filter(e => /aria-label=/i.test(e) || e.replace(/<[^>]+>/g, '').trim().length > 1).length / enl.length : 0);
+  p('Diseño responsive (media queries, grid o flex)', 8, (/@media[^{]*(min|max)-width/i.test(css) ? 0.5 : 0) + (/display\s*:\s*(grid|flex)/i.test(css) ? 0.3 : 0) + (/clamp\(|minmax\(|auto-fit|auto-fill|rem\b/i.test(css) ? 0.2 : 0));
+  p('Variables de CSS (colores y espacios)', 3, /--[\w-]+\s*:/.test(css) && /var\(--/.test(css) ? 1 : 0);
+  p('Foco visible con teclado (:focus-visible)', 4, tiene(/:focus-visible/i) || (/:focus\b/.test(css) ? 0.5 : 0));
+  p('Respeta animaciones reducidas (prefers-reduced-motion)', 3, /prefers-reduced-motion/i.test(css) ? 1 : 0);
+  p('Modo oscuro (prefers-color-scheme)', 2, /prefers-color-scheme/i.test(css) ? 1 : 0);
+  p('Efectos al pasar el mouse (hover, transition)', 3, ((/:hover/i.test(css) ? 0.5 : 0) + (/transition/i.test(css) ? 0.5 : 0)));
+  p('Atributos ARIA y enlace «saltar al contenido»', 5, Math.min(1, cuenta(/\baria-[a-z]+=/gi) / 4) * 0.6 + (/<a[^>]+href=["']#[^"']*["'][^>]*>[^<]*(salt|skip|contenido)/i.test(cuerpo) ? 0.4 : 0));
+  p('JavaScript que hace algo útil (eventos)', 4, /addEventListener|onclick=|onsubmit=/i.test(js + cuerpo) && js.length > 150 ? 1 : 0);
+  p('Texto real, nada de «lorem ipsum»', 4, /lorem ipsum/i.test(h) ? 0 : 1);
+  p('Contenido suficiente (texto visible)', 6, Math.min(1, visible.length / 1800));
+  p('Se basta a sí misma (sin archivos externos)', 4, /<(link|script|img)\b[^>]+(src|href)=["']https?:/i.test(cuerpo + h) ? 0 : 1);
+  const max = partes.reduce((a, x) => a + x.max, 0), suma = partes.reduce((a, x) => a + x.p, 0);
+  return { puntaje: Math.round((suma / max) * 100), partes };
+}
+async function pruebaDeNivel(env, plan, hechas) {
+  await prepararBase(env.DB);
+  await anotarActividad(env, '🧪', 'Bod está haciendo su prueba de nivel (la página de una panadería)');
+  const mems = await buscarMemorias(env.DB, 'página web HTML CSS accesibilidad responsive formulario SEO semántica', 12);
+  const sistema = 'Eres Asistente Bod, un experto en hacer páginas web. Esto es lo que has aprendido y guardado en tu memoria (úsalo si te sirve):\n' + (mems.map(m => '- ' + String(m.texto).slice(0, 260)).join('\n') || '(todavía poco)');
+  const r = await pensar(env, [{ role: 'system', content: sistema }, { role: 'user', content: PRUEBA_PEDIDO }], { max: 9000, tarea: 'fondo', mente: plan ? plan.bod : '', solo: plan ? plan.solo : null, gasto: plan ? plan.gasto : null });
+  const m = r.texto.match(/```html\s*([\s\S]*?)```/i) || r.texto.match(/(<!doctype[\s\S]*<\/html>)/i), html = m ? m[1].trim() : '';
+  if (html.length < 800) throw new Error('la prueba no devolvió una página completa');
+  const pt = puntuarHtml(html);
+  if (hechas == null) hechas = ((await env.DB.prepare('SELECT COUNT(*) n FROM apuntes').first()) || {}).n || 0;
+  const id = (await env.DB.prepare('INSERT INTO pruebas (hechas, puntaje, detalle, modelo, largo, html, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(hechas, pt.puntaje, JSON.stringify(pt.partes), String(r.modelo || '').slice(0, 80), html.length, html.slice(0, 60000), ahora()).run()).meta.last_row_id;
+  await env.DB.prepare("UPDATE pruebas SET html = '' WHERE id < ?1").bind(id - 4).run(); /* guarda el código solo de las últimas 5 */
+  await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('prueba_ultima', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(String(hechas)).run();
+  await anotarActividad(env, '💤', 'Bod terminó su prueba de nivel: ' + pt.puntaje + '/100');
+  return { id, hechas, puntaje: pt.puntaje, partes: pt.partes, modelo: r.modelo };
+}
 async function leerEscuela(env) { const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'escuela'").first(); try { return { pos: 0, intentos: 0, ...JSON.parse(f.valor) }; } catch (e) { return { pos: 0, intentos: 0 }; } }
 async function leccionEscuela(env) {
   const e = await leerEscuela(env), [base, fuente, tipo] = CURSO[e.pos % CURSO.length], vuelta = Math.floor(e.pos / CURSO.length);
@@ -1902,6 +1958,15 @@ async function rutas(req, env, ctx) {
   }
   const borrarTarea = url.pathname.match(/^\/tareas\/(\d+)$/);
   if (borrarTarea && req.method === 'DELETE') return json({ borrado: (await env.DB.prepare('DELETE FROM tareas WHERE id = ?1').bind(+borrarTarea[1]).run()).meta.changes }, 200, h);
+  if (url.pathname === '/pruebas' && req.method === 'GET') {
+    const filas = ((await env.DB.prepare('SELECT id, hechas, puntaje, detalle, modelo, largo, creado FROM pruebas ORDER BY id DESC LIMIT 30').all()).results || []).reverse().map(f => ({ ...f, detalle: JSON.parse(f.detalle || '[]') }));
+    return json({ pruebas: filas }, 200, h);
+  }
+  if (url.pathname === '/pruebas' && req.method === 'POST') {
+    try { const plan = await planParaLuz(env); if (!plan) return json({ error: 'Hoy no queda cupo de estudio (guardo el resto para ti).' }, 429, h);
+      const t = await pruebaDeNivel(env, plan); await anotarCfLuz(env, plan); return json(t, 200, h);
+    } catch (e) { return json({ error: 'La prueba no pudo terminar: ' + e.message }, 502, h); }
+  }
   if (url.pathname === '/apuntes' && req.method === 'GET') {
     const n = Math.floor(Number(url.searchParams.get('clase')));
     const e = await leerEscuela(env), total = CURSO.length;
@@ -2006,6 +2071,11 @@ export default {
       if (!libre) await avanzarEscuela(env, l, r.nota, r);
       console.log('luz', r.modo, r.tema, 'cloudflare', plan.gasto.cf, 'neuronas');
       try { const p = await cerrarSesion(env, r, l.tipo); if (p) console.log(p.carpeta ? 'práctica lista ' + p.carpeta + ' ' + p.modelo + ' ' + p.letras : 'sesión: ' + p.pendiente); } catch (e) { console.log('práctica falló', e.message); }
+      /* Cada 10 clases anotadas: la prueba de nivel (la misma página siempre) */
+      if (!libre) try {
+        const hechas = ((await env.DB.prepare('SELECT COUNT(*) n FROM apuntes').first()) || {}).n || 0, ult = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'prueba_ultima'").first();
+        if (hechas >= (ult ? +ult.valor || 0 : 0) + 10) { const t = await pruebaDeNivel(env, plan, hechas); console.log('prueba de nivel', t.puntaje, '/100 tras', hechas, 'clases'); }
+      } catch (e) { console.log('prueba de nivel falló', e.message); }
       } finally { await env.DB.prepare("UPDATE ajustes SET valor = '0' WHERE clave = 'luz_clase'").run(); }
     }).catch(e => console.log('luz falló', e.message)));
     if (enPunto && cuando.getUTCHours() === 7) ctx.waitUntil(estudiar(env).then(r => console.log('estudio', r.tema, r.guardado), e => console.log('estudio falló', e.message)));

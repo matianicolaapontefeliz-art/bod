@@ -255,6 +255,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 <button type="button" data-cmd="/mente"><span>🧠</span>Mente (qué IA uso)</button>
 <button type="button" data-cmd="/google"><span>✉</span>Google: correo, calendario, Drive</button>
 <button type="button" data-cmd="/pantalla"><span>👀</span>Mirar la pantalla de la laptop</button>
+<button type="button" data-cmd="/nivel"><span>📈</span>Prueba de nivel (¿mejora Bod?)</button>
 <button type="button" data-cmd="/apuntes"><span>📒</span>Mi cuaderno de clases</button>
 <button type="button" id="actMenu"><span>⚡</span>Actividad en vivo (qué hace Bod)</button>
 <button type="button" data-cmd="/laptop"><span>💻</span>¿Está prendida la laptop?</button>
@@ -1092,6 +1093,16 @@ async function comando(t) {
     } catch (e) { return decir(mensajeError(e), 'err'); }
   }
   if (cmd === 'actividad' || cmd === 'quehaces' || cmd === 'vivo') return abrirActividad();
+  if (cmd === 'nivel' || cmd === 'prueba') {
+    try {
+      if (/^(ahora|hazla|haz)/i.test(arg)) { decir('Bod hace su prueba de nivel ahora (tarda un par de minutos)…'); ocupado = true; ponerEstado('prueba de nivel…'); try { const t = await apiJson('/pruebas', {}); decir('Prueba lista: ' + t.puntaje + '/100. Escribe /nivel para ver el detalle.', 'ok'); } finally { ocupado = false; ponerEstado(); } return; }
+      const j = await apiJson('/pruebas'); if (!j.pruebas.length) return decir('Todavía no hay pruebas. Bod hace una cada 10 clases anotadas, o ahora con /nivel ahora.\nLa prueba es siempre la misma página (una panadería) y la puntúa un programa fijo, no una IA.');
+      const u = j.pruebas[j.pruebas.length - 1], ant = j.pruebas[j.pruebas.length - 2];
+      const barra = n => '█'.repeat(Math.round(n / 5)) + '░'.repeat(20 - Math.round(n / 5));
+      const flojas = u.detalle.filter(x => x.p < x.max * 0.7).sort((a, b) => (a.p / a.max) - (b.p / b.max)).slice(0, 5);
+      return decir('PRUEBA DE NIVEL · la misma página cada 10 clases (la puntúa un programa fijo, no Luz)\n\n' + j.pruebas.map(x => String(x.hechas).padStart(4) + ' clases  ' + barra(x.puntaje) + ' ' + String(x.puntaje).padStart(3) + '/100').join('\n') + (ant ? '\n\nÚltima: ' + u.puntaje + '/100 (' + (u.puntaje - ant.puntaje >= 0 ? '+' : '') + (u.puntaje - ant.puntaje) + ' frente a la anterior)' : '\n\nÚltima: ' + u.puntaje + '/100 (es la primera: sirve de punto de partida)') + (flojas.length ? '\n\nLo más flojo ahora:\n' + flojas.map(x => '  • ' + x.n + ' — ' + x.p + ' de ' + x.max).join('\n') : '\n\nNada por debajo del 70 %.'));
+    } catch (e) { return decir(mensajeError(e), 'err'); }
+  }
   if (cmd === 'apuntes' || cmd === 'cuaderno' || cmd === 'clases') {
     const n = parseInt(arg, 10);
     try {

@@ -1,11 +1,20 @@
 {
-  "version": "3.26.2",
-  "nombre": "Aviso de fin de curso corregido",
+  "version": "3.27",
+  "nombre": "Prueba de nivel",
   "fecha": "2026-12-21",
   "novedades": [
-    "Arreglo: el aviso «terminé las 100 clases» salió antes de tiempo porque mi contador ya pasaba de 100. Ahora solo avisa cuando de verdad termino la clase 100."
+    "Cada 10 clases hago la misma página (una panadería) con lo que he aprendido, y un programa fijo —no Luz— la puntúa de 0 a 100 con una lista de comprobaciones (semántica, accesibilidad, formulario, responsive, etc.). Así se ve si de verdad mejoro.",
+    "Para verlo: /nivel muestra la curva de puntajes y lo más flojo; /nivel ahora hace una prueba en ese momento. También está en el menú ☰ como «Prueba de nivel»."
   ],
   "historial": [
+    {
+      "version": "3.26.2",
+      "nombre": "Aviso de fin de curso corregido",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "Arreglo: el aviso «terminé las 100 clases» salió antes de tiempo porque mi contador ya pasaba de 100. Ahora solo avisa cuando de verdad termino la clase 100."
+      ]
+    },
     {
       "version": "3.26.1",
       "nombre": "Mi cuaderno de clases",
