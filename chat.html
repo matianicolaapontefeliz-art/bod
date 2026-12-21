@@ -219,9 +219,14 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
   /* ---------- Inicio: solo el logo de XIOM.IA en el centro (como Claude en el teléfono) ---------- */
   #intro { position: fixed; inset: 0; z-index: 100; background: var(--fondo); display: grid; place-items: center; transition: opacity .32s ease, visibility .32s; }
   #intro.fuera { opacity: 0; visibility: hidden; }
-  #intro svg { width: 88px; height: 88px; color: var(--verde); animation: logoEntra .55s cubic-bezier(.2,.8,.2,1) both; }
+  #intro svg { width: 96px; height: 96px; color: #f2f2f2; overflow: visible; }
+  #intro .trazos line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: dibuja .5s cubic-bezier(.4,0,.2,1) .05s forwards; } #intro .trazos line + line { animation-delay: .2s; }
+  #intro .nodos circle { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: nodo .35s cubic-bezier(.3,1.5,.5,1) forwards; }
+  #intro .nodos circle:nth-child(1) { animation-delay: .35s; } #intro .nodos circle:nth-child(2) { animation-delay: .42s; } #intro .nodos circle:nth-child(3) { animation-delay: .49s; } #intro .nodos circle:nth-child(4) { animation-delay: .56s; }
+  #intro .centro { fill: var(--verde); transform-box: fill-box; transform-origin: center; transform: scale(0); animation: nodo .4s cubic-bezier(.3,1.5,.5,1) .65s forwards; }
+  @keyframes dibuja { to { stroke-dashoffset: 0; } } @keyframes nodo { to { transform: scale(1); } }
   @keyframes logoEntra { from { opacity: 0; transform: scale(.9); } }
-  @media (prefers-reduced-motion: reduce) { #intro svg { animation: none; } #intro { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { #intro .trazos line, #intro .nodos circle, #intro .centro { animation: none; stroke-dashoffset: 0; transform: none; } #intro { transition: none; } }
 
   /* ---------- Teléfono ---------- */
   @media (max-width: 640px) {
@@ -242,41 +247,126 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
     .inicio { padding-top: 6vh; }
   }
 </style>
+<style id="pulido">
+  /* ===== Pulido v3.33: animaciones y detalles al estilo del chat de Claude (se puede quitar este bloque entero) ===== */
+  :root { --marca: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M150 150L362 362M362 150L150 362' stroke='black' stroke-width='34' stroke-linecap='round'/%3E%3Cg fill='black'%3E%3Ccircle cx='150' cy='150' r='56'/%3E%3Ccircle cx='362' cy='362' r='56'/%3E%3Ccircle cx='362' cy='150' r='56'/%3E%3Ccircle cx='150' cy='362' r='56'/%3E%3Ccircle cx='256' cy='256' r='60'/%3E%3C/g%3E%3C/svg%3E"); --curva: cubic-bezier(.2,.8,.2,1); --sombra: 0 1px 2px rgba(0,0,0,.4), 0 10px 32px rgba(0,0,0,.35); }
+  body { text-rendering: optimizeLegibility; }
+  ::-webkit-scrollbar-thumb:hover { background: #3a3a3a; }
+  :focus-visible { outline: 2px solid rgba(127,191,127,.7); outline-offset: 2px; }
+  /* La marca: la X de neuronas en vez de una letra */
+  .logo { background: var(--verde) !important; color: transparent !important; font-size: 0 !important; border-radius: 0 !important; -webkit-mask: var(--marca) center/contain no-repeat; mask: var(--marca) center/contain no-repeat; }
+  #barra .logo { width: 24px; height: 24px; }
+  #barra .marca { letter-spacing: .01em; }
+  #barra .marca small { opacity: .8; }
+  .bod::before { content: '' !important; background: var(--verde) !important; border-radius: 0 !important; font-size: 0 !important; width: 24px !important; height: 24px !important; top: 5px !important; -webkit-mask: var(--marca) center/contain no-repeat; mask: var(--marca) center/contain no-repeat; transition: transform .4s var(--curva); }
+  .bod.cursor::before { animation: girar 2.4s cubic-bezier(.5,0,.3,1) infinite !important; }
+  @keyframes girar { 0% { transform: rotate(0) scale(1); } 45% { transform: rotate(180deg) scale(.8); } 100% { transform: rotate(360deg) scale(1); } }
+  .bod.cursor:empty::after { background: linear-gradient(100deg, #6b6b6b 30%, #f0f0f0 50%, #6b6b6b 70%) 0 0/250% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: brillo 1.8s linear infinite; }
+  @keyframes brillo { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  /* Los mensajes entran suavemente (solo los nuevos, no al recargar la conversación) */
+  .m.nuevo, .meta.nuevo { animation: aparece .34s var(--curva) both; }
+  @keyframes aparece { from { opacity: 0; transform: translateY(8px); } }
+  .yo { border-radius: 20px 20px 6px 20px; padding: 10px 16px; border: 1px solid #2a2a2a; background: #202020; box-shadow: 0 1px 0 rgba(255,255,255,.02) inset; }
+  .bod { color: #e2e2e2; line-height: 1.75; }
+  .bod p { margin-bottom: .95em; }
+  .bod pre { border-radius: 14px; box-shadow: 0 1px 0 rgba(255,255,255,.03) inset; }
+  .bod pre .len { text-transform: uppercase; letter-spacing: .06em; font-size: 11px; font-weight: 600; }
+  .bod pre button { transition: background .15s, color .15s; }
+  .bod blockquote { border-left-width: 2px; }
+  /* Acciones debajo de la respuesta, con iconos */
+  .meta { gap: 2px 2px; margin: -10px 0 24px 30px; opacity: .85; transition: opacity .2s; }
+  .m.bod:hover + .meta, .meta:hover, .meta:focus-within { opacity: 1; }
+  .meta button { display: inline-flex; align-items: center; gap: 6px; transition: background .15s, color .15s, transform .1s; }
+  .meta button:active { transform: scale(.96); }
+  .meta button::before { content: ''; width: 14px; height: 14px; background: currentColor; flex: none; -webkit-mask: var(--ic) center/contain no-repeat; mask: var(--ic) center/contain no-repeat; }
+  .meta .b-copiar { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15V5a2 2 0 0 1 2-2h10'/%3E%3C/svg%3E"); }
+  .meta .b-otra { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5'/%3E%3C/svg%3E"); }
+  .meta .b-copiar.hecho { color: var(--verde); --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+  .meta .b-copiar.hecho::before { animation: pop .3s var(--curva); }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+  /* Caja para escribir */
+  .compositor { border-radius: 26px; border-color: #2c2c2c; box-shadow: var(--sombra); transition: border-color .2s, box-shadow .2s; }
+  .compositor:focus-within { border-color: #4a4a4a; box-shadow: 0 0 0 4px rgba(127,191,127,.07), var(--sombra); }
+  .compositor.con-texto #enviar { animation: entra .22s var(--curva); }
+  @keyframes entra { from { transform: scale(.5) rotate(-30deg); opacity: 0; } }
+  #enviar:hover { filter: brightness(1.08); }
+  #adjuntar { transition: background .15s, color .15s; } #adjuntar:hover { background: var(--panel2); color: var(--blanco); }
+  /* Subir al final */
+  #bajar { position: fixed; left: 50%; bottom: 112px; width: 36px; height: 36px; margin-left: -18px; border-radius: 50%; border: 1px solid var(--linea2); background: var(--panel); color: var(--texto); display: grid; place-items: center; cursor: pointer; z-index: 20; box-shadow: var(--sombra); opacity: 0; transform: translateY(8px) scale(.9); pointer-events: none; transition: opacity .2s, transform .2s var(--curva), background .15s; }
+  #bajar.ver { opacity: 1; transform: none; pointer-events: auto; } #bajar:hover { background: var(--panel2); color: var(--blanco); } #bajar svg { width: 18px; height: 18px; }
+  /* Inicio de conversación */
+  .inicio .logo { width: 52px; height: 52px; margin-bottom: 20px; animation: aparece .6s var(--curva) both, flota 5s ease-in-out 1s infinite; }
+  @keyframes flota { 50% { transform: translateY(-4px); } }
+  .inicio h1 { font-weight: 400; letter-spacing: -.01em; animation: aparece .6s .08s var(--curva) both; }
+  .inicio p { animation: aparece .6s .16s var(--curva) both; }
+  .ideas button { transition: border-color .18s, color .18s, transform .18s var(--curva), background .18s; animation: aparece .5s var(--curva) both; }
+  .ideas button:nth-child(1) { animation-delay: .22s; } .ideas button:nth-child(2) { animation-delay: .27s; } .ideas button:nth-child(3) { animation-delay: .32s; } .ideas button:nth-child(4) { animation-delay: .37s; } .ideas button:nth-child(5) { animation-delay: .42s; } .ideas button:nth-child(6) { animation-delay: .47s; } .ideas button:nth-child(n+7) { animation-delay: .52s; }
+  .ideas button:hover { transform: translateY(-2px); background: var(--panel2); }
+  .ideas button:active { transform: scale(.97); }
+  /* Menú lateral: grupos e iconos de línea */
+  #velo { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  #menu { overflow-y: auto; box-shadow: 16px 0 48px rgba(0,0,0,.35); }
+  #menu .grupo { color: var(--gris); font: 600 11px var(--ui); letter-spacing: .09em; text-transform: uppercase; padding: 16px 10px 6px; }
+  #menu button[data-cmd], #menu #actMenu { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: 0; color: var(--texto); font-size: 14.5px; padding: 9px 10px; border-radius: 10px; cursor: pointer; min-height: 42px; transition: background .15s, color .15s, transform .1s; }
+  #menu #actMenu:hover { background: var(--panel2); color: var(--blanco); }
+  #menu button:active { transform: scale(.985); }
+  #menu .ic { width: 22px; height: 22px; display: inline-grid; place-items: center; flex: none; color: var(--gris); transition: color .15s; }
+  #menu button:hover .ic, #menu button:focus-visible .ic { color: var(--verde); }
+  #menu .ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #menu .nuevo { border: 1px solid var(--linea2); }
+  #menu .nuevo .ic { color: var(--verde); }
+  body.menu-abierto #menu button, body.menu-abierto #menu .grupo { animation: aparece .35s var(--curva) both; }
+  #pie-menu-fix { display: none; }
+  /* Paneles */
+  #actividad { box-shadow: -16px 0 48px rgba(0,0,0,.35); }
+  .sis, .ok, .err, .diario { border-radius: 12px; }
+  @media (max-width: 640px) { #bajar { bottom: 100px; } .meta { margin-left: -4px; } .bod::before { width: 22px !important; height: 22px !important; } }
+  @media (prefers-reduced-motion: reduce) {
+    .m.nuevo, .meta.nuevo, .inicio .logo, .inicio h1, .inicio p, .ideas button, .compositor.con-texto #enviar, body.menu-abierto #menu button, body.menu-abierto #menu .grupo, .bod.cursor::before, .bod.cursor:empty::after, .meta .b-copiar.hecho::before { animation: none !important; }
+    #bajar, .compositor, .ideas button { transition: none; }
+  }
+</style>
 </head>
 <body>
-<div id="intro" role="presentation"><svg viewBox="80 70 352 330" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"><line x1="256" y1="118" x2="256" y2="152"/><rect x="122" y="152" width="268" height="224" rx="56"/><line x1="98" y1="236" x2="98" y2="292"/><line x1="414" y1="236" x2="414" y2="292"/></g><g fill="currentColor"><circle cx="256" cy="104" r="20"/><rect x="190" y="222" width="34" height="46" rx="6"/><rect x="288" y="222" width="34" height="46" rx="6"/><rect x="226" y="306" width="60" height="18" rx="4"/></g></svg></div>
+<div id="intro" role="presentation"><svg viewBox="0 0 512 512" aria-hidden="true"><g class="trazos" fill="none" stroke="currentColor" stroke-width="28" stroke-linecap="round"><line x1="150" y1="150" x2="362" y2="362" pathLength="1"/><line x1="362" y1="150" x2="150" y2="362" pathLength="1"/></g><g class="nodos" fill="currentColor"><circle cx="150" cy="150" r="40"/><circle cx="362" cy="362" r="40"/><circle cx="362" cy="150" r="40"/><circle cx="150" cy="362" r="40"/></g><circle class="centro" cx="256" cy="256" r="44"/></svg></div>
 <div id="barra"><button type="button" class="icono" id="abrirMenu" aria-label="Abrir el menú" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><div class="marca"><span class="logo" aria-hidden="true">X</span><span>XIOM.IA</span><small id="barraEst">v…</small></div><button type="button" class="icono" id="actBoton" aria-label="Qué está haciendo XIOM.IA" title="Qué está haciendo XIOM.IA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="punto"></span></button><button type="button" id="bateria" class="bateria" data-cmd="/bateria" aria-label="Energía de hoy" title="Energía de hoy"><span class="bat-cuerpo"><span class="bat-num">··</span><span class="bat-nivel"><span class="bat-num">··</span></span></span><span class="bat-tapa"></span></button><button type="button" class="icono" data-cmd="/nuevo" aria-label="Conversación nueva" title="Conversación nueva"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></div>
 <div id="velo"></div>
 <aside id="actividad" role="dialog" aria-label="Actividad de XIOM.IA" aria-hidden="true"><div class="cab"><span>⚡ Qué está haciendo XIOM.IA</span><button type="button" class="icono" id="cerrarAct" aria-label="Cerrar">✕</button></div><div id="actAhora"><div class="grande"><span class="ico">…</span><span>Mirando…</span></div></div><div id="actLista" aria-live="polite"></div></aside>
 <nav id="menu" aria-label="Menú de XIOM.IA"><div class="titulo"><span class="logo" aria-hidden="true">X</span>XIOM.IA<button type="button" class="icono" id="cerrarMenu" aria-label="Cerrar el menú">✕</button></div>
-<button type="button" class="nuevo" data-cmd="/nuevo"><span>＋</span>Conversación nueva</button>
-<button type="button" data-cmd="/pensamientos"><span>💭</span>Pensamientos</button>
-<button type="button" data-cmd="/charlas"><span>✨</span>Luz, mi maestra</button>
-<button type="button" data-cmd="/historial"><span>🕘</span>Historial</button>
-<button type="button" data-cmd="/mente"><span>🧠</span>Mente (qué IA uso)</button>
-<button type="button" data-cmd="/google"><span>✉</span>Google: correo, calendario, Drive</button>
-<button type="button" data-cmd="/pantalla"><span>👀</span>Mirar la pantalla de la laptop</button>
-<button type="button" data-cmd="/perceptron"><span>🧠</span>Red neuronal (perceptrón multicapa)</button>
-<button type="button" data-cmd="/examen"><span>📝</span>Examen (¿qué tan listo es XIOM.IA?)</button>
-<button type="button" data-cmd="/memoria"><span>🗂</span>Memoria (limpiar y buscar por significado)</button>
-<button type="button" data-cmd="/reglas"><span>📏</span>Reglas que aprendí de mis errores</button>
-<button type="button" data-cmd="/cnn"><span>🖼</span>Red convolucional (CNN, imágenes)</button>
-<button type="button" data-cmd="/rnn"><span>🔁</span>Redes recurrentes (RNN, LSTM, GRU)</button>
-<button type="button" data-cmd="/transformer"><span>✨</span>Atención y Transformers</button>
-<button type="button" data-cmd="/hf"><span>🤗</span>Hugging Face (modelos de ML)</button>
-<button type="button" data-cmd="/nivel"><span>📈</span>Prueba de nivel (¿mejora XIOM.IA?)</button>
-<button type="button" data-cmd="/apuntes"><span>📒</span>Mi cuaderno de clases</button>
-<button type="button" id="actMenu"><span>⚡</span>Actividad en vivo (qué hace XIOM.IA)</button>
-<button type="button" data-cmd="/laptop"><span>💻</span>¿Está prendida la laptop?</button>
-<button type="button" data-cmd="/imagenes"><span>🖼</span>Galería de imágenes</button>
-<button type="button" data-cmd="/bateria"><span>🔋</span>Batería de hoy (energía)</button>
-<button type="button" data-cmd="/seguridad" class="solo-pc"><span>🛡</span>Seguridad (escudo)</button>
-<button type="button" class="solo-pc" data-cmd="/telefono"><span>📱</span>Conectar el teléfono</button>
-<button type="button" data-cmd="/configuracion"><span>⚙</span>Configuración</button>
-<button type="button" data-cmd="/ayuda"><span>?</span>Ayuda y comandos</button>
+<button type="button" class="nuevo" data-cmd="/nuevo"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Conversación nueva</button>
+<div class="grupo">Conversar</div>
+<button type="button" data-cmd="/pensamientos"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/></svg></span>Pensamientos</button>
+<button type="button" data-cmd="/historial"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Historial</button>
+<button type="button" data-cmd="/mente"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></span>Mente (qué IA uso)</button>
+<div class="grupo">Aprender con Luz</div>
+<button type="button" data-cmd="/charlas"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 3v4M17 5h4"/></svg></span>Luz, mi maestra</button>
+<button type="button" data-cmd="/apuntes"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>Mi cuaderno de clases</button>
+<button type="button" data-cmd="/nivel"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 7-8.5 8.5-5-5L2 17M16 7h6v6"/></svg></span>Prueba de nivel (¿mejora XIOM.IA?)</button>
+<button type="button" data-cmd="/examen"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2M9 14l2 2 4-4"/></svg></span>Examen (¿qué tan listo es XIOM.IA?)</button>
+<button type="button" data-cmd="/reglas"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span>Reglas que aprendí de mis errores</button>
+<button type="button" data-cmd="/memoria"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>Memoria (limpiar y buscar por significado)</button>
+<div class="grupo">Redes neuronales</div>
+<button type="button" data-cmd="/perceptron"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 6.8l3.2 3.9M7 17.2l3.2-3.9M14 12h3"/></svg></span>Red neuronal (perceptrón multicapa)</button>
+<button type="button" data-cmd="/cnn"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span>Red convolucional (CNN, imágenes)</button>
+<button type="button" data-cmd="/rnn"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></svg></span>Redes recurrentes (RNN, LSTM, GRU)</button>
+<button type="button" data-cmd="/transformer"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></span>Atención y Transformers</button>
+<button type="button" data-cmd="/hf"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>Hugging Face (modelos de ML)</button>
+<div class="grupo">Mi computadora y cuentas</div>
+<button type="button" data-cmd="/google"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>Google: correo, calendario, Drive</button>
+<button type="button" data-cmd="/pantalla"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>Mirar la pantalla de la laptop</button>
+<button type="button" data-cmd="/laptop"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg></span>¿Está prendida la laptop?</button>
+<button type="button" class="solo-pc" data-cmd="/telefono"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 18h.01"/></svg></span>Conectar el teléfono</button>
+<button type="button" class="solo-pc" data-cmd="/seguridad" class="solo-pc"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>Seguridad (escudo)</button>
+<div class="grupo">Estado y ajustes</div>
+<button type="button" id="actMenu"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>Actividad en vivo (qué hace XIOM.IA)</button>
+<button type="button" data-cmd="/imagenes"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span>Galería de imágenes</button>
+<button type="button" data-cmd="/bateria"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="16" height="10" rx="2"/><path d="M22 11v2"/></svg></span>Batería de hoy (energía)</button>
+<button type="button" data-cmd="/configuracion"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span>Configuración</button>
+<button type="button" data-cmd="/ayuda"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg></span>Ayuda y comandos</button>
 <div class="pie-menu" id="versionMenu">XIOM.IA</div></nav>
 <div id="lista" role="log" aria-live="polite"></div>
 <div id="conectar" role="form" aria-label="Conectar este teléfono"><b>Conectar este teléfono</b><p>Escribe el código de 8 letras que te da la laptop con /telefono, o tu PIN de XIOM.IA (funciona aunque la laptop esté apagada).</p><div class="fila"><input id="codigoConexion" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH o PIN" aria-label="Código o PIN"><button type="button" id="botonConectar">Conectar</button></div><div class="msj" id="msjConexion"></div></div>
+<button type="button" id="bajar" aria-label="Ir al final"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
 <div id="pie"><div class="compositor"><textarea id="caja" rows="1" placeholder="Escríbele a XIOM.IA" autocomplete="off" spellcheck="false" aria-label="Mensaje para XIOM.IA"></textarea><div class="botones-caja"><button type="button" class="icono" id="adjuntar" aria-label="Darle archivos a XIOM.IA para que los lea" title="Darle archivos para leer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><span class="espacio"></span><button id="micro" type="button" aria-label="Hablarle a XIOM.IA con el micrófono" title="Hablar (Ctrl+M)">hablar</button><button id="enviar" type="button" aria-label="Enviar">enviar</button></div><div class="grabacion"><button type="button" id="microCancelar" aria-label="Cancelar la grabación" title="Cancelar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="ondas" aria-hidden="true"></div><span id="microTiempo">0:00</span><button type="button" id="microListo" aria-label="Listo: mandar a XIOM.IA" title="Mandar (Ctrl+M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div></div><div id="estado"><span id="estIzq"></span><span id="estDer"></span></div></div>
 <input type="file" id="archivos" multiple>
 <script>
@@ -287,7 +377,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
   const intro = document.getElementById('intro'); if (!intro) return;
   let fin = false;
   const terminar = () => { if (fin) return; fin = true; intro.classList.add('fuera'); setTimeout(() => intro.remove(), 400); };
-  setTimeout(terminar, 1100);
+  setTimeout(terminar, 1500);
   intro.addEventListener('click', terminar);
 })();
 let laptopEstado = null; /* en el teléfono: ¿está prendida la laptop? (lo dice el servidor) */
@@ -721,13 +811,16 @@ function formatear(t) {
 window.copiar = b => { navigator.clipboard.writeText(b.parentElement.querySelector('code').textContent); b.textContent = 'copiado'; setTimeout(() => b.textContent = 'copiar', 1200); };
 
 let pegado = true; /* si subiste a leer, no te bajo de golpe */
-lista.addEventListener('scroll', () => { pegado = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 80; }, { passive: true });
+const bajarB = document.getElementById('bajar');
+lista.addEventListener('scroll', () => { pegado = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 80; bajarB.classList.toggle('ver', lista.scrollHeight - lista.scrollTop - lista.clientHeight > 260); }, { passive: true });
+bajarB.onclick = () => { lista.scrollTo({ top: lista.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
 function abajo(forzar) { if (forzar || pegado) { lista.scrollTop = lista.scrollHeight; pegado = true; } }
 let pintando = 0; /* al escribir en vivo, pinta como mucho una vez por cuadro: menos batería y sin tirones */
 function pintarLuego(d, t) { if (pintando) cancelAnimationFrame(pintando); pintando = requestAnimationFrame(() => { pintando = 0; d.innerHTML = formatear(t); abajo(); }); }
+let animarLinea = true; /* al pintar de golpe una conversación guardada no se anima */
 function linea(clase, html, meta) {
   const ini = lista.querySelector('.inicio'); if (ini) ini.remove();
-  const d = document.createElement('div'); d.className = 'm ' + clase; d.innerHTML = html; lista.appendChild(d);
+  const d = document.createElement('div'); d.className = 'm ' + clase + (animarLinea ? ' nuevo' : ''); d.innerHTML = html; lista.appendChild(d);
   if (meta) { const x = document.createElement('div'); x.className = 'meta'; x.textContent = meta; lista.appendChild(x); }
   abajo(); return d;
 }
@@ -735,28 +828,31 @@ function linea(clase, html, meta) {
 function metaDe(d, meta) {
   const x = document.createElement('div'); x.className = 'meta';
   const b = (t, fn, et) => { const e = document.createElement('button'); e.type = 'button'; e.textContent = t; e.setAttribute('aria-label', et || t); e.onclick = fn; return e; };
-  const copiarB = b('Copiar', async () => { try { await navigator.clipboard.writeText(d.innerText.trim()); copiarB.textContent = 'Copiado ✓'; } catch (e) { copiarB.textContent = 'No se pudo'; } setTimeout(() => copiarB.textContent = 'Copiar', 1400); }, 'Copiar la respuesta');
-  x.append(copiarB, b('Otra respuesta', () => { if (!ocupado) comando('/otra'); }, 'Pedir otra respuesta'));
+  const copiarB = b('Copiar', async () => { try { await navigator.clipboard.writeText(d.innerText.trim()); copiarB.textContent = 'Copiado'; copiarB.classList.add('hecho'); } catch (e) { copiarB.textContent = 'No se pudo'; } setTimeout(() => { copiarB.textContent = 'Copiar'; copiarB.classList.remove('hecho'); }, 1400); }, 'Copiar la respuesta');
+  copiarB.classList.add('b-copiar');
+  const otraB = b('Otra respuesta', () => { if (!ocupado) comando('/otra'); }, 'Pedir otra respuesta'); otraB.classList.add('b-otra');
+  x.append(copiarB, otraB);
   if (meta) { const m = document.createElement('span'); m.textContent = meta; x.append(m); }
   d.after(x); return x;
 }
 const decir = (t, clase = 'sis') => linea(clase, clase === 'bod' ? formatear(t) : esc(t));
 
 function pintarTodo() {
-  lista.innerHTML = '';
+  lista.innerHTML = ''; animarLinea = false;
   for (const m of estado.msgs) {
     const d = m.interno ? linea('sis', 'resultados de mis acciones') : m.de === 'yo' ? linea('yo', esc(m.texto)) : linea(m.de === 'bod' ? 'bod' : m.de, m.de === 'bod' ? formatear(m.texto) : esc(m.texto), m.de === 'bod' ? '' : m.meta);
     if (m.de === 'bod' && !m.interno) metaDe(d, m.meta);
     if (m.imagen) mostrarImagenGuardada(d, m.imagen, m.texto);
     if (m.de === 'bod' && /```[ \t]*archivo:[^\n]*\.(html?|svg)\s*\n/i.test(m.texto || '')) { const ls = archivosDe(m.texto); if (paginaCompleta(ls)) { const b = botones([['▶ usar la app aquí', () => { b.remove(); vistaPrevia(ls, d); }]]); (d.nextSibling || d).after(b); } }
   }
+  animarLinea = true;
   if (!estado.msgs.length) pintarInicio();
 }
 /* Conversación nueva: saludo grande e ideas para empezar (como en Claude) */
 const IDEAS = [['🧮 Hazme una calculadora', 'Hazme una calculadora bonita con botones grandes'], ['👀 Mira mi pantalla', '/pantalla'], ['✉ ¿Qué hay en mi correo?', '¿Qué correos nuevos tengo hoy?'], ['⛅ El clima de hoy', '¿Cómo está el clima hoy en Santo Domingo?'], ['📰 Noticias', '¿Cuáles son las noticias de hoy?'], ['🎓 Enséñame algo', 'Enséñame algo nuevo de programación en 5 minutos']];
 function pintarInicio() {
   const d = document.createElement('div'); d.className = 'inicio';
-  d.innerHTML = '<div class="logo" aria-hidden="true">B</div><h1></h1><p>¿Qué vamos a aprender o crear hoy?</p><div class="ideas"></div>';
+  d.innerHTML = '<div class="logo" aria-hidden="true">X</div><h1></h1><p>¿Qué vamos a aprender o crear hoy?</p><div class="ideas"></div>';
   d.querySelector('h1').textContent = saludo();
   const ideas = d.querySelector('.ideas');
   for (const [t, q] of IDEAS) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { if (ocupado) return; if (q.startsWith('/')) { linea('yo', esc(q)); d.remove(); comando(q); } else { caja.value = q; ajustar(); enviar(); } }; ideas.appendChild(b); }

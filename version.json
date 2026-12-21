@@ -1,11 +1,20 @@
 {
-  "version": "3.32.1",
-  "nombre": "Logo de XIOM.IA",
+  "version": "3.32.2",
+  "nombre": "Chat pulido",
   "fecha": "2026-12-21",
   "novedades": [
-    "Logotipo nuevo: una X hecha de neuronas conectadas, con un nodo verde en el centro. Cambia el icono del teléfono, la pestaña del navegador y el programa de la laptop (cuando lo reconstruyas con construir.ps1)."
+    "El chat se ve y se siente más profesional, con el estilo de Claude: la X de neuronas reemplaza a la «B» como avatar y gira mientras XIOM.IA piensa; los mensajes entran con una animación suave; «Pensando…» brilla; la pantalla de entrada dibuja la X.",
+    "Menú ordenado por grupos con iconos de línea; botones Copiar y Otra respuesta con iconos; botón para bajar al final; caja de escribir con brillo al enfocar; inicio con saludo e ideas que aparecen en cascada. Respeta «reducir movimiento»."
   ],
   "historial": [
+    {
+      "version": "3.32.1",
+      "nombre": "Logo de XIOM.IA",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "Logotipo nuevo: una X hecha de neuronas conectadas, con un nodo verde en el centro. Cambia el icono del teléfono, la pestaña del navegador y el programa de la laptop (cuando lo reconstruyas con construir.ps1)."
+      ]
+    },
     {
       "version": "3.32",
       "nombre": "XIOM.IA",
