@@ -504,7 +504,8 @@ async function avanzarEscuela(env, l, nota, c) {
   const n = sigue ? { pos: e.pos + 1, intentos: 0 } : { pos: e.pos, intentos: e.intentos + 1 };
   await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('escuela', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(JSON.stringify(n)).run();
   /* Al terminar la última clase por primera vez: un aviso para Matías (una sola vez). Lo muestra el chat como notificación en la laptop o el teléfono. */
-  if (n.pos >= CURSO.length) {
+  /* Solo cuando Bod acaba de terminar la última clase de una vuelta (no por el simple hecho de que su contador ya pasara de 100) */
+  if (sigue && n.pos > 0 && n.pos % CURSO.length === 0) {
     const ya = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'curso_aviso'").first();
     if (!ya) {
       await env.DB.prepare('INSERT INTO avisos (tarea, titulo, texto, creado) VALUES (0, ?1, ?2, ?3)').bind('🎓 Bod terminó las ' + CURSO.length + ' clases', 'Matías, terminé el curso de páginas web: ' + CURSO.length + ' clases de HTML, CSS, JavaScript y páginas profesionales. Mis trabajos están en Documentos\\trabajos. ¿Qué quieres que aprenda ahora? (Python, Rust, apps o juegos 2D están esperando.)', ahora()).run();
