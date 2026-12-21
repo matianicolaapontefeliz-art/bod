@@ -122,6 +122,12 @@ namespace Bod
                 {
                     string tipo = m.ContainsKey("tipo") ? m["tipo"] as string : "";
                     if (tipo == "guardar") { resp["archivos"] = Guardar(m.ContainsKey("archivos") ? m["archivos"] as IEnumerable : null); resp["ok"] = true; }
+                    else if (tipo == "terminal")
+                    {
+                        string modo = m.ContainsKey("modo") ? (m["modo"] as string ?? "").ToLower() : "";
+                        if (modo == "on" || modo == "off") { Directory.CreateDirectory(Path.GetDirectoryName(rutaTerminal)); File.WriteAllText(rutaTerminal, modo); }
+                        resp["visible"] = TerminalVisible(); resp["ok"] = true;
+                    }
                     else if (tipo == "abrir") { AbrirEnCarpeta(m.ContainsKey("ruta") ? m["ruta"] as string : ""); resp["ok"] = true; }
                     else if (tipo == "acciones")
                     {
@@ -381,7 +387,7 @@ namespace Bod
                     else if (a.Tipo == "comando")
                     {
                         if (!Directory.Exists(full)) throw new Exception("la carpeta no existe");
-                        int codigo; r["salida"] = Ejecutar(a.Contenido ?? "", full, out codigo); r["codigo"] = codigo;
+                        int codigo; r["salida"] = TerminalVisible() ? EjecutarVisible(a.Contenido ?? "", full, out codigo) : Ejecutar(a.Contenido ?? "", full, out codigo); r["codigo"] = codigo;
                     }
                     r["ok"] = true;
                 }
@@ -438,6 +444,45 @@ namespace Bod
                 return new[] { codigo == 0 ? "ok" : "error", salida };
             }
             finally { try { File.Delete(tmp); } catch { } }
+        }
+
+        // La terminal que se ve: cada comando de XIOM.IA corre en una ventana de PowerShell que Matías puede mirar (se apaga con /terminal off)
+        static readonly string rutaTerminal = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bod", "terminal.txt");
+        static bool TerminalVisible() { try { return !(File.Exists(rutaTerminal) && File.ReadAllText(rutaTerminal).Trim().ToLower() == "off"); } catch { return true; } }
+        static string EjecutarVisible(string comando, string carpeta, out int codigo)
+        {
+            string id = Guid.NewGuid().ToString("N"), tmp = Path.GetTempPath();
+            string fCmd = Path.Combine(tmp, "xiom-cmd-" + id + ".ps1"), fRun = Path.Combine(tmp, "xiom-run-" + id + ".ps1"), fOut = Path.Combine(tmp, "xiom-out-" + id + ".txt"), fCod = Path.Combine(tmp, "xiom-cod-" + id + ".txt");
+            Func<string, string> q = x => x.Replace("'", "''");
+            File.WriteAllText(fCmd, comando, new UTF8Encoding(true));
+            string run =
+                "$Host.UI.RawUI.WindowTitle = 'XIOM.IA - terminal'\n[Console]::OutputEncoding = [Text.Encoding]::UTF8; $ProgressPreference = 'SilentlyContinue'\n" +
+                "Write-Host ''; Write-Host ('XIOM.IA esta trabajando en: ' + (Get-Location)) -ForegroundColor Green\n" +
+                "foreach ($l in (Get-Content -LiteralPath '" + q(fCmd) + "' -Encoding UTF8)) { Write-Host ('PS> ' + $l) -ForegroundColor Cyan }\n" +
+                "Write-Host ''\n$global:LASTEXITCODE = 0\n" +
+                "& '" + q(fCmd) + "' 2>&1 | ForEach-Object { $s = ($_ | Out-String).TrimEnd(); Write-Host $s; Add-Content -LiteralPath '" + q(fOut) + "' -Value $s -Encoding UTF8 }\n" +
+                "$c = $LASTEXITCODE; if ($null -eq $c) { $c = 0 }\nSet-Content -LiteralPath '" + q(fCod) + "' -Value $c\n" +
+                "Write-Host ''; Write-Host ('(termino con codigo ' + $c + '; esta ventana se cierra sola)') -ForegroundColor DarkGray; Start-Sleep 4\n";
+            File.WriteAllText(fRun, run, new UTF8Encoding(true));
+            string salida = "";
+            try
+            {
+                var info = new ProcessStartInfo("powershell.exe") { Arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + fRun + "\"", WorkingDirectory = carpeta, UseShellExecute = true, WindowStyle = ProcessWindowStyle.Normal };
+                using (var p = Process.Start(info))
+                {
+                    if (!p.WaitForExit(10 * 60 * 1000)) { try { Process.Start(new ProcessStartInfo("taskkill", "/T /F /PID " + p.Id) { CreateNoWindow = true, UseShellExecute = false }); } catch { } codigo = -1; salida = "\n(Se cortó a los 10 minutos.)"; }
+                    else codigo = 0;
+                }
+                if (File.Exists(fOut)) { string t = File.ReadAllText(fOut, Encoding.UTF8); salida = (t.Length > 20000 ? t.Substring(0, 20000) : t) + salida; }
+                if (codigo == 0)
+                {
+                    if (File.Exists(fCod)) { int c; if (int.TryParse(File.ReadAllText(fCod).Trim(), out c)) codigo = c; }
+                    else { codigo = -2; salida += "\n(La ventana de la terminal se cerró antes de terminar.)"; }
+                }
+            }
+            finally { foreach (string f in new[] { fCmd, fRun, fOut, fCod }) { try { File.Delete(f); } catch { } } }
+            salida = salida.Trim();
+            return salida.Length > 0 ? salida : "(terminó sin mostrar nada)";
         }
 
         static string Ejecutar(string comando, string carpeta, out int codigo)

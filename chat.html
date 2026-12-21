@@ -1058,6 +1058,7 @@ const AYUDA = `Comandos:
   /aprendizaje        el Centro de evaluación: qué estudié, qué comprendo, qué olvidé (datos reales)
   /estudiar <tema>    estudio una fuente real, sin repetir lo que ya sé, y me evalúo
   /evaluar <n> [luz]  hago la prueba del siguiente nivel de un conocimiento
+  /terminal [on|off]  que los comandos de XIOM.IA se vean correr en una ventana de terminal en la laptop
   /llamada            modo llamada: hablas, te escucho solo y te respondo en voz alta (Ctrl+L)
   /examen [piensa|mentes|facil|completo]  mido qué tan bien respondo (lo corrige un programa)
   /piensa <pregunta>  la resuelvo dos veces y un revisor verifica (más lento, se equivoca menos)
@@ -1463,6 +1464,13 @@ async function comando(t) {
     } catch (e) { return decir(mensajeError(e), 'err'); }
   }
   if (cmd === 'llamada' || cmd === 'llama' || cmd === 'voz') return Llamada.iniciar();
+  if (cmd === 'terminal') {
+    if (!HOST) return decir('La terminal visible está en la laptop: ábrelo desde el programa XIOM.IA. Desde el teléfono, lo que le encargues a la laptop también se ve allá en su terminal.', 'err');
+    const modo = /^(on|si|sí|prende|prender|activa|activar)$/i.test(arg) ? 'on' : /^(off|no|apaga|apagar|quita|quitar|desactiva)$/i.test(arg) ? 'off' : '';
+    const r = await alPrograma({ tipo: 'terminal', modo });
+    if (!r.ok) return decir('Tu XIOM.IA de la laptop es viejo y no sabe de la terminal. Reinstálalo con construir.ps1.', 'err');
+    return decir('Terminal visible: ' + (r.visible ? 'PRENDIDA. Cada comando que XIOM.IA corra en la laptop se abre en una ventana de PowerShell que puedes mirar.' : 'apagada. Los comandos corren escondidos y solo ves el resultado aquí.') + '\nCámbiala con /terminal on o /terminal off.', 'ok');
+  }
   if (cmd === 'aprendizaje' || cmd === 'centro' || cmd === 'evaluacion') return abrirCentro();
   if (cmd === 'estudiar' || cmd === 'estudia') {
     if (!arg) return decir('Dime qué estudio:\n  /estudiar redes neuronales\n  /estudiar dropout | https://enlace-a-una-pagina\nBusco una fuente real, guardo lo aprendido y lo evalúo. Si ya lo sabía, no lo estudio otra vez.');

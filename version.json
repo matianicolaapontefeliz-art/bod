@@ -1,13 +1,22 @@
 {
-  "version": "3.36",
-  "nombre": "Terminal con todos los lenguajes",
+  "version": "3.36.1",
+  "nombre": "Terminal visible",
   "fecha": "2026-12-21",
   "novedades": [
-    "XIOM.IA ahora puede ejecutar código en Java, Go, PHP, Ruby, Lua, Haskell, Scala, OCaml, Erlang, Elixir, D, Nim, Zig, Crystal, Julia, R, Pascal, Groovy, Lisp, Bash y otros que la laptop no tiene instalados: escribe el programa, lo corre como en una terminal (con entrada si hace falta), lee la salida y corrige errores. Funciona también desde el teléfono.",
-    "Lo que ya está instalado en la laptop (Node, Python, Rust, C, C++, C#, PowerShell, Perl) sigue corriendo allí, con tus archivos. Los demás lenguajes corren en un servicio público gratis (Wandbox): por eso XIOM.IA no manda ahí claves ni datos privados.",
-    "Límites: el servicio es compartido y a veces se satura (reintenta solo); Swift casi nunca funciona ahí y cada programa tiene unos 40-55 s."
+    "Cada comando que XIOM.IA corre en la laptop (también los que le encargas desde el teléfono) se abre ahora en una ventana de PowerShell que puedes mirar: ves el comando y su salida en vivo. La ventana se cierra sola unos segundos después de terminar y el resultado vuelve al chat igual que antes.",
+    "Se apaga con /terminal off y se prende con /terminal on. Hay que reinstalar el programa de la laptop (construir.ps1) para tenerla."
   ],
   "historial": [
+    {
+      "version": "3.36",
+      "nombre": "Terminal con todos los lenguajes",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "XIOM.IA ahora puede ejecutar código en Java, Go, PHP, Ruby, Lua, Haskell, Scala, OCaml, Erlang, Elixir, D, Nim, Zig, Crystal, Julia, R, Pascal, Groovy, Lisp, Bash y otros que la laptop no tiene instalados: escribe el programa, lo corre como en una terminal (con entrada si hace falta), lee la salida y corrige errores. Funciona también desde el teléfono.",
+        "Lo que ya está instalado en la laptop (Node, Python, Rust, C, C++, C#, PowerShell, Perl) sigue corriendo allí, con tus archivos. Los demás lenguajes corren en un servicio público gratis (Wandbox): por eso XIOM.IA no manda ahí claves ni datos privados.",
+        "Límites: el servicio es compartido y a veces se satura (reintenta solo); Swift casi nunca funciona ahí y cada programa tiene unos 40-55 s."
+      ]
+    },
     {
       "version": "3.35",
       "nombre": "Habilidades en la memoria",
