@@ -16,6 +16,7 @@ import H_MCP from '../habilidades/mcp-builder/SKILL.md';
 import H_SKILL from '../habilidades/skill-creator/SKILL.md';
 import H_SEGURIDAD from '../habilidades/ciberseguridad/SKILL.md';
 import VERSION from '../version.json';
+import { LENGUAJES, identificarLenguaje, analizarArchivo, analizarProyecto, recomendarTecnologias, estadoDeLenguajes, salidaCorrecta, lenguajeDePrueba, aIdLenguaje } from './ingenieria.js';
 import { CATEGORIAS, conjunto, PREGUNTA_EXAMEN, calificar, resumir, rutasMedidas } from './examen.js';
 import { evaluarCriterio, nombresIguales, extraerRespuesta, validarPregunta, decidirNivel, siguienteNivel, puntuaciones, confianzaDe, repasosPendientes, decidirAccion, jaccard, ETAPAS, UMBRAL, NIVELES } from './aprendizaje.js';
 
@@ -62,6 +63,8 @@ const ESQUEMA = [
   `CREATE INDEX IF NOT EXISTS pruebas_ap_saber ON pruebas_ap (saber_id, ia)`,
   `CREATE INDEX IF NOT EXISTS repasos_ap_vence ON repasos_ap (hecho, vence)`,
   `CREATE TABLE IF NOT EXISTS diario (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL, metas TEXT NOT NULL DEFAULT '[]', tema TEXT DEFAULT '', fuente TEXT DEFAULT '', creado INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS tecnica (lenguaje TEXT NOT NULL, donde TEXT NOT NULL, ok INTEGER NOT NULL DEFAULT 0, salida TEXT NOT NULL DEFAULT '', intentos INTEGER NOT NULL DEFAULT 0, cuando INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (lenguaje, donde))`,
+  `CREATE TABLE IF NOT EXISTS tecnica_log (id INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT NOT NULL, lenguaje TEXT NOT NULL DEFAULT '', texto TEXT NOT NULL, creado INTEGER NOT NULL)`,
 ];
 let esquemaListo = false;
 async function prepararBase(db) {
@@ -1136,6 +1139,59 @@ async function borrarSaber(env, id) {
   await env.DB.batch(['pruebas_ap', 'repasos_ap', 'historial_ap', 'saber_ia'].map(tb => env.DB.prepare(`DELETE FROM ${tb} WHERE saber_id = ?1`).bind(id)).concat([env.DB.prepare("DELETE FROM memorias WHERE fuente = ?1").bind('biblioteca:' + id), env.DB.prepare('DELETE FROM saberes WHERE id = ?1').bind(id)]));
 }
 
+/* ---------- Ingeniería multilenguaje: memoria técnica y pruebas reales ---------- */
+async function guardarPrueba(env, id, donde, ok, salida) {
+  const antes = await env.DB.prepare('SELECT ok FROM tecnica WHERE lenguaje = ?1 AND donde = ?2').bind(id, donde).first();
+  await env.DB.prepare('INSERT INTO tecnica (lenguaje, donde, ok, salida, intentos, cuando) VALUES (?1, ?2, ?3, ?4, 1, ?5) ON CONFLICT(lenguaje, donde) DO UPDATE SET ok = ?3, salida = ?4, intentos = intentos + 1, cuando = ?5').bind(id, donde, ok ? 1 : 0, texto(salida, 300), ahora()).run();
+  if (!ok) await env.DB.prepare("INSERT INTO tecnica_log (tipo, lenguaje, texto, creado) VALUES ('error', ?1, ?2, ?3)").bind(id, 'La prueba real de ' + (LENGUAJES[id] || {}).nombre + ' (' + donde + ') falló: ' + texto(salida, 200), ahora()).run();
+  else if (antes && !antes.ok) await env.DB.prepare("INSERT INTO tecnica_log (tipo, lenguaje, texto, creado) VALUES ('solucion', ?1, ?2, ?3)").bind(id, (LENGUAJES[id] || {}).nombre + ' ya pasa su prueba real (' + donde + ').', ahora()).run();
+}
+async function memoriaTecnica(env) {
+  await prepararBase(env.DB);
+  const [pr, hab, sab, log] = await Promise.all([
+    env.DB.prepare('SELECT lenguaje, donde, ok, salida, intentos, cuando FROM tecnica').all(), env.DB.prepare('SELECT nombre, descripcion FROM habilidades').all(),
+    env.DB.prepare('SELECT DISTINCT tema FROM saberes').all(), env.DB.prepare('SELECT tipo, lenguaje, texto, creado FROM tecnica_log ORDER BY id DESC LIMIT 25').all()]);
+  const por = {}; for (const r of pr.results || []) { const a = por[r.lenguaje] = por[r.lenguaje] || { lenguaje: r.lenguaje, ok: 0, donde: [], salida: '', intentos: 0, cuando: 0 }; if (r.ok) { a.ok = 1; a.donde.push(r.donde); a.salida = r.salida; } else if (!a.ok) a.salida = r.salida; a.intentos += r.intentos; a.cuando = Math.max(a.cuando, r.cuando); }
+  const pruebas = Object.values(por).map(a => ({ ...a, donde: a.donde.join(' + ') || 'sin éxito' }));
+  const lista = estadoDeLenguajes(pruebas, [...(hab.results || []).map(x => x.nombre + ' ' + x.descripcion), ...(sab.results || []).map(x => x.tema)]);
+  const cuenta = e => lista.filter(x => x.estado === e).length;
+  return { resumen: { comprobados: cuenta('comprobado'), estudiados: cuenta('estudiado'), fallaron: cuenta('fallo-prueba'), pendientes: cuenta('pendiente'), total: lista.length }, lenguajes: lista, pendientes: lista.filter(x => x.estado === 'pendiente' || x.estado === 'fallo-prueba').map(x => x.lenguaje), registro: log.results || [], nota: 'comprobado = su programa de prueba corrió de verdad y dio la salida esperada; estudiado = hay habilidades o saberes sobre él, pero no se probó.' };
+}
+async function verificarLenguaje(env, id) {
+  const l = lenguajeDePrueba(id); if (!l) throw Object.assign(new Error('No tengo programa de prueba para «' + id + '».'), { status: 400 });
+  if (l.donde === 'laptop') throw Object.assign(new Error(l.nombre + ' solo se puede probar en la laptop (ruta /ingenieria/registrar).'), { status: 400 });
+  let ok = false, salida = '';
+  try { const r = await ejecutarRemoto(id, l.prueba); ok = salidaCorrecta(r.salida) && !(r.codigoSalida > 0); salida = (r.salida || '').trim() + (r.errores ? '\n' + r.errores : ''); }
+  catch (e) { salida = e.message; }
+  await guardarPrueba(env, id, 'servicio gratis', ok, salida);
+  return { lenguaje: l.nombre, ok, salida: texto(salida, 300) };
+}
+async function ingenieriaRutas(url, req, env, h) {
+  const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {}, p = url.pathname;
+  try {
+    if (p === '/ingenieria/memoria' && req.method === 'GET') return json(await memoriaTecnica(env), 200, h);
+    if (p === '/ingenieria/identificar' && req.method === 'POST') {
+      const lista = (Array.isArray(b.archivos) ? b.archivos : [{ nombre: b.nombre, texto: b.texto }]).slice(0, 60).map(a => ({ nombre: texto(a.nombre, 200), texto: texto(a.texto, 40000) }));
+      return json(lista.length === 1 ? analizarArchivo(lista[0].nombre, lista[0].texto) : analizarProyecto(lista), 200, h);
+    }
+    if (p === '/ingenieria/recomendar' && req.method === 'POST') return json(recomendarTecnologias(texto(b.texto, 1500)), 200, h);
+    if (p === '/ingenieria/verificar' && req.method === 'POST') { await prepararBase(env.DB); return json(await verificarLenguaje(env, aIdLenguaje(texto(b.lenguaje, 30))), 200, h); }
+    if (p === '/ingenieria/registrar' && req.method === 'POST') {   /* la laptop cuenta lo que corrió de verdad en su terminal */
+      await prepararBase(env.DB); const id = aIdLenguaje(texto(b.lenguaje, 30)), l = lenguajeDePrueba(id), donde = 'laptop';
+      if (!l || !/laptop/.test(l.donde)) return json({ error: 'Ese lenguaje no se prueba en la laptop.' }, 400, h);
+      const ok = !!b.ok && salidaCorrecta(b.salida); await guardarPrueba(env, id, donde, ok, texto(b.salida, 300));
+      return json({ lenguaje: l.nombre, ok }, 200, h);
+    }
+    if (p === '/ingenieria/aprender' && req.method === 'POST') {   /* tecnología que no domina: estudia su documentación oficial con el Centro de Evaluación */
+      await prepararBase(env.DB); const nom = texto(b.lenguaje, 60); if (nom.length < 2) return json({ error: '¿Qué lenguaje o tecnología aprendo?' }, 400, h);
+      const r = await estudiarTema(env, { tema: 'documentación oficial de ' + nom + ' (lenguaje o tecnología de programación): sintaxis, fundamentos y cómo se usa' });
+      await env.DB.prepare("INSERT INTO tecnica_log (tipo, lenguaje, texto, creado) VALUES ('estudio', ?1, ?2, ?3)").bind(nom, 'Estudié la documentación de ' + nom + '. Pendiente: probarlo con un programa real.', ahora()).run();
+      return json(r, 200, h);
+    }
+  } catch (e) { return json({ error: texto(e.message, 300) }, e.status || 500, h); }
+  return json({ error: 'No existe.' }, 404, h);
+}
+
 async function aprendizajeRutas(url, req, env, h) {
   const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {}, p = url.pathname;
   try {
@@ -1534,6 +1590,7 @@ Matías tiene Visual Studio Code en su laptop. Si te dice «entra a Visual Studi
 4. COMPRUEBA TU TRABAJO antes de decir que terminaste: ejecuta el programa o revísalo (node archivo.js, node --check archivo.js, python archivo.py, python -m py_compile archivo.py, cargo check), lee lo que sale en RESULTADOS y corrige los errores hasta que funcione. Una página web: ábrela con Invoke-Item index.html (NO uses Start-Process: pide permiso en una ventana) y mírala con ${F}pantalla:${F}. Que quede profesional: usa tus habilidades de diseño (frontend-design, diseno-*, accesibilidad), que se vea bien en el teléfono, y mejora cada proyecto respecto al anterior.
 5. REGLA DE PROYECTOS (obligatoria): NUNCA metas un proyecto entero en un solo archivo ni en un solo lenguaje. Reparte el trabajo en archivos separados, uno por tarea, cada uno en el lenguaje que lo hace mejor: HTML = estructura (index.html), CSS = diseño (styles.css), JavaScript = lo que se mueve y reacciona (script.js), Python = datos, servidor local y scripts (app.py), SQL = tablas y consultas (datos.sql, se prueba con sqlite3 de Python), C, C++ o Rust = cálculos rápidos, Java = lógica en clases (solo corre aparte con ejecutar:java). Una página web SIEMPRE son al menos index.html + styles.css + script.js enlazados con link y script src; si guarda, calcula o procesa datos, suma además un archivo de otro lenguaje (Python, SQL, Rust o C) y haz que el principal lo use de verdad (por ejemplo, Python lee el SQL y escribe un data.json que script.js lee). Las piezas se unen con archivos JSON o con entrada y salida estándar: lee tu habilidad proyectos-multilenguaje.
 6. PROYECTO YA ABIERTO: si en esta charla ya creaste o abriste una carpeta de proyecto, cuando Matías diga «crea otro archivo», «new file», «agrega otro lenguaje» o «sigue con el proyecto», crea los archivos NUEVOS DENTRO DE ESA MISMA CARPETA (copia su ruta de tus mensajes anteriores), nunca una carpeta nueva ni en otro lugar. Enlaza el archivo nuevo con el principal (edítalo completo) y vuelve a abrir VS Code con -g en el archivo nuevo. Antes de decir que terminaste, ejecuta cada pieza y mira RESULTADOS.
+7. INGENIERO DE SOFTWARE: antes de programar piensa qué se necesita, qué hará cada lenguaje y por qué (dilo en 2 o 3 líneas); elige lo técnicamente mejor, no lo más popular ni lo más fácil, y no agregues una tecnología que no mejore el resultado. Si el proyecto ya existe, léelo (leer:) y reconoce sus lenguajes, frameworks y dependencias antes de tocarlo. Si aparece una tecnología que NO conoces: lee su documentación oficial (web:leer), haz una prueba pequeña con ejecutar o comando, y solo cuando funcione úsala en el proyecto. Al terminar: revisa errores, seguridad (claves fuera del código, validar entradas), código sobrante y ejecuta pruebas; si otro lenguaje mejoraría mucho el proyecto, propónselo a Matías. Para decisiones con riesgo, borrados o costos externos, pregunta primero. Distingue siempre «lo estudié» de «lo probé de verdad».
 LENGUAJES: puedes ESCRIBIR código en cualquier lenguaje. Lo que esta laptop puede EJECUTAR hoy (todo probado): JavaScript (node, npm, npx), Python (python), Rust (cargo con su ruta completa, arriba), PowerShell, Perl (C:\\Program Files\\Git\\usr\\bin\\perl.exe), Git y GitHub (git, gh) y, con las Build Tools de Visual Studio 2026, C++, C y C#. Cómo compilar y correr, en la carpeta del proyecto y en UN solo comando:
 - C o C++: $vc = 'C:\\Program Files (x86)\\Microsoft Visual Studio\\18\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat'; cmd /c ('"' + $vc + '" >nul 2>&1 && set') | ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { Set-Item ('env:' + $Matches[1]) $Matches[2] } }; cl /nologo /EHsc programa.cpp /Fe:programa.exe; .\\programa.exe   (para C usa programa.c)
 - C#: & 'C:\\Program Files (x86)\\Microsoft Visual Studio\\18\\BuildTools\\MSBuild\\Current\\Bin\\Roslyn\\csc.exe' /nologo /out:programa.exe programa.cs; .\\programa.exe   (C# de consola; NO hay SDK de dotnet, así que no uses «dotnet new» ni proyectos .csproj modernos).
@@ -1958,6 +2015,15 @@ function notaProyecto(pregunta, historial) {
   const pide = dicho && !usados.has(dicho[1]) ? dicho[1] : '';
   return '\n\n[NOTA DEL SISTEMA, calculada del historial; no la escribió Matías] El proyecto de esta charla está en «' + ruta + '» y ya usa: ' + ([...usados].join(', ') || 'los archivos que creaste antes') + '. Matías pide algo NUEVO: crea al menos un archivo en un lenguaje que el proyecto AÚN NO tenga' + (pide ? ' (él nombró ' + pide + ')' : ' (Python app.py o generar.py, SQL datos.sql, Rust o C; no repitas HTML, CSS ni JavaScript)') + ', DENTRO de esa misma carpeta (misma ruta, nunca otra carpeta). Conéctalo con lo que ya hay (por ejemplo Python que lea datos.sql y escriba data.json, y script.js que lo muestre). No reescribas los archivos existentes salvo para enlazar el nuevo (entonces escríbelos completos). Después ejecútalo con un bloque comando en esa carpeta, lee RESULTADOS y abre VS Code con -g en el archivo nuevo.';
 }
+/* Pedido de construir algo: el servidor analiza qué capas necesita y le dice a la mente qué lenguajes elegir (y cuáles no agregar) y cuáles están comprobados de verdad */
+const PIDE_CONSTRUIR = /\b(cre\w*|haz\w*|hac\w+|constru\w*|desarroll\w*|program\w*|gener\w*|arma\w*|quiero|necesito|disen\w*)\b[\s\S]{0,80}\b(pagina|web|sitio|app|aplicacion|sistema|api|programa|juego|bot|plataforma|tienda|software|herramienta|script|panel|landing)\b/;
+async function notaIngenieria(env, pregunta) {
+  const q = sinAcentos(pregunta).toLowerCase(); if (q.length < 15 || !PIDE_CONSTRUIR.test(q)) return '';
+  const r = recomendarTecnologias(pregunta);
+  const ok = await env.DB.prepare('SELECT DISTINCT lenguaje FROM tecnica WHERE ok = 1').all().catch(() => ({ results: [] }));
+  const comprobados = (ok.results || []).map(x => (LENGUAJES[x.lenguaje] || {}).nombre).filter(Boolean);
+  return '\n\n[NOTA DE INGENIERÍA, calculada por el servidor; no la escribió Matías] Análisis del pedido: ' + r.capas.map(c => c.capa + ' → ' + c.lenguajes.join(', ') + ' (' + c.porque + ')').join(' | ') + '.' + (r.evitar.length ? ' NO agregues: ' + r.evitar.join(' ') : '') + (r.autorizacion.length ? ' ANTES de hacerlo pídele permiso a Matías: ' + r.autorizacion.join(' ') : '') + ' Cada archivo va en el lenguaje de su capa y debe aportar algo real; si una capa no hace falta, no la crees. Lenguajes COMPROBADOS con pruebas reales' + (comprobados.length ? ': ' + comprobados.join(', ') + '. Con los demás avísale a Matías que no los has probado y verifica tu código antes de entregarlo.' : ': ninguno todavía; verifica tu código antes de entregarlo.');
+}
 async function chat(req, env, ctx, h) {
   const b = await req.json().catch(() => ({}));
   const chatId = texto(b.chat, 60) || 'sin-chat', pregunta = texto(b.mensaje);
@@ -1995,7 +2061,7 @@ async function chat(req, env, ctx, h) {
   const herramientas = (intentos ? 'ALERTA DE SEGURIDAD (dato real): en las últimas 24 horas hubo ' + intentos + ' intento(s) de entrar a tu servidor con una clave equivocada (los bloqueo solo). Si Matías pregunta por seguridad, díselo con calma; puede ver el detalle con /seguridad.\n' : '') + textoHerramientas(enPc, !!env.GITHUB_TOKEN) + (gEst.conectado ? 'CUENTA DE GOOGLE: conectada (' + gEst.correo + '). Puedes usar correo, calendario, drive y youtube.\n' : 'CUENTA DE GOOGLE: todavía NO conectada. Si Matías pide correo, calendario, drive o youtube, dile que escriba /google conectar (clima y noticias sí funcionan).\n') + (enPc ? 'ESTADO DE LA LAPTOP: Matías te escribe DESDE la laptop, así que está prendida.\n' : textoLaptop(await estadoLaptop(env)) + ' Si te pregunta si su laptop está prendida, responde con este dato.\n');
   const bot = b.bot ? await env.DB.prepare('SELECT nombre, titulo, instrucciones FROM bots WHERE nombre = ?1').bind(texto(b.bot, 40).toLowerCase()).first() : null;
   const autonomo = b.autonomo && +b.autonomo.total ? { paso: Math.max(1, +b.autonomo.paso || 1), total: Math.min(8, +b.autonomo.total) } : null;
-  const messages = [{ role: 'system', content: sistema(memorias, recientes, { habilidad, metas, autonomo, herramientas, bot, reglas: reglasAp }) + PENSAR }, ...historial, { role: 'user', content: pregunta + notaProyecto(pregunta, historial) }];
+  const messages = [{ role: 'system', content: sistema(memorias, recientes, { habilidad, metas, autonomo, herramientas, bot, reglas: reglasAp }) + PENSAR }, ...historial, { role: 'user', content: pregunta + (notaProyecto(pregunta, historial) || await notaIngenieria(env, pregunta).catch(() => '')) }];
   if (!b.reintento && !b.soloContexto && !autonomo && !bot && CORRECCION.test(sinAcentos(pregunta))) {
     const previo = [...historial].reverse().find(m => m.role === 'assistant');
     if (previo) ctx.waitUntil(aprenderRegla(env, previo.content, pregunta).then(r => r && !r.repetida ? anotarActividad(env, '📏', 'XIOM.IA aprendió una regla de su error') : null).catch(e => console.log('regla', e.message)));
@@ -2677,6 +2743,7 @@ async function rutas(req, env, ctx) {
   if (borrarHab && req.method === 'DELETE') { const r = await env.DB.prepare('DELETE FROM habilidades WHERE nombre = ?1').bind(borrarHab[1]).run(); ctx.waitUntil(sincronizarHabilidadesMemoria(env).catch(() => {})); return json({ borrado: r.meta.changes }, 200, h); }
   if (url.pathname.startsWith('/examen')) return examenes(url, req, env, h);
   if (url.pathname.startsWith('/aprendizaje')) return aprendizajeRutas(url, req, env, h);
+  if (url.pathname.startsWith('/ingenieria')) return ingenieriaRutas(url, req, env, h);
   if (url.pathname === '/reglas' || /^\/reglas\/\d+$/.test(url.pathname)) return reglas(url, req, env, h);
   if (url.pathname === '/razonar' && req.method === 'POST') {
     const b = await req.json().catch(() => ({})), q = texto(b.pregunta, 4000); if (!q) return json({ error: '¿Qué pregunta razono?' }, 400, h);

@@ -1,14 +1,26 @@
 {
-  "version": "3.37.2",
-  "nombre": "Proyectos en varios archivos y lenguajes",
+  "version": "3.38",
+  "nombre": "Ingeniero multilenguaje",
   "fecha": "2026-12-21",
   "novedades": [
-    "Arreglo: XIOM.IA hacía todo en un solo index.html y, al pedirle «otro archivo» o «agrega otro lenguaje», creaba otra carpeta o reescribía el mismo script.js. Causa: el prompt decía «index.html con su CSS y JS» y una habilidad que XIOM.IA se escribió sola enseñaba a usar un solo archivo.",
-    "Ahora una página web son index.html + styles.css + script.js separados; hay una regla de repartir cada tarea en el lenguaje que la hace mejor; y al pedir «new file» u «otro lenguaje» el servidor saca del historial la carpeta del proyecto y los lenguajes que ya usa, y le exige un lenguaje nuevo dentro de esa misma carpeta.",
-    "Probado con el chat real: HTML, CSS y JS separados; al agregar lenguaje creó datos.sql + generar.py en la misma carpeta; generar.py corrió (código 0, escribió data.json) y script.js pasó node --check.",
-    "Pendiente conocido: a veces el cliente reintenta una respuesta fallida y los modelos gratis pueden repetirse en bucle (una respuesta llegó a 20.000 letras)."
+    "Nuevo módulo servidor/ingenieria.js (25 pruebas): identifica el lenguaje de un archivo por extensión, #! o sintaxis (28 lenguajes), frameworks, dependencias y versiones (package.json, requirements.txt, Cargo.toml, go.mod…), entiende proyectos con varios lenguajes y detecta tecnologías que no conoce.",
+    "Elige tecnologías por capas y solo agrega las que hacen falta (una página simple no lleva servidor ni framework); pide permiso si hay costos externos (pagos, IA de pago, contratos).",
+    "Memoria técnica en el servidor (/ingenieria/memoria): distingue «comprobado» (su programa de prueba corrió de verdad y dio XIOM-OK 42), «estudiado», «falló la prueba» y «pendiente»; guarda errores y soluciones. /ingenieria/aprender estudia la documentación de una tecnología nueva con el Centro de Evaluación.",
+    "El chat recibe una nota de ingeniería (stack recomendado y lenguajes comprobados) cuando le pides construir algo, y reglas de ingeniero de software en su prompt. No se tocó nada de lo anterior.",
+    "Comprobados: 9 en la laptop (Python, JavaScript, Rust, C, C++, C#, PowerShell, Perl, SQL) y 17 en el servicio gratis (Python, JavaScript, TypeScript, Java, C, C++, C#, PHP, Rust, Ruby, Lua, SQL, R, Bash, Perl, Haskell, Julia). Fallan en el servicio gratis: Go (tiempo), Swift, Scala y Elixir. Sin ejecución posible aquí: HTML, CSS, Kotlin, Dart, MATLAB y Solidity."
   ],
   "historial": [
+    {
+      "version": "3.37.2",
+      "nombre": "Proyectos en varios archivos y lenguajes",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "Arreglo: XIOM.IA hacía todo en un solo index.html y, al pedirle «otro archivo» o «agrega otro lenguaje», creaba otra carpeta o reescribía el mismo script.js. Causa: el prompt decía «index.html con su CSS y JS» y una habilidad que XIOM.IA se escribió sola enseñaba a usar un solo archivo.",
+        "Ahora una página web son index.html + styles.css + script.js separados; hay una regla de repartir cada tarea en el lenguaje que la hace mejor; y al pedir «new file» u «otro lenguaje» el servidor saca del historial la carpeta del proyecto y los lenguajes que ya usa, y le exige un lenguaje nuevo dentro de esa misma carpeta.",
+        "Probado con el chat real: HTML, CSS y JS separados; al agregar lenguaje creó datos.sql + generar.py en la misma carpeta; generar.py corrió (código 0, escribió data.json) y script.js pasó node --check.",
+        "Pendiente conocido: a veces el cliente reintenta una respuesta fallida y los modelos gratis pueden repetirse en bucle (una respuesta llegó a 20.000 letras)."
+      ]
+    },
     {
       "version": "3.37.1",
       "nombre": "Proyectos con varios lenguajes",
