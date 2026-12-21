@@ -255,6 +255,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 <button type="button" data-cmd="/mente"><span>🧠</span>Mente (qué IA uso)</button>
 <button type="button" data-cmd="/google"><span>✉</span>Google: correo, calendario, Drive</button>
 <button type="button" data-cmd="/pantalla"><span>👀</span>Mirar la pantalla de la laptop</button>
+<button type="button" data-cmd="/perceptron"><span>🧠</span>Red neuronal (perceptrón multicapa)</button>
 <button type="button" data-cmd="/nivel"><span>📈</span>Prueba de nivel (¿mejora Bod?)</button>
 <button type="button" data-cmd="/apuntes"><span>📒</span>Mi cuaderno de clases</button>
 <button type="button" id="actMenu"><span>⚡</span>Actividad en vivo (qué hace Bod)</button>
@@ -867,6 +868,7 @@ async function repasar(callado) {
 
 /* ---------- Comandos ---------- */
 const AYUDA = `Comandos:
+  /perceptron         un perceptrón multicapa (red neuronal) que se entrena en vivo
   /crea <idea>        trabajo SOLO: decido el plan y creo los archivos por pasos
   /proyectos          abro mi carpeta «Proyectos de Bod»
   /habilidades        mis habilidades de programación (skills)
@@ -1093,6 +1095,13 @@ async function comando(t) {
     } catch (e) { return decir(mensajeError(e), 'err'); }
   }
   if (cmd === 'actividad' || cmd === 'quehaces' || cmd === 'vivo') return abrirActividad();
+  if (cmd === 'perceptron' || cmd === 'perceptrón' || cmd === 'mlp') {
+    try {
+      const r = await api('/perceptron'); if (!r.ok) throw new Error('Error ' + r.status);
+      const html = await r.text(), l = decir('Este es un perceptrón multicapa hecho desde cero. Dale a «Entrenar» y mira cómo aprende; cambia las capas y las neuronas para ver qué puede y qué no. Pídeme que te lo explique o que lo cambie.', 'ok');
+      vistaPrevia([{ ruta: 'perceptron.html', contenido: html }], l);
+    } catch (e) { return decir(mensajeError(e), 'err'); } return;
+  }
   if (cmd === 'nivel' || cmd === 'prueba') {
     try {
       if (/^(ahora|hazla|haz)/i.test(arg)) { decir('Bod hace su prueba de nivel ahora (tarda un par de minutos)…'); ocupado = true; ponerEstado('prueba de nivel…'); try { const t = await apiJson('/pruebas', {}); decir('Prueba lista: ' + t.puntaje + '/100. Escribe /nivel para ver el detalle.', 'ok'); } finally { ocupado = false; ponerEstado(); } return; }

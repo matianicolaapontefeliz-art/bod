@@ -49,3 +49,4 @@ command = "node preparar.mjs"
 
 [assets]
 directory = "./publico"
+binding = "ASSETS"

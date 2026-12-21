@@ -1978,6 +1978,11 @@ async function rutas(req, env, ctx) {
     const filas = ((await env.DB.prepare('SELECT a.clase, a.nota, a.vuelta, a.creado FROM apuntes a WHERE a.id IN (SELECT MAX(id) FROM apuntes GROUP BY clase) ORDER BY a.clase').all()).results || []);
     return json({ de: total, siguiente: (e.pos % total) + 1, vuelta: Math.floor(e.pos / total) + 1, clases: filas.map(f => ({ ...f, titulo: CURSO[f.clase - 1] ? CURSO[f.clase - 1][0] : '' })) }, 200, h);
   }
+  if (url.pathname === '/perceptron' && req.method === 'GET') {
+    const r = await env.ASSETS.fetch(new Request(new URL('/app/perceptron.html', url)));
+    if (!r.ok) return json({ error: 'No encontré la página del perceptrón.' }, 404, h);
+    return new Response(await r.text(), { headers: { ...h, 'Content-Type': 'text/html; charset=utf-8' } });
+  }
   if (url.pathname === '/actividad' && req.method === 'GET') {
     const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'actividad'").first(); let log = []; try { log = JSON.parse(f.valor).log || []; } catch (e) {}
     return json({ ahora: ahora(), log: log.slice(0, 30), laptop: (await estadoLaptop(env)).prendida }, 200, h);
