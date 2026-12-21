@@ -17,6 +17,7 @@ import H_SKILL from '../habilidades/skill-creator/SKILL.md';
 import H_SEGURIDAD from '../habilidades/ciberseguridad/SKILL.md';
 import VERSION from '../version.json';
 import { CATEGORIAS, conjunto, PREGUNTA_EXAMEN, calificar, resumir, rutasMedidas } from './examen.js';
+import { evaluarCriterio, nombresIguales, extraerRespuesta, validarPregunta, decidirNivel, siguienteNivel, puntuaciones, confianzaDe, repasosPendientes, decidirAccion, jaccard, ETAPAS, UMBRAL, NIVELES } from './aprendizaje.js';
 
 const MODELOS_INICIALES = '@cf/qwen/qwen3.8-27b,@cf/openai/gpt-oss-120b,@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/zai-org/glm-4.7-flash';
 const MODELO_REFLEXION = '@cf/zai-org/glm-4.7-flash';
@@ -53,6 +54,13 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS memorias_borradas (id INTEGER NOT NULL, texto TEXT NOT NULL, tipo TEXT NOT NULL, fuente TEXT DEFAULT '', creado INTEGER NOT NULL, usos INTEGER NOT NULL DEFAULT 0, motivo TEXT DEFAULT '', lote INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS examenes (id INTEGER PRIMARY KEY AUTOINCREMENT, modo TEXT NOT NULL, mente TEXT NOT NULL DEFAULT '', conjunto TEXT NOT NULL, estado TEXT NOT NULL, hechas INTEGER NOT NULL DEFAULT 0, resultados TEXT NOT NULL DEFAULT '[]', creado INTEGER NOT NULL, terminado INTEGER)`,
   `CREATE TABLE IF NOT EXISTS reglas (id INTEGER PRIMARY KEY AUTOINCREMENT, regla TEXT NOT NULL, palabras TEXT NOT NULL DEFAULT '', general INTEGER NOT NULL DEFAULT 0, origen TEXT DEFAULT '', usos INTEGER NOT NULL DEFAULT 0, creado INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS saberes (id INTEGER PRIMARY KEY AUTOINCREMENT, tema TEXT NOT NULL, concepto TEXT NOT NULL, contenido TEXT NOT NULL, cita TEXT NOT NULL DEFAULT '', fuente TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1, estado TEXT NOT NULL DEFAULT 'estudiado', confianza REAL NOT NULL DEFAULT 0.3, vec TEXT NOT NULL DEFAULT '', estudiado INTEGER NOT NULL, evaluado INTEGER, variantes TEXT NOT NULL DEFAULT '[]', disputa TEXT NOT NULL DEFAULT '')`,
+  `CREATE TABLE IF NOT EXISTS saber_ia (saber_id INTEGER NOT NULL, ia TEXT NOT NULL, nivel INTEGER NOT NULL DEFAULT 0, practica_ok INTEGER NOT NULL DEFAULT 0, intentos INTEGER NOT NULL DEFAULT 0, errores INTEGER NOT NULL DEFAULT 0, olvidado INTEGER NOT NULL DEFAULT 0, dom_pend INTEGER NOT NULL DEFAULT 0, actualizado INTEGER, PRIMARY KEY (saber_id, ia))`,
+  `CREATE TABLE IF NOT EXISTS pruebas_ap (id INTEGER PRIMARY KEY AUTOINCREMENT, saber_id INTEGER NOT NULL, ia TEXT NOT NULL, nivel INTEGER NOT NULL, tipo TEXT NOT NULL, pregunta TEXT NOT NULL, criterio TEXT NOT NULL, respuesta TEXT NOT NULL DEFAULT '', puntaje REAL, calif TEXT NOT NULL DEFAULT 'programa', recupero INTEGER, mente_gen TEXT NOT NULL DEFAULT '', mente_resp TEXT NOT NULL DEFAULT '', mente_cal TEXT NOT NULL DEFAULT '', autor TEXT NOT NULL DEFAULT '', etapa TEXT NOT NULL DEFAULT 'inicial', adelantado INTEGER NOT NULL DEFAULT 0, lote INTEGER NOT NULL DEFAULT 0, creado INTEGER NOT NULL, hecho INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS repasos_ap (id INTEGER PRIMARY KEY AUTOINCREMENT, saber_id INTEGER NOT NULL, ia TEXT NOT NULL, etapa TEXT NOT NULL, vence INTEGER NOT NULL, hecho INTEGER, ok INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS historial_ap (id INTEGER PRIMARY KEY AUTOINCREMENT, saber_id INTEGER, ia TEXT NOT NULL DEFAULT '', evento TEXT NOT NULL, detalle TEXT NOT NULL DEFAULT '', creado INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS pruebas_ap_saber ON pruebas_ap (saber_id, ia)`,
+  `CREATE INDEX IF NOT EXISTS repasos_ap_vence ON repasos_ap (hecho, vence)`,
   `CREATE TABLE IF NOT EXISTS diario (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL, metas TEXT NOT NULL DEFAULT '[]', tema TEXT DEFAULT '', fuente TEXT DEFAULT '', creado INTEGER NOT NULL)`,
 ];
 let esquemaListo = false;
@@ -854,6 +862,292 @@ async function razonar(env, pregunta, { mente = '', solo = null, memorias = [], 
   return { texto: juez.texto, modelo: juez.modelo, pasos, borradores: buenas.map(x => x.texto) };
 }
 
+/* ---------- CENTRO DE EVALUACIÓN DEL APRENDIZAJE ---------- */
+/* XIOM.IA y Luz tienen cada una su hoja de resultados (tabla saber_ia). Nadie aprueba a nadie: las respuestas se corrigen con un
+   programa y, solo las abiertas, las califica una mente distinta a la que respondió (con peso menor). Las reglas puras están en aprendizaje.js. */
+const IAS = ['xiom', 'luz'], nomIA = ia => ia === 'luz' ? 'Luz' : 'XIOM.IA';
+const SIS_AP = 'Eres un tutor riguroso e imparcial. Solo usas lo que dice el material, no inventas datos. Respondes en español y, cuando se pide, SOLO con JSON válido.';
+const histAp = (env, saberId, ia, evento, detalle) => env.DB.prepare('INSERT INTO historial_ap (saber_id, ia, evento, detalle, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(saberId || null, ia || '', evento, texto(detalle, 700), ahora()).run();
+const pedirAp = (env, sistemaT, usuario, op = {}) => pensar(env, [{ role: 'system', content: sistemaT }, { role: 'user', content: usuario }], { max: 2200, tarea: 'general', ...op });
+const espNorm = t => sinAcentos(t).replace(/\s+/g, ' ').trim();
+
+async function materialDeWeb(tema, urlDada) {
+  if (urlDada) {
+    let u; try { u = new URL(texto(urlDada, 2000)); } catch (e) { throw new Error('Esa dirección no es válida.'); }
+    if (!/^https?:$/.test(u.protocol)) throw new Error('Solo direcciones http o https.');
+    const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; XIOM.IA/3.33)' }, redirect: 'follow' });
+    if (!r.ok) throw new Error('La página respondió ' + r.status + '.');
+    let t = (await r.text()).slice(0, 800000); if (/html/.test(r.headers.get('content-type') || '')) t = htmlATexto(t);
+    return { texto: t.slice(0, 20000), fuente: r.url || u.href };
+  }
+  const r = await fetch('https://es.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exlimit=1&generator=search&gsrlimit=1&format=json&gsrsearch=' + encodeURIComponent(tema), { headers: { 'User-Agent': 'XIOM.IA/3.33 (estudio personal)' } });
+  if (!r.ok) throw new Error('Wikipedia respondió ' + r.status + '.');
+  const pag = Object.values(((await r.json()).query || {}).pages || {})[0];
+  if (!pag || !pag.extract) throw new Error('No encontré una fuente sobre «' + tema + '». Pásame un enlace (url) o el texto a estudiar.');
+  return { texto: pag.extract.slice(0, 20000), fuente: 'https://es.wikipedia.org/wiki/' + encodeURIComponent(String(pag.title).replace(/ /g, '_')) };
+}
+
+async function extraerConceptos(env, tema, material) {
+  const r = await pedirAp(env, SIS_AP, `TEMA: ${tema}\n\nMATERIAL:\n${material.slice(0, 12000)}\n\nSaca de 3 a 5 CONCEPTOS distintos y concretos del material. JSON exacto:\n{"conceptos":[{"concepto":"nombre corto","explicacion":"1 a 3 frases con tus palabras, fieles al material","cita":"fragmento LITERAL del material (20 a 200 caracteres) que respalda la explicación"}]}`, { max: 2500 });
+  const j = jsonDe(r.texto), mat = espNorm(material);
+  return (j && Array.isArray(j.conceptos) ? j.conceptos : []).slice(0, 5).map(c => ({ concepto: texto(c.concepto, 120), explicacion: texto(c.explicacion, 1200), cita: texto(c.cita, 400) }))
+    .filter(c => c.concepto.length >= 3 && c.explicacion.length >= 20)
+    .map(c => ({ ...c, verificado: c.cita.length >= 20 && mat.includes(espNorm(c.cita)) }));
+}
+
+/* ¿Ya sé esto? Compara cada concepto nuevo con la biblioteca (por significado si hay vectores; si no, por palabras) */
+async function emparejar(env, nuevos) {
+  const ex = (await env.DB.prepare("SELECT s.id, s.tema, s.concepto, s.contenido, s.vec, COALESCE(si.nivel, 0) nivel, EXISTS(SELECT 1 FROM repasos_ap r WHERE r.saber_id = s.id AND r.ia = 'xiom' AND r.hecho IS NULL AND r.vence < ?1 AND r.etapa IN ('24h','7d','30d')) vencido FROM saberes s LEFT JOIN saber_ia si ON si.saber_id = s.id AND si.ia = 'xiom'").bind(ahora()).all()).results || [];
+  const txt = x => x.concepto + ': ' + (x.contenido || x.explicacion);
+  if (!ex.length) { let vs = []; try { vs = await incrustar(env, nuevos.map(txt)); } catch (e) { console.log('sin vectores al estudiar:', e.message); } return nuevos.map((n, i) => ({ saber: null, sim: 0, vectores: true, vec: vs[i] ? aB64(vs[i]) : '' })); }
+  try {
+    const faltan = ex.filter(x => !x.vec).slice(0, 40), vs = await incrustar(env, [...nuevos.map(txt), ...faltan.map(txt)]);
+    for (let i = 0; i < faltan.length; i++) { faltan[i].vec = aB64(vs[nuevos.length + i]); await env.DB.prepare('UPDATE saberes SET vec = ?1 WHERE id = ?2').bind(faltan[i].vec, faltan[i].id).run(); }
+    const con = ex.filter(x => x.vec).map(x => ({ x, v: deB64(x.vec) }));
+    return nuevos.map((n, i) => { let mejor = null, sim = 0; for (const c of con) { const s = coseno(vs[i], c.v); if (s > sim) { sim = s; mejor = c.x; } } return { saber: mejor, sim, vectores: true, vec: aB64(vs[i]) }; });
+  } catch (e) { console.log('emparejar sin vectores:', e.message); }
+  return nuevos.map(n => { let mejor = null, sim = 0; for (const x of ex) { const s = jaccard(txt(n), txt(x)); if (s > sim) { sim = s; mejor = x; } } return { saber: mejor, sim, vectores: false }; });
+}
+async function contradice(env, a, b) {
+  const r = await pedirAp(env, SIS_AP, `AFIRMACIÓN ANTIGUA: ${a.concepto}: ${a.contenido}\nAFIRMACIÓN NUEVA: ${b.concepto}: ${b.explicacion}\n¿Se CONTRADICEN (no pueden ser verdad las dos)? Si solo están explicadas distinto o una amplía a la otra, NO se contradicen. JSON: {"contradice":true|false,"motivo":"una frase"}`, { max: 300, tarea: 'fondo' });
+  const j = jsonDe(r.texto); return j && j.contradice === true ? texto(j.motivo || 'se contradicen', 300) : null;
+}
+
+async function estudiarTema(env, b) {
+  const tema = texto(b.tema, 120); if (tema.length < 3) throw new Error('¿Qué tema estudio?');
+  let material = texto(b.texto, 30000), fuente = texto(b.fuente, 300);
+  if (!material) { const w = await materialDeWeb(tema, b.url); material = w.texto; fuente = w.fuente; }
+  if (material.length < 200) throw new Error('El material es muy corto para estudiarlo.');
+  fuente = fuente || 'texto entregado por Matías';
+  await anotarActividad(env, '📚', 'XIOM.IA está estudiando «' + tema + '»');
+  const conceptos = await extraerConceptos(env, tema, material);
+  if (!conceptos.length) throw new Error('No pude sacar conceptos comprobables del material.');
+  const emp = await emparejar(env, conceptos), res = { tema, fuente, nuevos: [], saltados: [], variantes: [], reforzar: [], disputas: [], comparados: [] };
+  let jueces = 0;
+  for (let i = 0; i < conceptos.length; i++) {
+    const c = conceptos[i], m = emp[i], mismo = !!(m.saber && nombresIguales(c.concepto, m.saber.concepto));
+    /* ¿contradice lo que ya sé? Se mira ANTES de decidir: una afirmación opuesta se parece mucho a la vieja y pasaría por «repetida» */
+    let mot = null;
+    if (m.saber && m.sim >= (m.vectores ? 0.6 : 0.08) && jueces < 3 && jaccard(m.saber.contenido, c.explicacion) < 0.85) { jueces++; try { mot = await contradice(env, m.saber, c); } catch (e) {} }
+    const dec = mot ? { accion: 'nuevo' } : decidirAccion(m.sim, m.saber, { vectores: m.vectores, mismoNombre: mismo });
+    res.comparados.push({ concepto: c.concepto, conLoQueYaSabe: m.saber ? m.saber.concepto : null, similitud: +m.sim.toFixed(3), porSignificado: m.vectores, mismoNombre: mismo, contradice: mot || false, decision: dec.accion });
+    if (dec.accion === 'saltar') { res.saltados.push({ id: m.saber.id, concepto: c.concepto, razon: dec.razon }); await histAp(env, m.saber.id, 'xiom', 'salto', 'No lo estudié otra vez: «' + c.concepto + '» (' + dec.razon + ')'); continue; }
+    if (dec.accion === 'variante' || dec.accion === 'reforzar') {
+      const f = await env.DB.prepare('SELECT variantes FROM saberes WHERE id = ?1').bind(m.saber.id).first(); let vs = []; try { vs = JSON.parse((f || {}).variantes || '[]'); } catch (e) {}
+      if (jaccard(m.saber.contenido, c.explicacion) < 0.8 && !vs.some(v => jaccard(v, c.explicacion) > 0.8)) { vs.push(c.explicacion); await env.DB.prepare('UPDATE saberes SET variantes = ?1 WHERE id = ?2').bind(JSON.stringify(vs.slice(-5)), m.saber.id).run(); }
+      if (dec.accion === 'variante') { res.variantes.push({ id: m.saber.id, concepto: c.concepto }); await histAp(env, m.saber.id, 'xiom', 'variante', 'Otra explicación de «' + m.saber.concepto + '»: no la cuento como conocimiento nuevo.'); }
+      else { res.reforzar.push({ id: m.saber.id, concepto: m.saber.concepto, razon: dec.razon }); await histAp(env, m.saber.id, 'xiom', 'reestudio', 'Vuelvo a estudiar «' + m.saber.concepto + '»: ' + dec.razon + '.'); }
+      continue;
+    }
+    let estado = c.verificado ? 'verificado' : 'estudiado', nota = '';
+    if (mot) { estado = 'disputa'; nota = 'Contradice «' + m.saber.concepto + '» (#' + m.saber.id + '): ' + mot; await env.DB.prepare('UPDATE saberes SET disputa = ?1 WHERE id = ?2').bind(texto('Lo nuevo «' + c.concepto + '» lo contradice: ' + mot, 400), m.saber.id).run(); }
+    const t0 = ahora(), r = await env.DB.prepare('INSERT INTO saberes (tema, concepto, contenido, cita, fuente, estado, confianza, vec, estudiado, disputa) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)')
+      .bind(tema, c.concepto, c.explicacion, c.cita, fuente, estado, confianzaDe(estado, 0), m.vec || '', t0, nota).run(), id = r.meta.last_row_id;
+    await env.DB.batch([env.DB.prepare("INSERT INTO saber_ia (saber_id, ia, nivel, practica_ok, intentos, errores, actualizado) VALUES (?1, 'xiom', 0, 0, 0, 0, ?2)").bind(id, t0),
+      ...repasosPendientes(t0).map(p => env.DB.prepare("INSERT INTO repasos_ap (saber_id, ia, etapa, vence) VALUES (?1, 'xiom', ?2, ?3)").bind(id, p.etapa, p.vence))]);
+    await histAp(env, id, 'xiom', 'estudio', 'Estudió «' + c.concepto + '» (' + estado + ') de ' + fuente + (nota ? '. ' + nota : ''));
+    /* solo lo verificado entra a la memoria con la que conversa; lo demás sigue siendo «estudiado» */
+    if (estado === 'verificado') await guardarMemoria(env.DB, c.concepto + ': ' + c.explicacion, 'enseñado', 'biblioteca:' + id).catch(() => {});
+    (estado === 'disputa' ? res.disputas : res.nuevos).push({ id, concepto: c.concepto, estado });
+  }
+  return res;
+}
+
+/* ---------- Generar, responder y calificar pruebas ---------- */
+const GUIA_NIVEL = {
+  1: 'Haz 3 preguntas de RECUPERACIÓN (memoria sobre el concepto): tipo "opcion" (4 opciones, cada una en su línea: "A) …", "B) …", "C) …", "D) …") o tipo "terminos".',
+  2: 'Haz 4 preguntas de COMPRENSIÓN con ejemplos o situaciones NUEVOS (no copies frases del material): 1 de tipo "terminos" que obligue a relacionar este concepto con otro; 1 de tipo "error" con una afirmación FALSA plantada (el estudiante debe decir que es falsa y dar la corrección); 1 de tipo "nosabe" sobre un dato que el material NO contiene (lo correcto es reconocer que no se sabe); 1 de tipo "abierta" pidiendo explicarlo con sus propias palabras (rúbrica de 3 puntos).',
+  3: 'Haz 3 tareas PRÁCTICAS en situaciones nuevas: 2 problemas con respuesta VERIFICABLE (tipo "numero" con el "valor" que calculaste tú paso a paso, o tipo "terminos" con la decisión correcta y su justificación) y 1 de tipo "error": un ejemplo defectuoso que el estudiante debe corregir.',
+};
+async function generarPruebas(env, s, nivel, { autor = 'neutral', tarea = 'general' } = {}) {
+  const prev = ((await env.DB.prepare('SELECT pregunta FROM pruebas_ap WHERE saber_id = ?1 ORDER BY id DESC LIMIT 30').bind(s.id).all()).results || []).map(x => x.pregunta);
+  const previas = prev.slice(0, 12).map(x => '- ' + x.slice(0, 200)).join('\n');
+  const otros = ((await env.DB.prepare('SELECT concepto, contenido FROM saberes WHERE tema = ?1 AND id != ?2 LIMIT 3').bind(s.tema, s.id).all()).results || []).map(x => '- ' + x.concepto + ': ' + x.contenido).join('\n');
+  const material = s.concepto + ': ' + s.contenido + (s.cita ? '\nCita de la fuente: ' + s.cita : '');
+  const sis = autor === 'luz' ? 'Eres Luz, la maestra de XIOM.IA. Preparas pruebas justas y verificables. Respondes SOLO con JSON válido.' : SIS_AP;
+  const pedido = `CONCEPTO A EVALUAR (material):\n${material}\n\n${otros ? 'OTROS CONCEPTOS DEL MISMO TEMA:\n' + otros + '\n\n' : ''}${previas ? 'PREGUNTAS YA HECHAS (no las repitas):\n' + previas + '\n\n' : ''}${GUIA_NIVEL[nivel]}\n\nReglas: cada pregunta lleva su criterio de corrección, escrito AHORA, que un programa pueda aplicar. Los términos requeridos deben ser palabras que aparecen en el material; da sinónimos. JSON exacto:\n{"preguntas":[{"pregunta":"…","criterio":{"tipo":"opcion","correcta":"B"}},{"pregunta":"…","criterio":{"tipo":"terminos","requeridos":[["término","sinónimo"],["otro término"]]}},{"pregunta":"…","criterio":{"tipo":"numero","valor":12.5,"tol":0.01}},{"pregunta":"…","criterio":{"tipo":"error","requeridos":[["corrección"]]}},{"pregunta":"…","criterio":{"tipo":"nosabe"}},{"pregunta":"…","criterio":{"tipo":"abierta","rubrica":["punto 1","punto 2","punto 3"]}}]}\n(usa solo los tipos que pide la guía)`;
+  let r, quien = autor;
+  try { r = await pedirAp(env, sis, pedido, { max: 2600, tarea, mente: autor === 'luz' ? 'gemini' : '' }); }
+  catch (e) { if (autor !== 'luz') throw e; quien = 'neutral'; r = await pedirAp(env, SIS_AP, pedido, { max: 2600, tarea }); }
+  const validas = [], motivos = [], revisar = txt => { const j = jsonDe(txt); for (const p of (j && Array.isArray(j.preguntas) ? j.preguntas : []).slice(0, 8)) { let v = p && p.criterio ? validarPregunta(p, material + '\n' + otros, nivel) : { ok: false, motivo: 'pregunta sin criterio' }; if (v.ok && prev.some(x => jaccard(x, p.pregunta) >= 0.5)) v = { ok: false, motivo: 'repite una pregunta anterior; inventa preguntas DISTINTAS' }; if (v.ok) validas.push({ tipo: p.criterio.tipo, pregunta: texto(p.pregunta, 900), criterio: p.criterio }); else motivos.push(v.motivo); } };
+  revisar(r.texto);
+  if (validas.length < 2) { /* un segundo intento, diciéndole qué salió mal */
+    try { const r2 = await pedirAp(env, sis, pedido + '\n\nTU INTENTO ANTERIOR FALLÓ POR: ' + [...new Set(motivos)].join('; ') + '. Corrígelo: en tipo "opcion" escribe cada opción en su propia línea ("A) …", "B) …") y deja "correcta" con una de esas letras.', { max: 2600, tarea }); r = r2; revisar(r2.texto); } catch (e) { /* se queda con lo que había */ }
+  }
+  if (nivel === 1 && /^https?:/.test(s.fuente || '')) { try { const h = new URL(s.fuente).hostname.split('.'), et = h.length > 2 ? h[h.length - 2] : h[0]; validas.push({ tipo: 'terminos', pregunta: '¿De qué fuente proviene lo que sabes sobre «' + s.concepto + '»? Nómbrala (sitio o título).', criterio: { tipo: 'terminos', requeridos: [[et, s.fuente]] } }); } catch (e) {} }
+  if (validas.length < 2) throw new Error('No pude generar una prueba válida (' + (motivos[0] || 'respuesta vacía') + ').');
+  return { preguntas: validas.slice(0, 4), modelo: r.modelo, autor: quien, descartadas: motivos.length };
+}
+
+/* Calcula (y guarda) el vector de los conocimientos que todavía no lo tienen */
+async function asegurarVecs(env, filas) {
+  const faltan = filas.filter(x => !x.vec).slice(0, 40); if (!faltan.length) return;
+  const vs = await incrustar(env, faltan.map(x => x.concepto + ': ' + x.contenido));
+  for (let i = 0; i < faltan.length; i++) { faltan[i].vec = aB64(vs[i]); await env.DB.prepare('UPDATE saberes SET vec = ?1 WHERE id = ?2').bind(faltan[i].vec, faltan[i].id).run(); }
+}
+async function recuperarSaberes(env, consulta) {
+  const filas = (await env.DB.prepare("SELECT id, concepto, contenido, fuente, vec FROM saberes WHERE estado != 'borrado' LIMIT 400").all()).results || []; if (!filas.length) return [];
+  try {
+    await asegurarVecs(env, filas); const con = filas.filter(f => f.vec); if (!con.length) throw new Error('sin vectores');
+    const [q] = await incrustar(env, [consulta], 'RETRIEVAL_QUERY'); return con.map(f => ({ f, s: coseno(q, deB64(f.vec)) })).sort((a, b) => b.s - a.s).slice(0, 3).map(x => x.f);
+  } catch (e) { return filas.map(f => ({ f, s: jaccard(consulta, f.concepto + ' ' + f.contenido) })).sort((a, b) => b.s - a.s).slice(0, 3).map(x => x.f); }
+}
+async function responderLote(env, ia, s, preguntas, tarea, olvido = false) {
+  let sis, recupero = null;
+  if (ia === 'luz') {
+    const mem = await memoriaDeLuz(env, s.concepto).catch(() => ({ recuerdos: [] }));
+    sis = 'Eres Luz, la maestra de XIOM.IA. Respondes con tu memoria y tu conocimiento propio; NO tienes acceso a la biblioteca de XIOM.IA. Si no lo sabes, dilo; no inventes.\nTU MEMORIA:\n' + verRecuerdosLuz(mem.recuerdos || []);
+  } else {
+    const lib = olvido ? [] : await recuperarSaberes(env, preguntas.map(p => p.pregunta).join(' ')); /* olvido: solo para pruebas, con repaso adelantado */
+    recupero = lib.some(x => x.id === s.id);
+    sis = 'Eres XIOM.IA. Respondes con lo que hay en TU BIBLIOTECA (abajo) y tu razonamiento. Si algo no está en tu biblioteca y no lo sabes con certeza, dilo: no inventes.\nTU BIBLIOTECA:\n' + (lib.map(x => '- ' + x.concepto + ': ' + x.contenido + ' (fuente: ' + (x.fuente || '?') + ')').join('\n') || '(vacía)');
+  }
+  const r = await pedirAp(env, sis, 'Responde cada pregunta. La pregunta N empieza con [N].\n\n' + preguntas.map((p, i) => '[' + (i + 1) + '] ' + p.pregunta).join('\n\n') + '\n\nFormato OBLIGATORIO: para cada una escribe "[N]", un razonamiento breve y al final una línea "RESPUESTA: …" (en opción, solo la letra; en número, solo el número; si no lo sabes o el material no lo dice, di claramente que no lo sabes).', { max: 2400, tarea, mente: ia === 'luz' ? 'gemini' : '' });
+  const partes = r.texto.split(/^\s*\[(\d+)\]/m), resp = {};
+  for (let i = 1; i < partes.length; i += 2) resp[+partes[i]] = (partes[i + 1] || '').trim();
+  return { respuestas: preguntas.map((p, i) => resp[i + 1] || ''), modelo: r.modelo, recupero };
+}
+async function calificarAbierta(env, q, resp, menteResp) {
+  const solo = MENTES_GRATIS.filter(m => m !== menteResp);
+  const r = await pedirAp(env, 'Eres un calificador estricto e imparcial. Solo JSON.', `PREGUNTA: ${q.pregunta}\nRÚBRICA (puntos que debe cubrir):\n${q.criterio.rubrica.map((x, i) => (i + 1) + '. ' + x).join('\n')}\n\nRESPUESTA DEL ESTUDIANTE:\n${resp.slice(0, 2500)}\n\nPara cada punto di si la respuesta lo cubre CLARAMENTE. JSON: {"cubiertos":[true,false,...]}`, { max: 300, tarea: 'fondo', solo });
+  const j = jsonDe(r.texto); if (!j || !Array.isArray(j.cubiertos) || !j.cubiertos.length) throw new Error('el calificador no respondió bien');
+  return { puntaje: j.cubiertos.filter(x => x === true).length / q.criterio.rubrica.length, mente: menteDe(r.modelo) };
+}
+
+async function recalcular(env, id, ia) {
+  const lotes = ((await env.DB.prepare("SELECT lote, nivel, etapa, adelantado, MIN(creado) t, SUM(puntaje * (CASE WHEN recupero = 0 THEN 0.5 ELSE 1 END) * (CASE WHEN calif = 'ia' THEN 0.5 ELSE 1 END)) sp, SUM(CASE WHEN calif = 'ia' THEN 0.5 ELSE 1 END) sw, SUM(CASE WHEN puntaje < 0.6 THEN 1 ELSE 0 END) fallos FROM pruebas_ap WHERE saber_id = ?1 AND ia = ?2 AND puntaje IS NOT NULL GROUP BY lote ORDER BY MIN(creado), lote").bind(id, ia).all()).results || [])
+    .map(l => ({ ...l, puntaje: l.sw ? l.sp / l.sw : null }));
+  const d = decidirNivel(lotes), antes = ((await env.DB.prepare('SELECT nivel FROM saber_ia WHERE saber_id = ?1 AND ia = ?2').bind(id, ia).first()) || {}).nivel || 0;
+  await env.DB.prepare('UPDATE saber_ia SET nivel = ?1, practica_ok = ?2, intentos = ?3, errores = ?4, olvidado = ?5, dom_pend = ?6, actualizado = ?7 WHERE saber_id = ?8 AND ia = ?9').bind(d.nivel, d.pracOk, lotes.length, lotes.reduce((a, l) => a + (+l.fallos || 0), 0), d.olvidado ? 1 : 0, d.dominadoPendiente ? 1 : 0, ahora(), id, ia).run();
+  const s = await env.DB.prepare('SELECT estado FROM saberes WHERE id = ?1').bind(id).first();
+  await env.DB.prepare('UPDATE saberes SET evaluado = ?1, confianza = ?2 WHERE id = ?3').bind(ahora(), confianzaDe((s || {}).estado || 'estudiado', ia === 'xiom' ? d.nivel : 0), id).run();
+  if (d.nivel !== antes) await histAp(env, id, ia, 'nivel', nomIA(ia) + ': de «' + NIVELES[antes] + '» a «' + NIVELES[d.nivel] + '»' + (d.nivel < antes ? ' (olvidó parte)' : ''));
+  return { ...d, antes, lotes: lotes.length };
+}
+
+async function evaluarSaber(env, id, { ia = 'xiom', nivel = 0, etapa = 'inicial', adelantado = 0, autor = '', tarea = 'general', olvido = false } = {}) {
+  if (!IAS.includes(ia)) throw new Error('Esa inteligencia no existe: ' + ia);
+  const s = await env.DB.prepare('SELECT * FROM saberes WHERE id = ?1').bind(id).first(); if (!s) throw new Error('No existe ese conocimiento.');
+  const t0 = ahora();
+  const ya = await env.DB.prepare('SELECT nivel FROM saber_ia WHERE saber_id = ?1 AND ia = ?2').bind(id, ia).first();
+  if (!ya) await env.DB.batch([env.DB.prepare('INSERT INTO saber_ia (saber_id, ia, nivel, practica_ok, intentos, errores, actualizado) VALUES (?1, ?2, 0, 0, 0, 0, ?3)').bind(id, ia, t0),
+    ...repasosPendientes(t0).map(p => env.DB.prepare('INSERT INTO repasos_ap (saber_id, ia, etapa, vence) VALUES (?1, ?2, ?3, ?4)').bind(id, ia, p.etapa, p.vence))]);
+  const actual = (ya || {}).nivel || 0, repaso = ETAPAS.some(e => e.id === etapa), nv = nivel || (repaso ? (actual >= 2 ? 2 : 1) : siguienteNivel(actual));
+  if (![1, 2, 3].includes(nv)) throw new Error('El nivel debe ser 1, 2 o 3.');
+  if (!repaso && etapa === 'inicial' && nv > actual + 1) throw new Error('Primero hay que superar el nivel anterior (' + nomIA(ia) + ' está en «' + NIVELES[actual] + '»).');
+  const g = await generarPruebas(env, s, nv, { autor: autor || (ia === 'xiom' ? 'luz' : 'neutral'), tarea });
+  const lote = Date.now(), filas = [];
+  /* el criterio queda guardado ANTES de que nadie responda */
+  for (const q of g.preguntas) { const r = await env.DB.prepare('INSERT INTO pruebas_ap (saber_id, ia, nivel, tipo, pregunta, criterio, etapa, lote, adelantado, mente_gen, autor, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)').bind(id, ia, nv, q.tipo, q.pregunta, JSON.stringify(q.criterio), etapa, lote, adelantado ? 1 : 0, menteDe(g.modelo), g.autor, ahora()).run(); filas.push(r.meta.last_row_id); }
+  const rl = await responderLote(env, ia, s, g.preguntas, tarea, olvido && adelantado), mResp = menteDe(rl.modelo), salida = [];
+  for (let i = 0; i < g.preguntas.length; i++) {
+    const q = g.preguntas[i], resp = rl.respuestas[i] || ''; let ev = evaluarCriterio(q.criterio, resp), calif = 'programa', mCal = '';
+    if (ev.pendiente) { try { const a = await calificarAbierta(env, q, resp, mResp); ev = { puntaje: a.puntaje, ok: a.puntaje >= 0.67 }; calif = 'ia'; mCal = a.mente; } catch (e) { ev = { puntaje: null, ok: false }; calif = 'pendiente'; } }
+    await env.DB.prepare('UPDATE pruebas_ap SET respuesta = ?1, puntaje = ?2, calif = ?3, mente_resp = ?4, mente_cal = ?5, recupero = ?6, hecho = ?7 WHERE id = ?8').bind(texto(resp, 2500), ev.puntaje, calif, mResp, mCal, rl.recupero == null ? null : (rl.recupero ? 1 : 0), ahora(), filas[i]).run();
+    salida.push({ tipo: q.tipo, pregunta: q.pregunta, ok: ev.ok, puntaje: ev.puntaje, calif, respuesta: texto(extraerRespuesta(resp) || resp, 200) });
+    if (ev.puntaje != null && ev.puntaje < UMBRAL.repaso) await histAp(env, id, ia, 'error', nomIA(ia) + ' falló (' + q.tipo + ', nivel ' + nv + '): ' + q.pregunta.slice(0, 160));
+  }
+  const cal = salida.filter(x => x.puntaje != null), pesos = cal.map(x => (x.calif === 'ia' ? 0.5 : 1)), sp = cal.reduce((a, x, i) => a + x.puntaje * (rl.recupero === false ? 0.5 : 1) * pesos[i], 0), sw = pesos.reduce((a, x) => a + x, 0), puntaje = sw ? sp / sw : null;
+  await histAp(env, id, ia, 'prueba', nomIA(ia) + ' · nivel ' + nv + ' · ' + (repaso || etapa === 'refuerzo' ? 'repaso ' + etapa : 'prueba') + (adelantado ? ' (adelantado a mano' + (olvido ? ', olvido simulado' : '') + ')' : '') + ' · ' + (puntaje == null ? 'sin calificar' : Math.round(puntaje * 100) + ' %') + ' · preguntas de ' + g.autor + ', respondió ' + mResp);
+  const niv = await recalcular(env, id, ia);
+  if (puntaje != null && puntaje < (repaso ? UMBRAL.repaso : nv === 1 ? UMBRAL.conocido : UMBRAL.comprendido)) await reforzarSaber(env, s, ia, salida.filter(x => x.puntaje != null && x.puntaje < UMBRAL.repaso)).catch(e => console.log('refuerzo', e.message));
+  return { id, concepto: s.concepto, ia, nivelProbado: nv, etapa, puntaje, preguntas: salida, nivel: niv.nivel, nombreNivel: NIVELES[niv.nivel], cambio: niv.nivel - niv.antes, autor: g.autor, respondio: mResp, dominadoPendiente: niv.dominadoPendiente };
+}
+
+/* Si falla: repasa SOLO lo que olvidó y vuelve a probar dentro de una hora */
+async function reforzarSaber(env, s, ia, fallos) {
+  if (!fallos.length) return;
+  const r = await pedirAp(env, SIS_AP, `CONCEPTO: ${s.concepto}\nEXPLICACIÓN: ${s.contenido}\nCITA DE LA FUENTE: ${s.cita || '(no hay)'}\nPREGUNTAS QUE FALLÓ:\n${fallos.map(f => '- ' + f.pregunta.slice(0, 200)).join('\n')}\n\nEscribe un repaso de máximo 4 frases enfocado SOLO en lo que le faltó para contestar eso. Fiel a la explicación y a la cita; no agregues datos nuevos.`, { max: 500, tarea: 'fondo' });
+  const f = await env.DB.prepare('SELECT variantes FROM saberes WHERE id = ?1').bind(s.id).first(); let vs = []; try { vs = JSON.parse((f || {}).variantes || '[]'); } catch (e) {}
+  vs.push('Repaso: ' + texto(r.texto, 700)); await env.DB.prepare('UPDATE saberes SET variantes = ?1 WHERE id = ?2').bind(JSON.stringify(vs.slice(-5)), s.id).run();
+  await env.DB.prepare("INSERT INTO repasos_ap (saber_id, ia, etapa, vence) VALUES (?1, ?2, 'refuerzo', ?3)").bind(s.id, ia, ahora() + 3600).run();
+  await histAp(env, s.id, ia, 'refuerzo', nomIA(ia) + ' repasó solo lo que falló en «' + s.concepto + '»; lo vuelvo a probar en 1 hora.');
+}
+
+/* El reloj (cada hora, minuto 30): hace UN repaso vencido, con un tope diario para no gastar los cupos gratis */
+async function tickAprendizaje(env) {
+  const dia = diaHoy(), c = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'ap_dia'").first(); let [d, n] = String((c || {}).valor || '0:0').split(':').map(Number); if (d !== dia) n = 0;
+  if (n >= 8) return 'tope diario de repasos';
+  const v = await env.DB.prepare('SELECT id, saber_id, ia, etapa FROM repasos_ap WHERE hecho IS NULL AND vence <= ?1 ORDER BY vence LIMIT 1').bind(ahora()).first(); if (!v) return 'nada vencido';
+  await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('ap_dia', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(dia + ':' + (n + 1)).run();
+  await anotarActividad(env, '🧠', nomIA(v.ia) + ' está repasando lo que estudió (' + v.etapa + ')');
+  try { const r = await evaluarSaber(env, v.saber_id, { ia: v.ia, etapa: v.etapa, tarea: 'fondo' }); await env.DB.prepare('UPDATE repasos_ap SET hecho = ?1, ok = ?2 WHERE id = ?3').bind(ahora(), r.puntaje != null && r.puntaje >= UMBRAL.repaso ? 1 : 0, v.id).run(); return 'repaso ' + v.etapa + ' de #' + v.saber_id + ': ' + (r.puntaje == null ? 'sin calificar' : Math.round(r.puntaje * 100) + ' %'); }
+  catch (e) { await histAp(env, v.saber_id, v.ia, 'aviso', 'El repaso ' + v.etapa + ' no se pudo hacer ahora (' + texto(e.message, 120) + '); se reintenta.'); return 'falló: ' + e.message; }
+}
+
+/* XIOM.IA y Luz explican lo mismo; una tercera mente compara con la fuente. Esto NO cambia los niveles de nadie. */
+async function compararExplicaciones(env, id) {
+  const s = await env.DB.prepare('SELECT * FROM saberes WHERE id = ?1').bind(id).first(); if (!s) throw new Error('No existe ese conocimiento.');
+  const mem = await memoriaDeLuz(env, s.concepto).catch(() => ({ recuerdos: [] })), lib = await recuperarSaberes(env, s.concepto);
+  const q = `Explica con tus propias palabras, en 3 o 4 frases: «${s.concepto}». Si no lo sabes, dilo.`;
+  const [a, b] = await Promise.all([
+    pedirAp(env, 'Eres XIOM.IA. Respondes con tu biblioteca y razonamiento; no inventes.\nTU BIBLIOTECA:\n' + (lib.map(x => '- ' + x.concepto + ': ' + x.contenido).join('\n') || '(vacía)'), q, { max: 500, tarea: 'fondo' }),
+    pedirAp(env, 'Eres Luz, la maestra de XIOM.IA. Respondes con tu memoria y conocimiento; no inventes.\nTU MEMORIA:\n' + verRecuerdosLuz(mem.recuerdos || []), q, { max: 500, tarea: 'fondo', mente: 'gemini' })]);
+  const solo = MENTES_GRATIS.filter(m => m !== menteDe(a.modelo) && m !== menteDe(b.modelo));
+  const j = await pedirAp(env, 'Eres un revisor imparcial. Solo JSON.', `FUENTE ORIGINAL (cita literal): ${s.cita || '(no hay)'}\nRESUMEN GUARDADO: ${s.contenido}\n\nEXPLICACIÓN A (XIOM.IA): ${a.texto}\n\nEXPLICACIÓN B (Luz): ${b.texto}\n\nCompara cada una con la fuente. JSON: {"a":{"correcta":true|false,"errores":["…"]},"b":{"correcta":true|false,"errores":["…"]},"contradicciones":["…"],"preguntas_nuevas":["…"]}`, { max: 700, tarea: 'fondo', solo: solo.length ? solo : null });
+  const rv = jsonDe(j.texto) || {};
+  await histAp(env, id, 'xiom', 'explicacion', 'Explicó (' + menteDe(a.modelo) + '): ' + a.texto);
+  await histAp(env, id, 'luz', 'explicacion', 'Explicó (' + menteDe(b.modelo) + '): ' + b.texto);
+  await histAp(env, id, '', 'comparacion', 'Revisó ' + menteDe(j.modelo) + ' contra la cita de la fuente. XIOM.IA ' + (rv.a && rv.a.correcta ? 'correcta' : 'con errores') + ', Luz ' + (rv.b && rv.b.correcta ? 'correcta' : 'con errores') + (rv.contradicciones && rv.contradicciones.length ? '. Contradicciones: ' + rv.contradicciones.join('; ') : '. Sin contradicciones.'));
+  return { id, concepto: s.concepto, xiom: { mente: menteDe(a.modelo), texto: a.texto, ...(rv.a || {}) }, luz: { mente: menteDe(b.modelo), texto: b.texto, ...(rv.b || {}) }, revisor: menteDe(j.modelo), contradicciones: rv.contradicciones || [], preguntasNuevas: rv.preguntas_nuevas || [] };
+}
+
+/* ---------- El panel: todo sale de la base, nada inventado ---------- */
+async function panelAp(env) {
+  const q = async (sql, ...p) => (await env.DB.prepare(sql).bind(...p).all()).results || [], t = ahora();
+  const [saberes, niveles, lotes, pend, olv, errC, errT, evo, hist, saltos] = await Promise.all([
+    q("SELECT s.id, s.tema, s.concepto, s.estado, s.confianza, s.fuente, s.estudiado, s.evaluado, s.disputa, (SELECT nivel FROM saber_ia WHERE saber_id = s.id AND ia = 'xiom') nx, (SELECT nivel FROM saber_ia WHERE saber_id = s.id AND ia = 'luz') nl FROM saberes s ORDER BY s.id DESC LIMIT 300"),
+    q('SELECT ia, nivel, olvidado, dom_pend, COUNT(*) n FROM saber_ia GROUP BY ia, nivel, olvidado, dom_pend'),
+    q("SELECT ia, lote, nivel, etapa, adelantado, MIN(creado) t, SUM(puntaje * (CASE WHEN recupero = 0 THEN 0.5 ELSE 1 END) * (CASE WHEN calif = 'ia' THEN 0.5 ELSE 1 END)) sp, SUM(CASE WHEN calif = 'ia' THEN 0.5 ELSE 1 END) sw, SUM(CASE WHEN puntaje < 0.6 THEN 1 ELSE 0 END) fallos FROM pruebas_ap WHERE puntaje IS NOT NULL GROUP BY ia, lote ORDER BY MIN(creado) DESC LIMIT 600"),
+    q('SELECT r.id, r.saber_id, r.ia, r.etapa, r.vence, s.concepto FROM repasos_ap r JOIN saberes s ON s.id = r.saber_id WHERE r.hecho IS NULL ORDER BY r.vence LIMIT 40'),
+    q('SELECT si.saber_id id, si.ia, s.concepto FROM saber_ia si JOIN saberes s ON s.id = si.saber_id WHERE si.olvidado = 1'),
+    q('SELECT si.saber_id id, si.ia, s.concepto, si.errores FROM saber_ia si JOIN saberes s ON s.id = si.saber_id WHERE si.errores > 0 ORDER BY si.errores DESC LIMIT 8'),
+    q('SELECT tipo, COUNT(*) fallos FROM pruebas_ap WHERE puntaje < 0.6 GROUP BY tipo ORDER BY fallos DESC'),
+    q('SELECT ia, CAST(creado / 86400 AS INTEGER) dia, COUNT(*) preguntas, ROUND(AVG(puntaje), 3) media FROM pruebas_ap WHERE puntaje IS NOT NULL GROUP BY ia, dia ORDER BY dia DESC LIMIT 60'),
+    q('SELECT h.id, h.saber_id, h.ia, h.evento, h.detalle, h.creado, s.concepto FROM historial_ap h LEFT JOIN saberes s ON s.id = h.saber_id ORDER BY h.id DESC LIMIT 40'),
+    q("SELECT COUNT(*) n FROM historial_ap WHERE evento = 'salto'")]);
+  const porIA = {};
+  for (const ia of IAS) {
+    const L = lotes.filter(l => l.ia === ia).map(l => ({ ...l, puntaje: l.sw ? l.sp / l.sw : null })), n = niveles.filter(x => x.ia === ia);
+    const cont = k => n.filter(x => x.nivel === k).reduce((a, x) => a + x.n, 0), umb = l => (l.nivel === 1 ? UMBRAL.conocido : l.nivel === 2 ? UMBRAL.comprendido : UMBRAL.practica);
+    const rep = L.filter(l => ETAPAS.some(e => e.id === l.etapa)), norm = L.filter(l => !ETAPAS.some(e => e.id === l.etapa));
+    porIA[ia] = { nombre: nomIA(ia), evaluados: n.reduce((a, x) => a + x.n, 0), niveles: { estudiado: cont(0), conocido: cont(1), comprendido: cont(2), dominado: cont(3) }, dominadoPendiente: n.filter(x => x.dom_pend).reduce((a, x) => a + x.n, 0), olvidados: n.filter(x => x.olvidado).reduce((a, x) => a + x.n, 0),
+      puntuaciones: puntuaciones(L), pruebas: L.length, aprobadas: norm.filter(l => l.puntaje >= umb(l)).length + rep.filter(l => l.puntaje >= UMBRAL.repaso).length };
+  }
+  return { ahora: t, total: saberes.length, estados: { estudiado: saberes.filter(x => x.estado === 'estudiado').length, verificado: saberes.filter(x => x.estado === 'verificado').length, disputa: saberes.filter(x => x.estado === 'disputa').length },
+    ias: porIA, saberes, pendientes: pend.map(p => ({ ...p, vencido: p.vence <= t })), olvidados: olv, errores: { porConcepto: errC, porTipo: errT }, evolucion: evo.reverse(), historial: hist, saltos: (saltos[0] || {}).n || 0, umbrales: UMBRAL, etapas: ETAPAS };
+}
+async function detalleAp(env, id) {
+  const q = async (sql, ...p) => (await env.DB.prepare(sql).bind(...p).all()).results || [];
+  const s = await env.DB.prepare('SELECT id, tema, concepto, contenido, cita, fuente, version, estado, confianza, estudiado, evaluado, variantes, disputa FROM saberes WHERE id = ?1').bind(id).first(); if (!s) throw new Error('No existe ese conocimiento.');
+  const [ias, pruebas, repasos, hist] = await Promise.all([q('SELECT ia, nivel, practica_ok, intentos, errores, olvidado, dom_pend FROM saber_ia WHERE saber_id = ?1', id),
+    q('SELECT id, ia, nivel, tipo, pregunta, respuesta, puntaje, calif, mente_gen, mente_resp, mente_cal, autor, etapa, adelantado, lote, creado FROM pruebas_ap WHERE saber_id = ?1 ORDER BY id DESC LIMIT 40', id),
+    q('SELECT ia, etapa, vence, hecho, ok FROM repasos_ap WHERE saber_id = ?1 ORDER BY vence', id), q('SELECT ia, evento, detalle, creado FROM historial_ap WHERE saber_id = ?1 ORDER BY id DESC LIMIT 30', id)]);
+  let variantes = []; try { variantes = JSON.parse(s.variantes || '[]'); } catch (e) {}
+  return { ...s, variantes, ias, pruebas, repasos, historial: hist };
+}
+async function borrarSaber(env, id) {
+  await env.DB.batch(['pruebas_ap', 'repasos_ap', 'historial_ap', 'saber_ia'].map(tb => env.DB.prepare(`DELETE FROM ${tb} WHERE saber_id = ?1`).bind(id)).concat([env.DB.prepare("DELETE FROM memorias WHERE fuente = ?1").bind('biblioteca:' + id), env.DB.prepare('DELETE FROM saberes WHERE id = ?1').bind(id)]));
+}
+
+async function aprendizajeRutas(url, req, env, h) {
+  const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {}, p = url.pathname;
+  try {
+    if (p === '/aprendizaje/panel' && req.method === 'GET') return json(await panelAp(env), 200, h);
+    if (p === '/aprendizaje/estudiar' && req.method === 'POST') return json(await estudiarTema(env, b), 200, h);
+    if (p === '/aprendizaje/evaluar' && req.method === 'POST') return json(await evaluarSaber(env, +b.id, { ia: texto(b.ia || 'xiom', 10), nivel: +b.nivel || 0, autor: texto(b.autor || '', 10) }), 200, h);
+    if (p === '/aprendizaje/repasar' && req.method === 'POST') {
+      if (b.id && b.etapa) { if (![...ETAPAS.map(e => e.id), 'refuerzo'].includes(b.etapa)) throw new Error('Etapa inválida.'); return json(await evaluarSaber(env, +b.id, { ia: texto(b.ia || 'xiom', 10), etapa: b.etapa, adelantado: 1, olvido: !!b.simulaOlvido }), 200, h); }
+      return json({ resultado: await tickAprendizaje(env) }, 200, h);
+    }
+    if (p === '/aprendizaje/comparar' && req.method === 'POST') return json(await compararExplicaciones(env, +b.id), 200, h);
+    const m = p.match(/^\/aprendizaje\/saber\/(\d+)$/);
+    if (m && req.method === 'GET') return json(await detalleAp(env, +m[1]), 200, h);
+    if (m && req.method === 'DELETE') { await borrarSaber(env, +m[1]); return json({ ok: true }, 200, h); }
+    return json({ error: 'No existe esa ruta.' }, 404, h);
+  } catch (e) { return json({ error: e.message }, 400, h); }
+}
+
 /* ---------- 4 y 5. El examen: se corrige con programa, y se mide cada mente ---------- */
 const MENTES_GRATIS = ['groq', 'cerebras', 'gemini', 'zai', 'openrouter'];
 function mentesExamen(env) { const ps = proveedores(env); return [...MENTES_GRATIS.filter(k => ps[k] && ps[k].modelos.length), ...(cloudflareSinCupo === diaUTC() ? [] : ['cloudflare'])]; }
@@ -1176,8 +1470,11 @@ Matías tiene Visual Studio Code en su laptop. Si te dice «entra a Visual Studi
 3. AL FINAL un ${F}comando:CARPETA${F} que abre la carpeta en VS Code (así funciona, ya lo probé; -r reutiliza la ventana y -g abre ese archivo):
 & "$env:LOCALAPPDATA\\Programs\\Microsoft VS Code\\bin\\code.cmd" -r . -g index.html; Start-Sleep 3; (New-Object -ComObject WScript.Shell).AppActivate("Visual Studio Code") | Out-Null
 (la última parte trae la ventana al frente, para que Matías la vea aunque esté en otra cosa). Ábrelo DESPUÉS de crear los archivos, para que ya estén cuando se abra.
-4. COMPRUEBA TU TRABAJO antes de decir que terminaste: ejecuta el programa o revísalo (node archivo.js, node --check archivo.js, python archivo.py, python -m py_compile archivo.py, cargo check), lee lo que sale en RESULTADOS y corrige los errores hasta que funcione. Una página web: ábrela con Start-Process index.html y mírala con ${F}pantalla:${F}. Que quede profesional: usa tus habilidades de diseño (frontend-design, diseno-*, accesibilidad), que se vea bien en el teléfono, y mejora cada proyecto respecto al anterior.
-LENGUAJES: puedes ESCRIBIR código en cualquier lenguaje. Lo que esta laptop puede EJECUTAR hoy: JavaScript (node, npm, npx), Python (python), Rust (cargo con su ruta completa, arriba), PowerShell, Perl (C:\\Program Files\\Git\\usr\\bin\\perl.exe), Git y GitHub (git, gh). SQL se prueba con el módulo sqlite3 de Python; TypeScript con npx --yes tsx archivo.ts (baja un paquete chico). NO están instalados Java, Go, C/C++, C#/.NET, PHP ni Ruby: antes de ejecutar uno, comprueba con Get-Command nombre -ErrorAction SilentlyContinue. Si falta, escribe el código igual (Matías lo lee y edita en VS Code), dile con honestidad que aquí no se puede ejecutar todavía y NO lo instales por tu cuenta: su internet es muy lento (unos 12 KB/s) y esos programas pesan cientos de MB; pregúntale primero qué prefiere. Tampoco instales extensiones de VS Code si no las pide. Nada de esto debe costar dinero: solo herramientas gratis.
+4. COMPRUEBA TU TRABAJO antes de decir que terminaste: ejecuta el programa o revísalo (node archivo.js, node --check archivo.js, python archivo.py, python -m py_compile archivo.py, cargo check), lee lo que sale en RESULTADOS y corrige los errores hasta que funcione. Una página web: ábrela con Invoke-Item index.html (NO uses Start-Process: pide permiso en una ventana) y mírala con ${F}pantalla:${F}. Que quede profesional: usa tus habilidades de diseño (frontend-design, diseno-*, accesibilidad), que se vea bien en el teléfono, y mejora cada proyecto respecto al anterior.
+LENGUAJES: puedes ESCRIBIR código en cualquier lenguaje. Lo que esta laptop puede EJECUTAR hoy (todo probado): JavaScript (node, npm, npx), Python (python), Rust (cargo con su ruta completa, arriba), PowerShell, Perl (C:\\Program Files\\Git\\usr\\bin\\perl.exe), Git y GitHub (git, gh) y, con las Build Tools de Visual Studio 2026, C++, C y C#. Cómo compilar y correr, en la carpeta del proyecto y en UN solo comando:
+- C o C++: $vc = 'C:\\Program Files (x86)\\Microsoft Visual Studio\\18\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat'; cmd /c ('"' + $vc + '" >nul 2>&1 && set') | ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { Set-Item ('env:' + $Matches[1]) $Matches[2] } }; cl /nologo /EHsc programa.cpp /Fe:programa.exe; .\\programa.exe   (para C usa programa.c)
+- C#: & 'C:\\Program Files (x86)\\Microsoft Visual Studio\\18\\BuildTools\\MSBuild\\Current\\Bin\\Roslyn\\csc.exe' /nologo /out:programa.exe programa.cs; .\\programa.exe   (C# de consola; NO hay SDK de dotnet, así que no uses «dotnet new» ni proyectos .csproj modernos).
+SQL se prueba con el módulo sqlite3 de Python; TypeScript con npx --yes tsx archivo.ts (baja un paquete chico). NO están instalados Java, Go, PHP, Ruby ni Lua: antes de ejecutar uno, comprueba con Get-Command nombre -ErrorAction SilentlyContinue. Si falta, escribe el código igual (Matías lo lee y edita en VS Code), dile con honestidad que aquí no se puede ejecutar todavía y NO lo instales por tu cuenta: su internet es muy lento (unos 12 KB/s) y esos programas pesan cientos de MB; pregúntale primero qué prefiere. Tampoco instales extensiones de VS Code si no las pide. Para que Matías pueda correr el proyecto con F5 o Ctrl+Shift+B desde VS Code, puedes crear también la carpeta .vscode con tasks.json (y launch.json si hace falta) usando los mismos comandos. Nada de esto debe costar dinero: solo herramientas gratis.
 `;
   t += `
 CORREO, CALENDARIO, DRIVE, YOUTUBE, NOTEBOOKLM, CLIMA Y NOTICIAS (funcionan en la laptop y en el teléfono)
@@ -2271,6 +2568,7 @@ async function rutas(req, env, ctx) {
   const borrarHab = url.pathname.match(/^\/habilidades\/([a-z0-9-]+)$/);
   if (borrarHab && req.method === 'DELETE') { const r = await env.DB.prepare('DELETE FROM habilidades WHERE nombre = ?1').bind(borrarHab[1]).run(); return json({ borrado: r.meta.changes }, 200, h); }
   if (url.pathname.startsWith('/examen')) return examenes(url, req, env, h);
+  if (url.pathname.startsWith('/aprendizaje')) return aprendizajeRutas(url, req, env, h);
   if (url.pathname === '/reglas' || /^\/reglas\/\d+$/.test(url.pathname)) return reglas(url, req, env, h);
   if (url.pathname === '/razonar' && req.method === 'POST') {
     const b = await req.json().catch(() => ({})), q = texto(b.pregunta, 4000); if (!q) return json({ error: '¿Qué pregunta razono?' }, 400, h);
@@ -2326,6 +2624,7 @@ export default {
   async scheduled(evento, env, ctx) {
     /* El reloj suena cada minuto. Las tareas programadas y el estudio diario siguen una vez por hora (en el minuto 0) */
     const cuando = new Date(evento.scheduledTime), enPunto = cuando.getUTCMinutes() === 0;
+    if (cuando.getUTCMinutes() === 30) ctx.waitUntil(tickAprendizaje(env).then(r => console.log('aprendizaje', r), e => console.log('aprendizaje falló', e.message)));
     ctx.waitUntil(rellenarVectores(env).then(n => n && console.log('vectores', n), e => console.log('vectores falló', e.message)));
     if (enPunto) ctx.waitUntil(hacerTareas(env).then(n => n && console.log('tareas', n), e => console.log('tareas falló', e.message)));
     /* Cada hora: un rato con Luz (él decide si conversan o estudian), mientras a Gemini le quede más de la reserva para Matías */

@@ -1,12 +1,24 @@
 {
-  "version": "3.32.3",
-  "nombre": "Programar en VS Code",
+  "version": "3.33",
+  "nombre": "Centro de Evaluación del Aprendizaje",
   "fecha": "2026-12-21",
   "novedades": [
-    "XIOM.IA sabe abrir Visual Studio Code en la laptop, crear una carpeta, escribir los archivos en cualquier lenguaje, abrirlos en VS Code y comprobar que funcionan. También desde el teléfono: el pedido queda encargado y la laptop lo hace sola cuando está prendida con XIOM.IA abierto.",
-    "Sabe qué lenguajes puede ejecutar esta laptop (JavaScript, Python, Rust, PowerShell, Perl) y cuáles no (Java, Go, C/C++, C#, PHP, Ruby): si falta uno, lo dice y pregunta antes de instalar."
+    "Nuevo Centro de Evaluación (/aprendizaje o menú): qué estudió XIOM.IA, qué conoce, qué comprende y qué domina, con datos reales de pruebas guardadas. Si no hay pruebas, lo dice en vez de inventar cifras.",
+    "/estudiar <tema> estudia una fuente real y guarda cada concepto con su cita. Antes de estudiar compara con su biblioteca (por significado y por nombre): no repite lo que ya comprende, refuerza lo flojo y marca como disputa lo que contradice a lo que ya sabe.",
+    "Tres niveles con reglas fijas: conocido (recupera el concepto), comprendido (dos pruebas distintas con preguntas nuevas) y dominado (dos prácticas más un repaso real de 7 días). Las corrige un programa; solo las preguntas abiertas las califica otra mente, con menos peso. Los repasos adelantados a mano no cuentan como retención.",
+    "Repasos a las 24 h, 7 días y 30 días, con detección de olvido (baja de nivel y refuerza solo lo fallado). Luz tiene su propia hoja, sin acceso a la biblioteca de XIOM.IA. Pueden comparar explicaciones sin que nadie apruebe a nadie.",
+    "XIOM.IA también compila y ejecuta C, C++ y C# con las herramientas de Visual Studio de la laptop, y abre páginas con Invoke-Item (no pide permiso)."
   ],
   "historial": [
+    {
+      "version": "3.32.3",
+      "nombre": "Programar en VS Code",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "XIOM.IA sabe abrir Visual Studio Code en la laptop, crear una carpeta, escribir los archivos en cualquier lenguaje, abrirlos en VS Code y comprobar que funcionan. También desde el teléfono: el pedido queda encargado y la laptop lo hace sola cuando está prendida con XIOM.IA abierto.",
+        "Sabe qué lenguajes puede ejecutar esta laptop (JavaScript, Python, Rust, PowerShell, Perl) y cuáles no (Java, Go, C/C++, C#, PHP, Ruby): si falta uno, lo dice y pregunta antes de instalar."
+      ]
+    },
     {
       "version": "3.32.2",
       "nombre": "Chat pulido",

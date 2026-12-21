@@ -326,6 +326,36 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
     #bajar, .compositor, .ideas button { transition: none; }
   }
 </style>
+<style id="centro-css">
+  /* Centro de evaluación del aprendizaje */
+  #centro { position: fixed; inset: 0; z-index: 60; background: var(--fondo); display: none; flex-direction: column; }
+  #centro.abierto { display: flex; animation: aparece .25s var(--curva); }
+  .c-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top)); border-bottom: 1px solid var(--linea); color: var(--blanco); font-weight: 600; }
+  .c-cuerpo { flex: 1; overflow-y: auto; padding: 18px max(14px, calc((100% - 1000px) / 2)) calc(48px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+  .c-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 18px; }
+  .c-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; margin: 0 0 6px; }
+  .c-tarjeta { background: var(--panel); border: 1px solid var(--linea); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
+  .c-tarjeta h4 { margin: 0 0 10px; color: var(--blanco); font-size: 15px; } .c-tarjeta h5 { margin: 14px 0 4px; color: var(--gris); font: 600 11.5px var(--ui); letter-spacing: .07em; text-transform: uppercase; }
+  .c-tarjeta .num { font: 600 26px/1.1 var(--ui); color: var(--blanco); font-variant-numeric: tabular-nums; } .c-tarjeta small { color: var(--gris); display: block; font-size: 12.5px; margin-top: 2px; }
+  .c-tarjeta p { margin: 0 0 8px; } .c-tarjeta blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--verde); color: var(--gris); font: 14.5px/1.55 var(--lectura); }
+  .c-t { font: 600 12px var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--gris); margin: 22px 0 8px; } .c-h2 { font: 600 22px/1.3 var(--ui); color: var(--blanco); margin: 6px 0; }
+  .c-barra { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: #222; gap: 2px; } .c-barra i { display: block; min-width: 4px; } .c-barra.vacia { background: repeating-linear-gradient(45deg, #1d1d1d, #1d1d1d 6px, #222 6px, #222 12px); }
+  .c-leyenda { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0; font-size: 12.5px; color: var(--gris); } .c-leyenda span { display: inline-flex; align-items: center; gap: 6px; } .c-leyenda i, .c-niv i, .pt { display: inline-block; width: 9px; height: 9px; border-radius: 50%; } .pt { margin-right: 6px; } .c-leyenda b { color: var(--blanco); font-variant-numeric: tabular-nums; }
+  .c-fila { display: grid; grid-template-columns: 96px 1fr 70px; gap: 10px; align-items: center; margin: 7px 0; font-size: 13.5px; } .c-medidor { height: 8px; border-radius: 4px; background: #222; overflow: hidden; } .c-medidor i { display: block; height: 100%; background: var(--verde); border-radius: 4px; transition: width .8s var(--curva); } .c-v { text-align: right; font-variant-numeric: tabular-nums; color: var(--blanco); font-weight: 500; }
+  .nd { color: var(--gris); font-weight: 400; font-size: 12px; } .c-pie { color: var(--gris); font-size: 12.5px; line-height: 1.5; margin: 8px 0 0; } .c-reglas { margin-top: 26px; } .c-nota { color: var(--gris); margin: 4px 0; } .c-nota.err, .rojo { color: var(--rojo); }
+  .c-aviso { background: #1d1a12; border: 1px solid #3a3320; color: var(--amarillo); border-radius: 10px; padding: 8px 11px; font-size: 13px; margin: 8px 0 !important; } .c-aviso.rojo { background: #1c1212; border-color: #3a2222; }
+  .c-svg { width: 100%; height: auto; display: block; }
+  .c-item { padding: 8px 0; border-bottom: 1px solid var(--linea); font-size: 14px; } .c-item:last-child { border-bottom: 0; } .c-item small { display: block; } .c-item:hover b { color: var(--verde); } .c-resp { color: var(--gris); font-size: 13px; }
+  .c-tabla { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .c-fila-s { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto; gap: 12px; align-items: center; text-align: left; background: var(--panel); border: 1px solid var(--linea); border-radius: 12px; color: var(--texto); padding: 10px 14px; font-size: 13.5px; transition: border-color .15s, transform .1s; }
+  .c-fila-s:hover, .c-fila-s:focus-visible { border-color: var(--verde); outline: none; } .c-fila-s:active { transform: scale(.995); } .c-n b { display: block; color: var(--blanco); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .c-n small { color: var(--gris); font-size: 12px; } .c-niv { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12.5px; } .c-conf { color: var(--gris); font-variant-numeric: tabular-nums; }
+  .ins { display: inline-block; border-radius: 999px; padding: 2px 9px; font: 600 11px var(--ui); border: 1px solid var(--linea2); color: var(--gris); vertical-align: middle; } .ins.verificado { color: var(--verde); border-color: #2c4a2c; } .ins.disputa { color: var(--rojo); border-color: #4a2c2c; } .ins.estudiado { color: var(--amarillo); border-color: #4a4128; }
+  .c-volver { background: none; border: 0; color: var(--gris); cursor: pointer; padding: 6px 0; font-size: 14px; } .c-volver:hover { color: var(--blanco); }
+  .c-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; } .c-acciones button { background: var(--panel); border: 1px solid var(--linea2); color: var(--texto); border-radius: 999px; padding: 9px 16px; font-size: 13.5px; cursor: pointer; min-height: 40px; transition: border-color .15s, color .15s; } .c-acciones button:hover:not(:disabled) { border-color: var(--verde); color: var(--blanco); } .c-acciones button:disabled { opacity: .5; cursor: progress; } .c-acciones .peligro:hover:not(:disabled) { border-color: var(--rojo); color: var(--rojo); }
+  .c-vacio p { color: var(--texto); line-height: 1.6; }
+  @media (max-width: 640px) { .c-fila-s { grid-template-columns: minmax(0, 1fr) auto; } .c-fila-s .c-niv, .c-fila-s .c-conf { grid-column: 1 / -1; } .c-fila-s .c-niv { font-size: 12px; } .c-fila { grid-template-columns: 84px 1fr 62px; } .c-rejilla { grid-template-columns: repeat(2, 1fr); } }
+  @media (prefers-reduced-motion: reduce) { #centro.abierto { animation: none; } .c-medidor i { transition: none; } }
+</style>
 </head>
 <body>
 <div id="intro" role="presentation"><svg viewBox="0 0 512 512" aria-hidden="true"><g class="trazos" fill="none" stroke="currentColor" stroke-width="28" stroke-linecap="round"><line x1="150" y1="150" x2="362" y2="362" pathLength="1"/><line x1="362" y1="150" x2="150" y2="362" pathLength="1"/></g><g class="nodos" fill="currentColor"><circle cx="150" cy="150" r="40"/><circle cx="362" cy="362" r="40"/><circle cx="362" cy="150" r="40"/><circle cx="150" cy="362" r="40"/></g><circle class="centro" cx="256" cy="256" r="44"/></svg></div>
@@ -341,6 +371,7 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 <div class="grupo">Aprender con Luz</div>
 <button type="button" data-cmd="/charlas"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 3v4M17 5h4"/></svg></span>Luz, mi maestra</button>
 <button type="button" data-cmd="/apuntes"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>Mi cuaderno de clases</button>
+<button type="button" data-cmd="/aprendizaje"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg></span>Centro de evaluación</button>
 <button type="button" data-cmd="/nivel"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 7-8.5 8.5-5-5L2 17M16 7h6v6"/></svg></span>Prueba de nivel (¿mejora XIOM.IA?)</button>
 <button type="button" data-cmd="/examen"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2M9 14l2 2 4-4"/></svg></span>Examen (¿qué tan listo es XIOM.IA?)</button>
 <button type="button" data-cmd="/reglas"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span>Reglas que aprendí de mis errores</button>
@@ -974,6 +1005,9 @@ async function repasar(callado) {
 /* ---------- Comandos ---------- */
 const AYUDA = `Comandos:
   /perceptron         un perceptrón multicapa (red neuronal) que se entrena en vivo
+  /aprendizaje        el Centro de evaluación: qué estudié, qué comprendo, qué olvidé (datos reales)
+  /estudiar <tema>    estudio una fuente real, sin repetir lo que ya sé, y me evalúo
+  /evaluar <n> [luz]  hago la prueba del siguiente nivel de un conocimiento
   /examen [piensa|mentes|facil|completo]  mido qué tan bien respondo (lo corrige un programa)
   /piensa <pregunta>  la resuelvo dos veces y un revisor verifica (más lento, se equivoca menos)
   /memoria [limpiar]  mi memoria: busco por significado y limpio repetidos (tú confirmas)
@@ -1052,6 +1086,89 @@ async function leerArchivos(archivos) {
 }
 const inArch = $('#archivos');
 inArch.addEventListener('change', () => { const f = inArch.files; if (f && f.length) leerArchivos(f); inArch.value = ''; inArch.removeAttribute('webkitdirectory'); caja.focus(); });
+
+/* ---------- Centro de evaluación del aprendizaje (todo sale de pruebas guardadas en el servidor) ---------- */
+const NIVN = ['estudiado', 'conocido', 'comprendido', 'dominado'], COLN = ['#5f5f5f', '#7fb2e5', '#e5c07b', '#7fbf7f'];
+const cuando = s => { const d = s - Math.floor(Date.now() / 1000), a = Math.abs(d), t = a < 3600 ? Math.max(1, Math.round(a / 60)) + ' min' : a < 172800 ? Math.round(a / 3600) + ' h' : Math.round(a / 86400) + ' días'; return d <= 0 ? 'vencido hace ' + t : 'en ' + t; };
+const fechaCorta = s => new Date(s * 1000).toLocaleDateString('es', { day: 'numeric', month: 'short' }) + ' ' + new Date(s * 1000).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+const sinDatos = '<span class="nd">sin pruebas</span>';
+const cNum = (n, t) => '<div class="c-tarjeta"><div class="num">' + n + '</div><small>' + t + '</small></div>';
+function cMedidor(v) { return v == null ? sinDatos : '<div class="c-medidor" title="' + v + ' %"><i style="width:' + v + '%"></i></div><b class="c-v">' + v + ' %</b>'; }
+function cNiveles(ia, total) {
+  const n = ia.niveles, suma = n.estudiado + n.conocido + n.comprendido + n.dominado;
+  const barra = suma ? '<div class="c-barra">' + NIVN.map((k, i) => n[k] ? '<i style="flex:' + n[k] + ';background:' + COLN[i] + '" title="' + k + ': ' + n[k] + '"></i>' : '').join('') + '</div>' : '<div class="c-barra vacia"></div>';
+  const leyenda = NIVN.map((k, i) => '<span><i style="background:' + COLN[i] + '"></i>' + k + ' <b>' + n[k] + '</b></span>').join('');
+  const P = ia.puntuaciones, cat = [['Precisión', P.precision], ['Comprensión', P.comprension], ['Aplicación', P.aplicacion], ['Retención', P.retencion]];
+  return '<div class="c-tarjeta"><h4>' + esc(ia.nombre) + '</h4>' + barra + '<div class="c-leyenda">' + leyenda + '</div>'
+    + (ia.dominadoPendiente ? '<p class="c-aviso">⏳ ' + ia.dominadoPendiente + ' con la práctica aprobada, a la espera del repaso real de 7 días para ser «dominado».</p>' : '')
+    + (ia.olvidados ? '<p class="c-aviso rojo">⚠ ' + ia.olvidados + ' conocimiento(s) que olvidó en un repaso.</p>' : '')
+    + cat.map(([k, v]) => '<div class="c-fila"><span>' + k + '</span><div>' + (v == null ? '' : '<div class="c-medidor"><i style="width:' + v + '%"></i></div>') + '</div><b class="c-v">' + (v == null ? sinDatos : v + ' %') + '</b></div>').join('')
+    + '<p class="c-pie">' + P.intentos + ' prueba(s) · ' + P.errores + ' pregunta(s) fallada(s) · ' + (ia.pruebas ? Math.round(100 * ia.aprobadas / ia.pruebas) + ' % de pruebas aprobadas' : 'sin pruebas todavía') + '</p></div>';
+}
+function cGrafico(evo) {
+  const dias = [...new Set(evo.map(e => e.dia))].sort((a, b) => a - b);
+  if (dias.length < 2) return '<p class="c-nota">' + (evo.length ? 'Solo hay datos de un día: la evolución aparecerá cuando haya pruebas en más días.' : 'Todavía no hay pruebas.') + '</p>';
+  const W = 640, H = 190, L = 34, B = 24, x = d => L + (W - L - 10) * (dias.indexOf(d) / (dias.length - 1)), y = v => 10 + (H - B - 10) * (1 - v), col = { xiom: '#7fbf7f', luz: '#e5c07b' };
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="c-svg" role="img" aria-label="Evolución del puntaje por día">';
+  for (const v of [0, 0.5, 1]) s += '<line x1="' + L + '" x2="' + (W - 6) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#262626"/><text x="4" y="' + (y(v) + 4) + '" fill="#8a8a8a" font-size="11">' + Math.round(v * 100) + '</text>';
+  for (const ia of ['xiom', 'luz']) {
+    const pts = evo.filter(e => e.ia === ia).map(e => [x(e.dia), y(e.media), e]); if (!pts.length) continue;
+    s += '<polyline fill="none" stroke="' + col[ia] + '" stroke-width="2" points="' + pts.map(p => p[0] + ',' + p[1]).join(' ') + '"/>' + pts.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.5" fill="' + col[ia] + '"><title>' + (ia === 'luz' ? 'Luz' : 'XIOM.IA') + ': ' + Math.round(p[2].media * 100) + ' % en ' + p[2].preguntas + ' pregunta(s)</title></circle>').join('');
+  }
+  dias.forEach((d, i) => { if (dias.length <= 8 || i % Math.ceil(dias.length / 8) === 0) s += '<text x="' + x(d) + '" y="' + (H - 6) + '" fill="#8a8a8a" font-size="11" text-anchor="middle">' + new Date(d * 86400000).toLocaleDateString('es', { day: 'numeric', month: 'short' }) + '</text>'; });
+  return s + '</svg><div class="c-leyenda"><span><i style="background:#7fbf7f"></i>XIOM.IA</span><span><i style="background:#e5c07b"></i>Luz</span></div>';
+}
+const insignia = e => '<span class="ins ' + e + '">' + e + '</span>';
+function htmlCentro(p) {
+  if (!p.total) return '<div class="c-tarjeta c-vacio"><h4>Todavía no hay nada que evaluar</h4><p>XIOM.IA aún no ha estudiado ningún tema con este sistema, así que aquí no hay cifras (no invento ninguna).</p><p>Prueba con <b>/estudiar redes neuronales</b>. Estudia desde una fuente real, guarda lo aprendido, lo evalúa y lo repasa a las 24 horas, a los 7 y a los 30 días.</p></div>' + cReglas();
+  const hecho = p.ias.xiom.pruebas + p.ias.luz.pruebas, ap = p.ias.xiom.aprobadas + p.ias.luz.aprobadas;
+  let h = '<div class="c-rejilla">' + cNum(p.total, 'conocimientos estudiados') + cNum(p.estados.verificado, 'coinciden con su fuente') + cNum(p.estados.estudiado, 'estudiados, sin comprobar la cita') + cNum(p.estados.disputa, 'en disputa (se contradicen)') + cNum(hecho, 'pruebas hechas') + cNum(hecho ? Math.round(100 * ap / hecho) + ' %' : '—', 'pruebas aprobadas') + cNum(p.saltos, 'estudios repetidos evitados') + '</div>';
+  h += '<div class="c-dos">' + cNiveles(p.ias.xiom, p.total) + cNiveles(p.ias.luz, p.total) + '</div>';
+  h += '<h3 class="c-t">Evolución del aprendizaje</h3><div class="c-tarjeta">' + cGrafico(p.evolucion) + '</div>';
+  h += '<div class="c-dos"><div><h3 class="c-t">Pruebas pendientes</h3><div class="c-tarjeta">' + (p.pendientes.length ? p.pendientes.slice(0, 12).map(r => '<div class="c-item" data-saber="' + r.saber_id + '"><b>' + esc(r.concepto) + '</b><small>' + (r.ia === 'luz' ? 'Luz' : 'XIOM.IA') + ' · repaso ' + r.etapa + ' · <span class="' + (r.vencido ? 'rojo' : '') + '">' + cuando(r.vence) + '</span></small></div>').join('') : '<p class="c-nota">No hay repasos pendientes.</p>') + '</div></div>'
+    + '<div><h3 class="c-t">Olvidados y errores frecuentes</h3><div class="c-tarjeta">' + (p.olvidados.length ? p.olvidados.map(o => '<div class="c-item rojo" data-saber="' + o.id + '"><b>' + esc(o.concepto) + '</b><small>' + (o.ia === 'luz' ? 'Luz' : 'XIOM.IA') + ' lo olvidó en un repaso</small></div>').join('') : '<p class="c-nota">Nada olvidado por ahora.</p>')
+    + (p.errores.porConcepto.length ? '<h5>Más preguntas falladas</h5>' + p.errores.porConcepto.map(e => '<div class="c-item" data-saber="' + e.id + '"><b>' + esc(e.concepto) + '</b><small>' + (e.ia === 'luz' ? 'Luz' : 'XIOM.IA') + ': ' + e.errores + ' falla(s)</small></div>').join('') : '')
+    + (p.errores.porTipo.length ? '<h5>Por tipo de pregunta</h5><p class="c-pie">' + p.errores.porTipo.map(t => esc(t.tipo) + ': ' + t.fallos).join(' · ') + '</p>' : '') + '</div></div></div>';
+  h += '<h3 class="c-t">Conocimientos</h3><div class="c-tabla">' + p.saberes.map(s => '<button type="button" class="c-fila-s" data-saber="' + s.id + '"><span class="c-n"><b>' + esc(s.concepto) + '</b><small>' + esc(s.tema) + '</small></span>' + insignia(s.estado) + '<span class="c-niv" title="Nivel de XIOM.IA">' + (s.nx == null ? '' : '<i style="background:' + COLN[s.nx] + '"></i>X ' + NIVN[s.nx]) + '</span><span class="c-niv" title="Nivel de Luz">' + (s.nl == null ? '<small>Luz: sin evaluar</small>' : '<i style="background:' + COLN[s.nl] + '"></i>L ' + NIVN[s.nl]) + '</span><span class="c-conf" title="Confianza">' + Math.round(s.confianza * 100) + ' %</span></button>').join('') + '</div>';
+  h += '<h3 class="c-t">Historial</h3><div class="c-tarjeta">' + p.historial.map(e => '<div class="c-item"' + (e.saber_id ? ' data-saber="' + e.saber_id + '"' : '') + '><small>' + fechaCorta(e.creado) + ' · ' + esc(e.evento) + '</small>' + esc(e.detalle) + '</div>').join('') + '</div>';
+  return h + cReglas();
+}
+const cReglas = () => '<p class="c-pie c-reglas">Cómo se decide: <b>conocido</b> = recupera el concepto de su biblioteca (80 %). <b>Comprendido</b> = dos pruebas distintas con preguntas nuevas (70 %). <b>Dominado</b> = dos prácticas aprobadas y un repaso real de 7 días. Se corrige con un programa; solo las preguntas abiertas las califica otra mente, con menos peso. «Coincide con su fuente» no significa que la fuente sea verdad.</p>';
+function enlazarCentro(ov) { ov.querySelectorAll('[data-saber]').forEach(b => { b.style.cursor = 'pointer'; b.onclick = () => verSaber(+b.dataset.saber); }); }
+function cerrarCentro() { const ov = document.getElementById('centro'); if (ov) ov.classList.remove('abierto'); }
+async function verSaber(id) {
+  const ov = document.getElementById('centro'), cu = ov.querySelector('.c-cuerpo'); cu.innerHTML = '<p class="c-nota">Cargando…</p>';
+  try {
+    const d = await apiJson('/aprendizaje/saber/' + id), hoja = ia => d.ias.find(x => x.ia === ia);
+    const hojaH = (ia, n) => { const x = hoja(ia); return '<div class="c-tarjeta"><h4>' + n + '</h4>' + (x ? '<p><i class="pt" style="background:' + COLN[x.nivel] + '"></i><b>' + NIVN[x.nivel] + '</b>' + (x.dom_pend ? ' · práctica aprobada, falta el repaso de 7 días' : '') + (x.olvidado ? ' · <span class="rojo">olvidó parte</span>' : '') + '</p><p class="c-pie">' + x.intentos + ' prueba(s) · ' + x.errores + ' falla(s)</p>' : '<p class="c-nota">Sin evaluar todavía.</p>') + '</div>'; };
+    cu.innerHTML = '<button type="button" class="c-volver" id="cVolver">← Volver al panel</button><h2 class="c-h2">' + esc(d.concepto) + ' ' + insignia(d.estado) + '</h2><p class="c-pie">Tema: ' + esc(d.tema) + ' · estudiado el ' + fechaCorta(d.estudiado) + ' · confianza ' + Math.round(d.confianza * 100) + ' % · versión ' + d.version + '</p>'
+      + '<div class="c-tarjeta"><p>' + esc(d.contenido) + '</p>' + (d.cita ? '<blockquote>«' + esc(d.cita) + '»</blockquote>' : '') + '<p class="c-pie">Fuente: ' + (/^https?:/.test(d.fuente) ? '<a href="' + esc(d.fuente) + '" target="_blank" rel="noopener">' + esc(d.fuente) + '</a>' : esc(d.fuente)) + '</p>'
+      + (d.disputa ? '<p class="c-aviso rojo">⚠ ' + esc(d.disputa) + '</p>' : '') + (d.variantes.length ? '<h5>Otras explicaciones y repasos</h5>' + d.variantes.map(v => '<p class="c-pie">• ' + esc(v) + '</p>').join('') : '') + '</div>'
+      + '<div class="c-dos">' + hojaH('xiom', 'XIOM.IA') + hojaH('luz', 'Luz') + '</div>'
+      + '<div class="c-acciones"><button type="button" data-a="xiom">Evaluar a XIOM.IA</button><button type="button" data-a="luz">Evaluar a Luz</button><button type="button" data-a="comparar">Comparar sus explicaciones</button><button type="button" data-a="borrar" class="peligro">Borrar</button></div><p class="c-nota" id="cEstado"></p>'
+      + '<h3 class="c-t">Repasos</h3><div class="c-tarjeta">' + (d.repasos.length ? d.repasos.map(r => '<div class="c-item"><small>' + (r.ia === 'luz' ? 'Luz' : 'XIOM.IA') + ' · ' + r.etapa + '</small>' + (r.hecho ? (r.ok ? '✓ aprobado' : '✗ fallado') + ' (' + fechaCorta(r.hecho) + ')' : cuando(r.vence)) + '</div>').join('') : '<p class="c-nota">Sin repasos.</p>') + '</div>'
+      + '<h3 class="c-t">Pruebas</h3><div class="c-tarjeta">' + (d.pruebas.length ? d.pruebas.map(q => '<div class="c-item"><small>' + (q.ia === 'luz' ? 'Luz' : 'XIOM.IA') + ' · nivel ' + q.nivel + ' · ' + esc(q.tipo) + ' · ' + (q.etapa !== 'inicial' ? 'repaso ' + q.etapa + (q.adelantado ? ' (adelantado)' : '') + ' · ' : '') + (q.puntaje == null ? 'sin calificar' : Math.round(q.puntaje * 100) + ' % (' + (q.calif === 'ia' ? 'calificó ' + esc(q.mente_cal) : 'programa') + ')') + ' · preguntó ' + esc(q.autor || q.mente_gen) + ', respondió ' + esc(q.mente_resp) + '</small><b>' + esc(q.pregunta) + '</b><br><span class="c-resp">' + esc(q.respuesta.slice(0, 300)) + '</span></div>').join('') : '<p class="c-nota">Sin pruebas.</p>') + '</div>'
+      + '<h3 class="c-t">Historial</h3><div class="c-tarjeta">' + d.historial.map(e => '<div class="c-item"><small>' + fechaCorta(e.creado) + ' · ' + esc(e.evento) + '</small>' + esc(e.detalle) + '</div>').join('') + '</div>';
+    cu.querySelector('#cVolver').onclick = abrirCentro;
+    const est = cu.querySelector('#cEstado');
+    cu.querySelectorAll('.c-acciones button').forEach(b => b.onclick = async () => {
+      const a = b.dataset.a; if (a === 'borrar' && !confirm('¿Borrar este conocimiento y todas sus pruebas?')) return;
+      cu.querySelectorAll('.c-acciones button').forEach(x => x.disabled = true); est.textContent = 'Trabajando… (puede tardar un poco)';
+      try { if (a === 'borrar') { await apiJson('/aprendizaje/saber/' + id, null, 'DELETE'); return abrirCentro(); } if (a === 'comparar') await apiJson('/aprendizaje/comparar', { id }); else await apiJson('/aprendizaje/evaluar', { id, ia: a }); verSaber(id); }
+      catch (e) { est.textContent = mensajeError(e); cu.querySelectorAll('.c-acciones button').forEach(x => x.disabled = false); }
+    });
+  } catch (e) { cu.innerHTML = '<button type="button" class="c-volver" id="cVolver">← Volver</button><p class="c-nota err">' + esc(mensajeError(e)) + '</p>'; cu.querySelector('#cVolver').onclick = abrirCentro; }
+}
+async function abrirCentro() {
+  let ov = document.getElementById('centro');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'centro'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Centro de evaluación del aprendizaje'); document.body.appendChild(ov); document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarCentro(); }); }
+  ov.innerHTML = '<div class="c-cab"><b>Centro de evaluación del aprendizaje</b><button type="button" class="icono" id="cCerrar" aria-label="Cerrar">✕</button></div><div class="c-cuerpo"><p class="c-nota">Cargando…</p></div>';
+  ov.classList.add('abierto'); ov.querySelector('#cCerrar').onclick = cerrarCentro;
+  try { const p = await apiJson('/aprendizaje/panel'); ov.querySelector('.c-cuerpo').innerHTML = htmlCentro(p); enlazarCentro(ov); }
+  catch (e) { ov.querySelector('.c-cuerpo').innerHTML = '<p class="c-nota err">' + esc(mensajeError(e)) + '</p>'; }
+}
+const lineasPrueba = r => (r.preguntas || []).map(q => '  ' + (q.puntaje == null ? '·' : q.puntaje >= 0.99 ? '✓' : q.puntaje > 0 ? '◐' : '✗') + ' ' + q.tipo + ': ' + corto(q.pregunta, 90)).join('\n');
+const textoPrueba = r => r.concepto + ' · ' + (r.ia === 'luz' ? 'Luz' : 'XIOM.IA') + ' · nivel ' + r.nivelProbado + (r.etapa !== 'inicial' ? ' (repaso ' + r.etapa + ')' : '') + ': ' + (r.puntaje == null ? 'sin calificar' : Math.round(r.puntaje * 100) + ' %') + ' → ahora «' + r.nombreNivel + '»' + (r.cambio > 0 ? ' ⬆' : r.cambio < 0 ? ' ⬇ (olvidó parte)' : '') + (r.dominadoPendiente ? '\n  (la práctica está aprobada; para ser «dominado» falta el repaso real de 7 días)' : '') + '\n' + lineasPrueba(r);
 
 async function comando(t) {
   const [c, ...resto] = t.slice(1).split(/\s+/); const arg = t.slice(1 + c.length).trim(), cmd = c.toLowerCase();
@@ -1293,6 +1410,27 @@ async function comando(t) {
       const j = await apiJson('/reglas');
       return decir(j.reglas.length ? 'Reglas que aprendí de tus correcciones (' + j.reglas.length + '):\n' + j.reglas.map(r => '  #' + r.id + (r.general ? ' [siempre] ' : ' ') + r.regla).join('\n') + '\n\nQuitar: /reglas borrar N · Añadir una: /reglas agregar <regla>' : 'Todavía no tengo reglas. Cuando me corrijas («te equivocaste», «no era así», «recuerda que…», «nunca hagas…»), saco una regla y la sigo. También puedes escribirla: /reglas agregar <regla>', 'ok');
     } catch (e) { return decir(mensajeError(e), 'err'); }
+  }
+  if (cmd === 'aprendizaje' || cmd === 'centro' || cmd === 'evaluacion') return abrirCentro();
+  if (cmd === 'estudiar' || cmd === 'estudia') {
+    if (!arg) return decir('Dime qué estudio:\n  /estudiar redes neuronales\n  /estudiar dropout | https://enlace-a-una-pagina\nBusco una fuente real, guardo lo aprendido y lo evalúo. Si ya lo sabía, no lo estudio otra vez.');
+    const [tema, url] = arg.split('|').map(x => x.trim());
+    try {
+      ocupado = true; ponerEstado('estudiando…'); reportar('📚', 'XIOM.IA está estudiando: ' + tema.slice(0, 60));
+      const r = await apiJson('/aprendizaje/estudiar', { tema, url: url || undefined });
+      decir('📚 «' + r.tema + '» · fuente: ' + r.fuente + '\n  nuevos: ' + r.nuevos.length + (r.nuevos.length ? ' (' + r.nuevos.map(x => x.concepto).join(', ') + ')' : '') + '\n  ya los sabía (no los estudié otra vez): ' + r.saltados.length + (r.saltados.length ? ' (' + r.saltados.map(x => x.concepto).join(', ') + ')' : '') + '\n  otras explicaciones de lo mismo: ' + r.variantes.length + '\n  a reforzar: ' + r.reforzar.length + (r.disputas.length ? '\n  ⚠ en disputa (contradicen lo que sé): ' + r.disputas.map(x => x.concepto).join(', ') : ''), 'ok');
+      for (const x of [...r.nuevos.filter(n => n.estado !== 'disputa'), ...r.reforzar].slice(0, 4)) {
+        ponerEstado('evaluando «' + x.concepto + '»…');
+        try { decir(textoPrueba(await apiJson('/aprendizaje/evaluar', { id: x.id })), 'sis'); } catch (e) { decir('No pude evaluar «' + x.concepto + '»: ' + mensajeError(e), 'err'); break; }
+      }
+      decir('Mira el detalle con /aprendizaje.', 'sis');
+    } catch (e) { decir(mensajeError(e), 'err'); } finally { ocupado = false; ponerEstado(); }
+    return;
+  }
+  if (cmd === 'evaluar') {
+    const m = arg.match(/^(\d+)\s*(luz|xiom)?/i); if (!m) return decir('Uso: /evaluar <número> [luz]\nEl número lo ves en /aprendizaje. Hago la prueba del siguiente nivel.', 'err');
+    try { ocupado = true; ponerEstado('evaluando…'); decir(textoPrueba(await apiJson('/aprendizaje/evaluar', { id: +m[1], ia: (m[2] || 'xiom').toLowerCase() })), 'sis'); } catch (e) { decir(mensajeError(e), 'err'); } finally { ocupado = false; ponerEstado(); }
+    return;
   }
   if (cmd === 'hf' || cmd === 'huggingface') {
     if (!arg) return decir('Hugging Face es como GitHub, pero para machine learning: ahí se publican modelos, datasets (datos para entrenar) y Spaces (demos). Búscalos con:\n  /hf modelos sentimiento español\n  /hf datasets mnist\n  /hf spaces imágenes\n  /hf distilbert/distilbert-base-uncased   (la ficha de un modelo)\nLa búsqueda es literal y casi todo está en inglés: «/hf modelos sentiment spanish» da más resultados que en español. Solo busco y leo fichas (público y gratis); no ejecuto los modelos.');
