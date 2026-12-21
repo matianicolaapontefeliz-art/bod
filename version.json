@@ -1,12 +1,20 @@
 {
-  "version": "3.32",
-  "nombre": "XIOM.IA",
+  "version": "3.32.1",
+  "nombre": "Logo de XIOM.IA",
   "fecha": "2026-12-21",
   "novedades": [
-    "Bod ahora se llama XIOM.IA en todo lo que ves: el chat, los menús, los mensajes, los avisos, el teléfono y la documentación. Si me dices Bod, sé que hablas conmigo.",
-    "Por dentro no cambió nada: Bod.exe, la carpeta «Proyectos de Bod», el servidor, la memoria, Luz, las habilidades y todos los comandos siguen igual. El programa de la laptop mostrará el nombre nuevo cuando lo reconstruyas con construir.ps1."
+    "Logotipo nuevo: una X hecha de neuronas conectadas, con un nodo verde en el centro. Cambia el icono del teléfono, la pestaña del navegador y el programa de la laptop (cuando lo reconstruyas con construir.ps1)."
   ],
   "historial": [
+    {
+      "version": "3.32",
+      "nombre": "XIOM.IA",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "Bod ahora se llama XIOM.IA en todo lo que ves: el chat, los menús, los mensajes, los avisos, el teléfono y la documentación. Si me dices Bod, sé que hablas conmigo.",
+        "Por dentro no cambió nada: Bod.exe, la carpeta «Proyectos de Bod», el servidor, la memoria, Luz, las habilidades y todos los comandos siguen igual. El programa de la laptop mostrará el nombre nuevo cuando lo reconstruyas con construir.ps1."
+      ]
+    },
     {
       "version": "3.31.1",
       "nombre": "Solo mentes gratis",
