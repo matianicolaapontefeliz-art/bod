@@ -356,6 +356,43 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
   @media (max-width: 640px) { .c-fila-s { grid-template-columns: minmax(0, 1fr) auto; } .c-fila-s .c-niv, .c-fila-s .c-conf { grid-column: 1 / -1; } .c-fila-s .c-niv { font-size: 12px; } .c-fila { grid-template-columns: 84px 1fr 62px; } .c-rejilla { grid-template-columns: repeat(2, 1fr); } }
   @media (prefers-reduced-motion: reduce) { #centro.abierto { animation: none; } .c-medidor i { transition: none; } }
 </style>
+<style id="voz-css">
+  /* Micrófono y llamada: dos botones hermanos */
+  #micro, #llamada { width: 38px; height: 38px; }
+  #micro { background: none; color: var(--texto); }
+  #micro:hover, #micro:focus-visible { background: var(--panel2); color: var(--blanco); filter: none; }
+  #micro::before { width: 20px; height: 20px; }
+  #llamada { width: 38px; height: 38px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; font-size: 0; background: var(--verde); color: #0c0c0c; flex: none; transition: transform .1s, filter .15s, box-shadow .2s; -webkit-tap-highlight-color: transparent; }
+  #llamada::before { content: ''; width: 20px; height: 20px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4'/%3E%3C/svg%3E") center/contain no-repeat; }
+  #llamada:hover, #llamada:focus-visible { outline: none; filter: brightness(1.1); box-shadow: 0 0 0 4px rgba(61,220,132,.18); } #llamada:active { transform: scale(.94); }
+  .compositor.con-texto #llamada, .compositor.ocupado #llamada { display: none; }
+  body.en-llamada #llamada { display: none; }
+  .compositor.grabando { border-color: rgba(255,92,92,.35); }
+  .compositor.grabando .grabacion::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--rojo); flex: none; margin-left: 6px; animation: latido 1.2s ease-in-out infinite; }
+  @keyframes latido { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+  #ondas i { background: linear-gradient(to top, #2fb872, #6ff0a8); }
+  #microCancelar:hover { background: #3a2222; color: var(--rojo); } #microListo:hover { filter: brightness(1.1); }
+  /* Panel de la llamada */
+  #panelLlamada { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translate(-50%, 24px); width: min(560px, calc(100% - 24px)); z-index: 45; display: none; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; background: rgba(28,28,28,.92); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid var(--linea2); border-radius: 22px; box-shadow: 0 18px 50px rgba(0,0,0,.55); opacity: 0; transition: opacity .25s, transform .3s var(--curva); }
+  body.en-llamada #panelLlamada { display: flex; } body.en-llamada #panelLlamada.visible { opacity: 1; transform: translate(-50%, 0); }
+  .ll-orbe { position: relative; width: 54px; height: 54px; flex: none; display: grid; place-items: center; cursor: pointer; border-radius: 50%; outline: none; }
+  .ll-orbe:focus-visible { box-shadow: 0 0 0 3px rgba(61,220,132,.4); }
+  .ll-x { width: 30px; height: 30px; background: var(--verde); -webkit-mask: var(--marca) center/contain no-repeat; mask: var(--marca) center/contain no-repeat; transition: transform .15s, background .3s; z-index: 1; }
+  .ll-aro { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--verde); opacity: 0; }
+  #panelLlamada[data-e="escucha"] .ll-aro { animation: aro 2.2s ease-out infinite; } #panelLlamada[data-e="escucha"] .ll-aro + .ll-aro { animation-delay: 1.1s; }
+  #panelLlamada[data-e="habla"] .ll-aro { animation: aro 1s ease-out infinite; border-color: #6ff0a8; } #panelLlamada[data-e="habla"] .ll-aro + .ll-aro { animation-delay: .5s; }
+  #panelLlamada[data-e="piensa"] .ll-x { animation: girar 1.4s linear infinite; background: var(--amarillo); }
+  #panelLlamada[data-e="silencio"] .ll-x { background: var(--gris); }
+  #panelLlamada[data-e="oye"] .ll-x { transform: scale(calc(1 + var(--nivel, 0) * .55)); }
+  @keyframes aro { 0% { transform: scale(.7); opacity: .6; } 100% { transform: scale(1.35); opacity: 0; } } @keyframes girar { to { transform: rotate(360deg); } }
+  .ll-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .ll-texto b { color: var(--blanco); font-weight: 600; font-size: 14.5px; } .ll-texto small { color: var(--gris); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ll-voz select { max-width: 120px; background: var(--panel2); color: var(--texto); border: 1px solid var(--linea2); border-radius: 10px; padding: 7px 8px; font: 12px var(--ui); } .ll-voz select:empty { display: none; }
+  .ll-b { width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--panel2); color: var(--texto); display: grid; place-items: center; cursor: pointer; flex: none; transition: background .15s, transform .1s; } .ll-b svg { width: 20px; height: 20px; } .ll-b:hover { background: #333; color: var(--blanco); } .ll-b:active { transform: scale(.93); }
+  .ll-b .tacha { display: none; } .ll-b.activo { background: #3a2222; color: var(--rojo); } .ll-b.activo .tacha { display: block; }
+  .ll-b.colgar { background: #d94646; color: #fff; } .ll-b.colgar:hover { background: #ec5a5a; } .ll-b.colgar svg { transform: rotate(135deg); }
+  @media (max-width: 520px) { .ll-voz { display: none; } #panelLlamada { bottom: calc(88px + env(safe-area-inset-bottom)); } }
+  @media (prefers-reduced-motion: reduce) { .ll-aro, .ll-x, .compositor.grabando .grabacion::before { animation: none !important; } #panelLlamada { transition: none; } }
+</style>
 </head>
 <body>
 <div id="intro" role="presentation"><svg viewBox="0 0 512 512" aria-hidden="true"><g class="trazos" fill="none" stroke="currentColor" stroke-width="28" stroke-linecap="round"><line x1="150" y1="150" x2="362" y2="362" pathLength="1"/><line x1="362" y1="150" x2="150" y2="362" pathLength="1"/></g><g class="nodos" fill="currentColor"><circle cx="150" cy="150" r="40"/><circle cx="362" cy="362" r="40"/><circle cx="362" cy="150" r="40"/><circle cx="150" cy="362" r="40"/></g><circle class="centro" cx="256" cy="256" r="44"/></svg></div>
@@ -398,7 +435,8 @@ if (location.hostname !== 'bod.local') document.write('<link rel="manifest" href
 <div id="lista" role="log" aria-live="polite"></div>
 <div id="conectar" role="form" aria-label="Conectar este teléfono"><b>Conectar este teléfono</b><p>Escribe el código de 8 letras que te da la laptop con /telefono, o tu PIN de XIOM.IA (funciona aunque la laptop esté apagada).</p><div class="fila"><input id="codigoConexion" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH o PIN" aria-label="Código o PIN"><button type="button" id="botonConectar">Conectar</button></div><div class="msj" id="msjConexion"></div></div>
 <button type="button" id="bajar" aria-label="Ir al final"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
-<div id="pie"><div class="compositor"><textarea id="caja" rows="1" placeholder="Escríbele a XIOM.IA" autocomplete="off" spellcheck="false" aria-label="Mensaje para XIOM.IA"></textarea><div class="botones-caja"><button type="button" class="icono" id="adjuntar" aria-label="Darle archivos a XIOM.IA para que los lea" title="Darle archivos para leer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><span class="espacio"></span><button id="micro" type="button" aria-label="Hablarle a XIOM.IA con el micrófono" title="Hablar (Ctrl+M)">hablar</button><button id="enviar" type="button" aria-label="Enviar">enviar</button></div><div class="grabacion"><button type="button" id="microCancelar" aria-label="Cancelar la grabación" title="Cancelar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="ondas" aria-hidden="true"></div><span id="microTiempo">0:00</span><button type="button" id="microListo" aria-label="Listo: mandar a XIOM.IA" title="Mandar (Ctrl+M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div></div><div id="estado"><span id="estIzq"></span><span id="estDer"></span></div></div>
+<div id="pie"><div class="compositor"><textarea id="caja" rows="1" placeholder="Escríbele a XIOM.IA" autocomplete="off" spellcheck="false" aria-label="Mensaje para XIOM.IA"></textarea><div class="botones-caja"><button type="button" class="icono" id="adjuntar" aria-label="Darle archivos a XIOM.IA para que los lea" title="Darle archivos para leer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><span class="espacio"></span><button id="micro" type="button" aria-label="Dictar un mensaje con el micrófono" title="Dictar (Ctrl+M)">hablar</button><button id="llamada" type="button" aria-label="Iniciar modo llamada: hablo con XIOM.IA sin tocar nada" title="Modo llamada (Ctrl+L)">llamada</button><button id="enviar" type="button" aria-label="Enviar">enviar</button></div><div class="grabacion"><button type="button" id="microCancelar" aria-label="Cancelar la grabación" title="Cancelar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="ondas" aria-hidden="true"></div><span id="microTiempo">0:00</span><button type="button" id="microListo" aria-label="Listo: mandar a XIOM.IA" title="Mandar (Ctrl+M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div></div><div id="estado"><span id="estIzq"></span><span id="estDer"></span></div></div>
+<div id="panelLlamada" role="dialog" aria-label="Llamada con XIOM.IA" aria-live="polite"><div class="ll-orbe" id="llOrbe" role="button" tabindex="0" aria-label="Tocar para interrumpir o hablar"><span class="ll-aro"></span><span class="ll-aro"></span><span class="ll-x"></span></div><div class="ll-texto"><b id="llEstado">Llamada</b><small id="llSub"></small></div><div class="ll-voz"><select id="llVoz" aria-label="Voz de XIOM.IA"></select></div><button type="button" id="llSilencio" class="ll-b" aria-label="Silenciar mi micrófono" title="Silenciar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="tacha" d="M4 4l16 16"/></svg></button><button type="button" id="llColgar" class="ll-b colgar" aria-label="Terminar la llamada" title="Terminar (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14c5-5 13-5 18 0l-2.5 2.5-3-1.5v-2.5a11 11 0 0 0-5 0V15l-3 1.5z"/></svg></button></div>
 <input type="file" id="archivos" multiple>
 <script>
 /* Asistente Bod: el chat. Habla con su servidor (Cloudflare) que tiene el cerebro y la memoria. */
@@ -1008,6 +1046,7 @@ const AYUDA = `Comandos:
   /aprendizaje        el Centro de evaluación: qué estudié, qué comprendo, qué olvidé (datos reales)
   /estudiar <tema>    estudio una fuente real, sin repetir lo que ya sé, y me evalúo
   /evaluar <n> [luz]  hago la prueba del siguiente nivel de un conocimiento
+  /llamada            modo llamada: hablas, te escucho solo y te respondo en voz alta (Ctrl+L)
   /examen [piensa|mentes|facil|completo]  mido qué tan bien respondo (lo corrige un programa)
   /piensa <pregunta>  la resuelvo dos veces y un revisor verifica (más lento, se equivoca menos)
   /memoria [limpiar]  mi memoria: busco por significado y limpio repetidos (tú confirmas)
@@ -1411,6 +1450,7 @@ async function comando(t) {
       return decir(j.reglas.length ? 'Reglas que aprendí de tus correcciones (' + j.reglas.length + '):\n' + j.reglas.map(r => '  #' + r.id + (r.general ? ' [siempre] ' : ' ') + r.regla).join('\n') + '\n\nQuitar: /reglas borrar N · Añadir una: /reglas agregar <regla>' : 'Todavía no tengo reglas. Cuando me corrijas («te equivocaste», «no era así», «recuerda que…», «nunca hagas…»), saco una regla y la sigo. También puedes escribirla: /reglas agregar <regla>', 'ok');
     } catch (e) { return decir(mensajeError(e), 'err'); }
   }
+  if (cmd === 'llamada' || cmd === 'llama' || cmd === 'voz') return Llamada.iniciar();
   if (cmd === 'aprendizaje' || cmd === 'centro' || cmd === 'evaluacion') return abrirCentro();
   if (cmd === 'estudiar' || cmd === 'estudia') {
     if (!arg) return decir('Dime qué estudio:\n  /estudiar redes neuronales\n  /estudiar dropout | https://enlace-a-una-pagina\nBusco una fuente real, guardo lo aprendido y lo evalúo. Si ya lo sabía, no lo estudio otra vez.');
@@ -1513,7 +1553,7 @@ async function comando(t) {
 function ponerEstado(t) {
   const bt = $('#enviar'); if (bt) { bt.textContent = ocupado ? 'parar' : 'enviar'; bt.classList.toggle('parar', ocupado); bt.setAttribute('aria-label', ocupado ? 'Parar la respuesta' : 'Enviar'); const co = document.querySelector('.compositor'); if (co) co.classList.toggle('ocupado', !!ocupado); }
   const vm = $('#versionMenu'); if (vm) vm.textContent = 'XIOM.IA' + (VER.version ? ' v' + VER.version : '') + (VER.nombre ? ' · ' + VER.nombre : '');
-  const be = $('#barraEst'); if (be) be.textContent = t || ((VER.version ? 'v' + VER.version : '') + (CFG.clave ? (ES_MOVIL && laptopEstado ? (laptopEstado.prendida ? ' · 💻 laptop prendida' : ' · 💻 laptop apagada') : '') : ' · sin conectar')); $('#estIzq').textContent = t || (ocupado ? 'XIOM.IA está respondiendo… (Esc para parar)' : 'Enter envía · Shift+Enter nueva línea · Ctrl+M para hablar'); $('#estDer').textContent = 'XIOM.IA puede equivocarse: revisa lo importante.'; }
+  const be = $('#barraEst'); if (be) be.textContent = t || ((VER.version ? 'v' + VER.version : '') + (CFG.clave ? (ES_MOVIL && laptopEstado ? (laptopEstado.prendida ? ' · 💻 laptop prendida' : ' · 💻 laptop apagada') : '') : ' · sin conectar')); $('#estIzq').textContent = t || (ocupado ? 'XIOM.IA está respondiendo… (Esc para parar)' : 'Enter envía · Shift+Enter nueva línea · Ctrl+M dictar · Ctrl+L llamada'); $('#estDer').textContent = 'XIOM.IA puede equivocarse: revisa lo importante.'; }
 function ajustar() { caja.style.height = 'auto'; caja.style.height = Math.min(caja.scrollHeight, innerHeight * 0.4) + 'px'; const c = document.querySelector('.compositor'); if (c) c.classList.toggle('con-texto', !!caja.value.trim()); }
 caja.addEventListener('input', ajustar);
 if (ES_MOVIL && window.visualViewport) { /* iPhone: que el teclado no tape lo que escribes */
@@ -1595,7 +1635,127 @@ async function oirGrabacion() {
   } catch (e) { cajaComp.classList.remove('oyendo'); ponerEstado(); decir('🎤 ' + mensajeError(e), 'err'); }
   $('#microListo').disabled = $('#microCancelar').disabled = false;
 }
-botonMicro.addEventListener('click', () => { if (!grabadora && !cajaComp.classList.contains('oyendo')) empezarMicro(); });
+/* ---------- Modo llamada: hablas, XIOM.IA te escucha solo (detecta cuándo callas), responde en voz alta y vuelve a escuchar ---------- */
+const Llamada = (() => {
+  const panel = $('#panelLlamada'), est = $('#llEstado'), sub = $('#llSub'), selVoz = $('#llVoz'), orbe = $('#llOrbe');
+  let activa = false, flujo = null, ctx = null, an = null, rec = null, silenciado = false, bucle = 0, voces = [], pideCortar = false, luzPantalla = null, cancelaVad = null;
+  const sintesis = 'speechSynthesis' in window ? window.speechSynthesis : null;
+  const poner = (e, t, s) => { panel.dataset.e = e; est.textContent = t; sub.textContent = s || ''; };
+  /* La voz más natural que haya: las «Natural»/«Online» de Edge y las de Google/Apple suenan a persona; las demás, a robot */
+  const puntaje = v => { const n = v.name.toLowerCase(); let p = 0; if (/natural|neural|online/.test(n)) p += 50; if (/premium|enhanced|mejorada|siri/.test(n)) p += 40; if (/google/.test(n)) p += 30; if (/^es-(do|us|mx|419|co|ar)/i.test(v.lang)) p += 6; else if (/^es-es/i.test(v.lang)) p += 3; if (!v.localService) p += 2; return p; };
+  function cargarVoces() {
+    if (!sintesis) return; const todas = sintesis.getVoices().filter(v => /^es([-_]|$)/i.test(v.lang)); voces = todas.sort((a, b) => puntaje(b) - puntaje(a));
+    const guardada = localStorage.getItem('xiom-voz');
+    selVoz.innerHTML = voces.map(v => '<option value="' + esc(v.name) + '"' + (v.name === guardada ? ' selected' : '') + '>' + esc(v.name.replace(/^Microsoft |^Google /, '').replace(/ - .*$/, '')) + '</option>').join('');
+  }
+  if (sintesis) { cargarVoces(); sintesis.onvoiceschanged = cargarVoces; } selVoz.onchange = () => { localStorage.setItem('xiom-voz', selVoz.value); hablarTexto('Así sueno ahora. ¿Te gusta?'); };
+  const vozElegida = () => voces.find(v => v.name === (selVoz.value || localStorage.getItem('xiom-voz'))) || voces[0];
+  /* Lo que se dice en voz alta: sin código, sin enlaces, sin símbolos de formato ni emojis */
+  function paraHablar(t) {
+    let x = String(t || ''); const habiaCodigo = /```/.test(x);
+    x = x.replace(/```[\s\S]*?```/g, ' ').replace(/```[\s\S]*$/, ' ').replace(/`([^`]*)`/g, '$1').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, 'un enlace')
+      .replace(/^\s*#{1,6}\s*/gm, '').replace(/^\s*[-*•]\s+/gm, '').replace(/^\s*\d+[.)]\s+/gm, '').replace(/[*_~>|#]/g, ' ').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s*\n\s*/g, '. ').replace(/\.\s*\./g, '.').replace(/\s{2,}/g, ' ').trim();
+    if (x.length > 900) { const corte = x.slice(0, 900), k = Math.max(corte.lastIndexOf('. '), corte.lastIndexOf('? '), corte.lastIndexOf('! ')); x = (k > 300 ? corte.slice(0, k + 1) : corte) + ' El resto lo tienes en pantalla.'; }
+    else if (habiaCodigo) x += ' El código lo tienes en pantalla.';
+    return x;
+  }
+  /* Se habla por frases: Chrome corta las frases largas a los ~15 s */
+  function hablarTexto(t) {
+    return new Promise(listo => {
+      if (!sintesis || !t) return listo(); sintesis.cancel();
+      const partes = t.match(/[^.!?…]+[.!?…]*\s*/g) || [t], v = vozElegida(); let k = 0, vivo = true;
+      const siguiente = () => {
+        if (!vivo || pideCortar || k >= partes.length) { vivo = false; clearInterval(reloj); return listo(); }
+        const u = new SpeechSynthesisUtterance(partes[k++].trim()); if (!u.text) return siguiente(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'es-ES'; u.rate = 1.04; u.pitch = 1;
+        u.onend = siguiente; u.onerror = siguiente; sintesis.speak(u);
+      };
+      /* Chrome a veces se queda pausado en silencio: se empuja */
+      const reloj = setInterval(() => { if (!vivo) return clearInterval(reloj); if (sintesis.paused) sintesis.resume(); }, 4000);
+      siguiente();
+    });
+  }
+  const nivelActual = () => { const d = new Uint8Array(an.fftSize); an.getByteTimeDomainData(d); let s = 0; for (const v of d) s += (v - 128) * (v - 128); return Math.sqrt(s / d.length) / 128; };
+  /* Escucha una frase: empieza a grabar y se detiene sola cuando callas (o al tocar el orbe). Devuelve el audio o null. */
+  function escucharFrase() {
+    return new Promise(resolver => {
+      if (!activa) return resolver(null);
+      const tipo = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+      const trozos = []; rec = new MediaRecorder(flujo, tipo ? { mimeType: tipo } : undefined);
+      rec.ondataavailable = e => { if (e.data && e.data.size) trozos.push(e.data); };
+      let oyo = false, inicioVoz = 0, ultimaVoz = 0, piso = 0.012, muestras = 0, fin = false; const t0 = Date.now();
+      const cerrar = valido => { if (fin) return; fin = true; clearInterval(vad); cancelaVad = null; panel.style.removeProperty('--nivel'); rec.onstop = () => resolver(valido && trozos.length ? { blob: new Blob(trozos, { type: (rec.mimeType || 'audio/webm').split(';')[0] }), ms: Date.now() - inicioVoz } : null); try { rec.state !== 'inactive' ? rec.stop() : rec.onstop(); } catch (e) { rec.onstop(); } };
+      cancelaVad = () => cerrar(false);
+      rec.start(250); poner('escucha', 'Te escucho', 'habla cuando quieras');
+      const vad = setInterval(() => {
+        if (!activa) return cerrar(false);
+        if (silenciado) { poner('silencio', 'Micrófono silenciado', 'toca el micrófono para hablar'); return; }
+        const n = nivelActual(), ahora = Date.now(); panel.style.setProperty('--nivel', Math.min(1, n * 9).toFixed(2));
+        if (muestras < 6) { piso = Math.max(piso, Math.min(0.03, n * 1.6)); muestras++; return; }        /* aprende el ruido de fondo */
+        const umbral = Math.max(0.028, piso * 2.6);
+        if (n > umbral) { if (!oyo) { oyo = true; inicioVoz = ahora; poner('oye', 'Te escucho…', ''); } ultimaVoz = ahora; }
+        else if (oyo && ahora - ultimaVoz > 1250) cerrar(ahora - inicioVoz > 650);
+        else if (!oyo && ahora - t0 > 45000) cerrar(false);                  /* nadie habló: se reinicia el oído para no guardar minutos de silencio */
+        if (ahora - t0 > 90000) cerrar(oyo);
+      }, 90);
+    });
+  }
+  async function aTexto(a) {
+    poner('piensa', 'Entendiendo…', '');
+    const r = await fetch(CFG.servidor.replace(/\/+$/, '') + '/escuchar', { method: 'POST', headers: { Authorization: 'Bearer ' + CFG.clave, 'Content-Type': a.blob.type }, body: a.blob });
+    const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.error || 'Error ' + r.status); e.datos = j; throw e; }
+    const t = (j.texto || '').trim(); return !t || /^(gracias\.?|subtítulos.*|\.+)$/i.test(t) ? '' : t;
+  }
+  async function ciclo() {
+    let fallos = 0;
+    while (activa) {
+      try {
+        if (ocupado) { await new Promise(r => setTimeout(r, 400)); continue; }
+        const a = await escucharFrase(); if (!activa) break; if (!a) continue;
+        const dicho = await aTexto(a); if (!activa) break; if (!dicho) continue; fallos = 0;
+        if (/^(cuelga|colgar|termina la llamada|adiós|adios|hasta luego|chao)\b/i.test(dicho.replace(/[¡!.,]/g, ''))) { await hablarTexto('Hasta luego.'); break; }
+        poner('piensa', 'Pensando…', corto(dicho, 60)); pideCortar = false;
+        const respuesta = await conversar(dicho); if (!activa) break;
+        const hablado = paraHablar(respuesta);
+        if (hablado) { poner('habla', 'XIOM.IA habla', 'toca el círculo para interrumpir'); await hablarTexto(hablado); }
+      } catch (e) {
+        fallos++; const m = mensajeError(e); poner('piensa', 'No te pude entender', corto(m, 70));
+        if (e.datos && (e.datos.desconectado || e.datos.vuelve) || fallos >= 3) { decir('📞 La llamada se cortó: ' + m, 'err'); break; }
+        await new Promise(r => setTimeout(r, 1500));
+      }
+    }
+    colgar();
+  }
+  async function iniciar() {
+    if (activa) return; if (ocupado) return decir('Espera a que termine lo que estoy haciendo y vuelve a llamar.', 'err');
+    if (!navigator.mediaDevices || !window.MediaRecorder) return decir('Este aparato no me deja usar el micrófono aquí.', 'err');
+    if (!CFG.servidor || !CFG.clave) return faltaConectar();
+    try { flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch (e) { return decir(ES_MOVIL ? 'No tengo permiso para el micrófono. En el iPhone: Ajustes → Safari (o la app de XIOM.IA) → Micrófono → Permitir.' : 'No pude abrir el micrófono: ' + e.message, 'err'); }
+    ctx = new (window.AudioContext || window.webkitAudioContext)(); an = ctx.createAnalyser(); an.fftSize = 1024; ctx.createMediaStreamSource(flujo).connect(an);
+    panel.style.bottom = ($('#pie').offsetHeight + 6) + 'px'; activa = true; silenciado = false; pideCortar = false; $('#llSilencio').classList.remove('activo'); document.body.classList.add('en-llamada'); requestAnimationFrame(() => panel.classList.add('visible'));
+    try { if (navigator.wakeLock) luzPantalla = await navigator.wakeLock.request('screen'); } catch (e) {}
+    if (sintesis) { sintesis.cancel(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; sintesis.speak(u); } /* en iPhone, hablar exige un toque: este toque lo destraba */
+    poner('escucha', 'Te escucho', sintesis ? 'habla cuando quieras' : 'este aparato no sabe hablar en voz alta: solo leerás las respuestas');
+    ciclo();
+  }
+  function colgar() {
+    if (!activa && !document.body.classList.contains('en-llamada')) return; activa = false; pideCortar = true; if (sintesis) sintesis.cancel(); if (cancelaVad) cancelaVad();
+    if (flujo) flujo.getTracks().forEach(t => t.stop()); flujo = null; if (ctx) ctx.close().catch(() => {}); ctx = null; an = null; if (luzPantalla) { luzPantalla.release().catch(() => {}); luzPantalla = null; }
+    panel.classList.remove('visible'); setTimeout(() => document.body.classList.remove('en-llamada'), 280); ponerEstado();
+  }
+  /* Tocar el círculo: si habla, se calla y te escucha; si piensa, no hace nada; si escucha, termina tu frase ya */
+  orbe.addEventListener('click', () => { if (!activa) return; const e = panel.dataset.e; if (e === 'habla') { pideCortar = true; if (sintesis) sintesis.cancel(); } else if (e === 'oye' && cancelaVad) { /* manda lo que lleva */ } });
+  orbe.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); orbe.click(); } });
+  $('#llSilencio').addEventListener('click', e => { silenciado = !silenciado; e.currentTarget.classList.toggle('activo', silenciado); if (flujo) flujo.getAudioTracks().forEach(t => t.enabled = !silenciado); if (!silenciado) poner('escucha', 'Te escucho', 'habla cuando quieras'); });
+  $('#llColgar').addEventListener('click', colgar);
+  return { iniciar, colgar, get activa() { return activa; } };
+})();
+$('#llamada').addEventListener('click', () => Llamada.iniciar());
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && Llamada.activa) { e.preventDefault(); Llamada.colgar(); }
+  if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); Llamada.activa ? Llamada.colgar() : Llamada.iniciar(); }
+});
+botonMicro.addEventListener('click', () => { if (Llamada.activa) return; if (!grabadora && !cajaComp.classList.contains('oyendo')) empezarMicro(); });
 $('#microListo').addEventListener('click', pararMicro);
 $('#microCancelar').addEventListener('click', cancelarMicro);
 addEventListener('keydown', e => {
