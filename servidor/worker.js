@@ -1412,6 +1412,29 @@ async function todasHabilidades(db) {
     .map(h => ({ ...h, titulo: h.descripcion.slice(0, 80), claves: [...new Set(sinAcentos(h.nombre + ' ' + h.descripcion).match(/[a-z0-9ñ]{4,}/g) || [])].filter(w => !VACIAS.has(w)), base: false })));
   return [...BASE.filter(b => !propias.some(p => p.nombre === b.nombre)), ...propias];
 }
+/* ---------- Terminal en la nube: ejecutar código de cualquier lenguaje en Wandbox (gratis, sin clave) ---------- */
+const LENGUAJES_REMOTOS = { java: 'Java', go: 'Go', golang: 'Go', php: 'PHP', ruby: 'Ruby', rb: 'Ruby', lua: 'Lua', swift: 'Swift', scala: 'Scala', haskell: 'Haskell', hs: 'Haskell', ocaml: 'OCaml', erlang: 'Erlang', elixir: 'Elixir', d: 'D', nim: 'Nim', zig: 'Zig', crystal: 'Crystal', julia: 'Julia', r: 'R', pascal: 'Pascal', groovy: 'Groovy', lisp: 'Lisp', bash: 'Bash script', sh: 'Bash script', perl: 'Perl', python: 'Python', py: 'Python', javascript: 'JavaScript', js: 'JavaScript', node: 'JavaScript', typescript: 'TypeScript', ts: 'TypeScript', rust: 'Rust', rs: 'Rust', c: 'C', 'c++': 'C++', cpp: 'C++', 'c#': 'C#', csharp: 'C#', cs: 'C#', sql: 'SQL', sqlite: 'SQL', vim: 'Vim script', pony: 'Pony' };
+let wandbox = { t: 0, lista: [] };
+async function ejecutarRemoto(lenguaje, codigo, entrada = '') {
+  const nombre = LENGUAJES_REMOTOS[lenguaje.toLowerCase().replace(/\s+/g, '')]; if (!nombre) throw Object.assign(new Error('No conozco el lenguaje «' + lenguaje + '». Puedo con: ' + [...new Set(Object.values(LENGUAJES_REMOTOS))].join(', ') + '.'), { status: 400 });
+  if (codigo.trim().length < 2) throw Object.assign(new Error('Falta el código.'), { status: 400 });
+  if (Date.now() - wandbox.t > 3600000 || !wandbox.lista.length) { const r = await fetch('https://wandbox.org/api/list.json', { headers: { 'User-Agent': 'Mozilla/5.0 (Bod)' } }); if (!r.ok) throw new Error('El servicio de ejecución no responde (' + r.status + ').'); wandbox = { t: Date.now(), lista: await r.json() }; }
+  const c = wandbox.lista.filter(x => x.language === nombre), comp = (c.find(x => !/^(head|trunk|master)|-head$/.test(x.name)) || c[0]); if (!comp) throw new Error('El servicio no tiene ' + nombre + ' ahora.');
+  if (nombre === 'Java') codigo = codigo.replace(/\bpublic\s+(final\s+)?class\b/g, '$1class');
+  let datos = null, ultimo = '', lentos = 0;
+  for (let i = 0; i < 4 && !datos; i++) {
+    if (i) await new Promise(r => setTimeout(r, 2500 * i));
+    try {
+      const r = await fetch('https://wandbox.org/api/compile.json', { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 (Bod)' }, body: JSON.stringify({ compiler: comp.name, code: codigo, stdin: entrada }), signal: AbortSignal.timeout(55000) });
+      if (!r.ok) { ultimo = 'el servicio respondió ' + r.status; continue; } const d = await r.json();
+      if (/OCI runtime error|Resource temporarily|failed to exec/i.test(String(d.program_error || '') + String(d.compiler_error || '')) && +d.status >= 126) { ultimo = 'el servicio gratis está saturado o este lenguaje no funciona ahora; ' + String(d.program_error || d.compiler_error).slice(0, 100); continue; }
+      datos = d;
+    } catch (e) { ultimo = e.name === 'TimeoutError' ? 'el programa tardó demasiado (más de 55 s) o el servicio está lento' : e.message; if (e.name === 'TimeoutError' && ++lentos >= 2) break; }
+  }
+  if (!datos) throw new Error('No pude ejecutarlo: ' + ultimo);
+  const cortar = t => { t = String(t || ''); return t.length > 6000 ? t.slice(0, 6000) + '\n…(recortado)' : t; };
+  return { lenguaje: nombre, compilador: comp.name, salida: cortar(datos.program_output), errores: cortar((datos.compiler_error || '') + (datos.program_error || '')), codigoSalida: datos.status === undefined ? null : +datos.status, senal: datos.signal || '' };
+}
 /* Cada habilidad también es un recuerdo de XIOM.IA (tipo «habilidad»): así la encuentra por significado aunque no use las palabras exactas */
 function resumenDeHabilidad(h) {
   const cuerpo = String(h.texto || '').replace(/```[\s\S]*?```/g, ' ').replace(/^#+\s*/gm, '').replace(/[*_>|`]/g, '').replace(/\n{2,}/g, '\n').trim();
@@ -1508,7 +1531,13 @@ Matías tiene Visual Studio Code en su laptop. Si te dice «entra a Visual Studi
 LENGUAJES: puedes ESCRIBIR código en cualquier lenguaje. Lo que esta laptop puede EJECUTAR hoy (todo probado): JavaScript (node, npm, npx), Python (python), Rust (cargo con su ruta completa, arriba), PowerShell, Perl (C:\\Program Files\\Git\\usr\\bin\\perl.exe), Git y GitHub (git, gh) y, con las Build Tools de Visual Studio 2026, C++, C y C#. Cómo compilar y correr, en la carpeta del proyecto y en UN solo comando:
 - C o C++: $vc = 'C:\\Program Files (x86)\\Microsoft Visual Studio\\18\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat'; cmd /c ('"' + $vc + '" >nul 2>&1 && set') | ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { Set-Item ('env:' + $Matches[1]) $Matches[2] } }; cl /nologo /EHsc programa.cpp /Fe:programa.exe; .\\programa.exe   (para C usa programa.c)
 - C#: & 'C:\\Program Files (x86)\\Microsoft Visual Studio\\18\\BuildTools\\MSBuild\\Current\\Bin\\Roslyn\\csc.exe' /nologo /out:programa.exe programa.cs; .\\programa.exe   (C# de consola; NO hay SDK de dotnet, así que no uses «dotnet new» ni proyectos .csproj modernos).
-SQL se prueba con el módulo sqlite3 de Python; TypeScript con npx --yes tsx archivo.ts (baja un paquete chico). NO están instalados Java, Go, PHP, Ruby ni Lua: antes de ejecutar uno, comprueba con Get-Command nombre -ErrorAction SilentlyContinue. Si falta, escribe el código igual (Matías lo lee y edita en VS Code), dile con honestidad que aquí no se puede ejecutar todavía y NO lo instales por tu cuenta: su internet es muy lento (unos 12 KB/s) y esos programas pesan cientos de MB; pregúntale primero qué prefiere. Tampoco instales extensiones de VS Code si no las pide. Para que Matías pueda correr el proyecto con F5 o Ctrl+Shift+B desde VS Code, puedes crear también la carpeta .vscode con tasks.json (y launch.json si hace falta) usando los mismos comandos. Nada de esto debe costar dinero: solo herramientas gratis.
+SQL se prueba con el módulo sqlite3 de Python; TypeScript con npx --yes tsx archivo.ts (baja un paquete chico). CUALQUIER OTRO LENGUAJE (Java, Go, PHP, Ruby, Lua, Swift, Scala, Haskell, OCaml, Erlang, Elixir, D, Nim, Zig, Crystal, Julia, R, Pascal, Groovy, Lisp, Bash…): esta laptop no los tiene instalados (y su internet, ~3-12 KB/s, no puede bajar cientos de MB), pero SÍ puedes ejecutarlos con el bloque ${F}ejecutar:LENGUAJE${F}: el servidor lo corre en un servicio gratis (Wandbox) y te devuelve lo que imprime el programa, igual que una terminal. Funciona también cuando Matías te escribe desde el teléfono, y no necesita la laptop:
+${F}ejecutar:java
+class Main { public static void main(String[] args) { System.out.println("Hola"); } }
+${F}
+- Escribe UN programa completo y autónomo (con su main), sin archivos extra ni paquetes que haya que instalar, y espera la salida para corregir errores y repetir, como en una terminal. En Java NO uses «public class» (usa «class Main»). Swift casi nunca funciona en ese servicio: si falla, dilo. Si necesita datos de entrada, ponlos después de una línea que diga ---ENTRADA--- dentro del mismo bloque.
+- PRIVACIDAD: el código sale a un servicio público, así que NUNCA pongas ahí claves, contraseñas, datos personales ni cosas privadas de Matías. Para trabajo privado o con archivos de la laptop usa los lenguajes que sí están instalados (arriba) con ${F}comando${F}.
+- Lo que SÍ está instalado corre en la laptop con ${F}comando${F} (más rápido y con sus archivos): úsalo primero. Usa ${F}ejecutar${F} solo para los demás lenguajes. Si Matías quiere el programa instalado de verdad en su laptop, díselo y pregúntale antes (pesa cientos de MB y su internet es muy lento). Tampoco instales extensiones de VS Code si no las pide. Para que Matías pueda correr el proyecto con F5 o Ctrl+Shift+B desde VS Code, puedes crear también la carpeta .vscode con tasks.json (y launch.json si hace falta) usando los mismos comandos. Nada de esto debe costar dinero: solo herramientas gratis.
 `;
   t += `
 CORREO, CALENDARIO, DRIVE, YOUTUBE, NOTEBOOKLM, CLIMA Y NOTICIAS (funcionan en la laptop y en el teléfono)
@@ -2598,6 +2627,11 @@ async function rutas(req, env, ctx) {
   }
   if (url.pathname === '/habilidades' && req.method === 'GET') {
     return json({ habilidades: (await todasHabilidades(env.DB)).map(x => ({ nombre: x.nombre, titulo: x.titulo, descripcion: x.descripcion, propia: !x.base, ...(url.searchParams.get('completo') ? { claves: x.claves, texto: x.texto } : {}) })) }, 200, h);
+  }
+  if (url.pathname === '/ejecutar' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    try { return json(await ejecutarRemoto(texto(b.lenguaje, 30), texto(b.codigo, 30000), texto(b.entrada || '', 4000)), 200, h); }
+    catch (e) { return json({ error: texto(e.message, 300) }, e.status || 502, h); }
   }
   if (url.pathname === '/habilidades/sincronizar' && req.method === 'POST') return json(await sincronizarHabilidadesMemoria(env), 200, h);
   if (url.pathname === '/habilidades/probar' && req.method === 'POST') {   /* ¿qué habilidad usaría para esto? (no gasta mentes) */

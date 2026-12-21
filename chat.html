@@ -471,10 +471,12 @@ function alPrograma(msg, espera = 15000) {
 const RUTA_LARGA = /^[A-Za-z]:[\\/]/;
 /* ---------- Acciones: en la laptop (con ventana de permiso) y en GitHub (con botones) ---------- */
 function accionesDe(t) {
-  const lista = [], re = /```[ \t]*(archivo|carpeta|leer|comando|pantalla|github|web|imagen|bot|agente|gpt|correo|calendario|drive|youtube|cuaderno|clima|noticias):[ \t]*([^\n`]*)(?:\n([\s\S]*?))?\n?```/gi; let m;
+  const lista = [], re = /```[ \t]*(archivo|carpeta|leer|comando|pantalla|github|web|imagen|bot|agente|gpt|ejecutar|correo|calendario|drive|youtube|cuaderno|clima|noticias):[ \t]*([^\n`]*)(?:\n([\s\S]*?))?\n?```/gi; let m;
   while ((m = re.exec(t))) {
     const tipo = m[1].toLowerCase(), cab = m[2].trim(), cuerpo = m[3] || '';
-    if (tipo === 'gpt') {
+    if (tipo === 'ejecutar') {
+      const [codigo, entrada] = cuerpo.split(/^---ENTRADA---\s*$/m); if (cab && (codigo || '').trim()) lista.push({ donde: 'ejecutar', lenguaje: cab.split(/\s+/)[0], codigo: codigo.replace(/\s+$/, ''), entrada: (entrada || '').replace(/^\n/, '') });
+    } else if (tipo === 'gpt') {
       const q = (cab + '\n' + cuerpo).trim(); if (q) lista.push({ donde: 'gpt', q });
     } else if (tipo === 'agente') {
       const n = cab.toLowerCase().split(/\s+/)[0], q = (cab.split(/\s+/).slice(1).join(' ') + '\n' + cuerpo).trim(); if (LAPTOP.includes(n) && q) lista.push({ donde: 'agente', nombre: n, q });
@@ -638,6 +640,16 @@ async function hacerAcciones(t) {
     reportar('🤖', 'XIOM.IA le está preguntando a ' + NOMBRE_MENTE[a.nombre]); decir('Le pregunto a ' + NOMBRE_MENTE[a.nombre] + '…');
     try { const t = await preguntarLaptop(a.nombre, a.q); res.push('• agente:' + a.nombre + ' respondió:\n' + t.slice(0, 12000)); }
     catch (e) { res.push('• agente:' + a.nombre + ': ERROR ' + e.message); }
+  }
+  for (const a of lista.filter(a => a.donde === 'ejecutar').slice(0, 3)) {
+    ponerEstado('ejecutando ' + a.lenguaje + '…'); reportar('⚙', 'XIOM.IA está ejecutando código en ' + a.lenguaje);
+    try {
+      const j = await apiJson('/ejecutar', { lenguaje: a.lenguaje, codigo: a.codigo, entrada: a.entrada });
+      const sal = (j.salida || '').trim(), err = (j.errores || '').trim(), ok = !err && (j.codigoSalida === 0 || j.codigoSalida === null);
+      decir('⚙ ' + j.lenguaje + ' (' + j.compilador + ') ' + (ok ? '✓' : '✗') + '\n' + (sal ? sal.slice(0, 1500) : '(no imprimió nada)') + (err ? '\n' + err.slice(0, 1200) : ''), ok ? 'ok' : 'err');
+      res.push('• ejecutar:' + a.lenguaje + ' (' + j.compilador + ', código de salida ' + j.codigoSalida + ')\nSALIDA:\n' + (sal || '(nada)') + (err ? '\nERRORES:\n' + err : ''));
+    } catch (e) { decir('No pude ejecutar ' + a.lenguaje + ': ' + mensajeError(e), 'err'); res.push('• ejecutar:' + a.lenguaje + ': ERROR ' + e.message); }
+    ponerEstado();
   }
   for (const a of lista.filter(a => a.donde === 'gpt').slice(0, 2)) {
     decir('Le pregunto a GPT (OpenAI)…');
@@ -873,7 +885,7 @@ function formatear(t) {
   t = sinPensamiento(t);
   const partes = String(t).split(/```/);
   return partes.map((p, i) => {
-    if (i % 2) { const m = p.match(/^([^\n`]*)\n?([\s\S]*)$/); const len = m[1].trim(), ic = { archivo: '📄 ', carpeta: '📁 ', leer: '👁 ', comando: '▶ ', pantalla: '👀 ', correo: '✉ ', calendario: '📅 ', drive: '🗂 ', youtube: '▶ ', cuaderno: '📓 ', clima: '⛅ ', noticias: '📰 ', github: '⎇ ', web: '🌐 ', imagen: '🖼 ', bot: '🤖 ', agente: '🧠 ', gpt: '💬 ' }, tm = len.match(/^(archivo|carpeta|leer|comando|pantalla|github|web|imagen|bot|agente|gpt|correo|calendario|drive|youtube|cuaderno|clima|noticias):\s*(.*)$/i); const pre = `<pre><span class="len">${esc(tm ? ic[tm[1].toLowerCase()] + (/github|web|imagen|bot|agente|correo|calendario|drive|youtube|clima|noticias/i.test(tm[1]) ? tm[1].toLowerCase() + ' ' : '') + tm[2] : len)}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; const nl = m[2].split('\n').length; return tm && tm[1].toLowerCase() === 'archivo' && nl > 25 ? `<details class="codigo"><summary>📄 ${esc(tm[2])} · ver el código (${nl} líneas)${i === partes.length - 1 ? ' · escribiendo…' : ''}</summary>${pre}</details>` : pre; }
+    if (i % 2) { const m = p.match(/^([^\n`]*)\n?([\s\S]*)$/); const len = m[1].trim(), ic = { archivo: '📄 ', carpeta: '📁 ', leer: '👁 ', comando: '▶ ', ejecutar: '⚙ ', pantalla: '👀 ', correo: '✉ ', calendario: '📅 ', drive: '🗂 ', youtube: '▶ ', cuaderno: '📓 ', clima: '⛅ ', noticias: '📰 ', github: '⎇ ', web: '🌐 ', imagen: '🖼 ', bot: '🤖 ', agente: '🧠 ', gpt: '💬 ' }, tm = len.match(/^(archivo|carpeta|leer|comando|pantalla|github|web|imagen|bot|agente|gpt|ejecutar|correo|calendario|drive|youtube|cuaderno|clima|noticias):\s*(.*)$/i); const pre = `<pre><span class="len">${esc(tm ? ic[tm[1].toLowerCase()] + (/github|web|imagen|bot|agente|correo|calendario|drive|youtube|clima|noticias/i.test(tm[1]) ? tm[1].toLowerCase() + ' ' : '') + tm[2] : len)}</span><code>${esc(m[2].replace(/\n$/, ''))}</code><button onclick="copiar(this)">copiar</button></pre>`; const nl = m[2].split('\n').length; return tm && tm[1].toLowerCase() === 'archivo' && nl > 25 ? `<details class="codigo"><summary>📄 ${esc(tm[2])} · ver el código (${nl} líneas)${i === partes.length - 1 ? ' · escribiendo…' : ''}</summary>${pre}</details>` : pre; }
     return markdown(p);
   }).join('');
 }

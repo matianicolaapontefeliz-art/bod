@@ -1,13 +1,23 @@
 {
-  "version": "3.35",
-  "nombre": "Habilidades en la memoria",
+  "version": "3.36",
+  "nombre": "Terminal con todos los lenguajes",
   "fecha": "2026-12-21",
   "novedades": [
-    "Las 75 habilidades de XIOM.IA (diseño web, Rust, seguridad, depurar, español…) ahora también viven en su memoria como recuerdos de tipo «habilidad», con vectores de significado. Se mantienen al día solas cada hora y cuando se crea o borra una habilidad.",
-    "Para elegir qué habilidad usar, primero miran las palabras, y luego el significado: si las palabras no encontraron nada, o eligieron algo que no se parece a lo pedido, la habilidad más cercana por significado la corrige. Si Gemini no tiene cupo, sigue con las palabras como antes.",
-    "Nueva ruta /habilidades/probar: dice qué habilidad usaría para una frase, sin gastar mentes."
+    "XIOM.IA ahora puede ejecutar código en Java, Go, PHP, Ruby, Lua, Haskell, Scala, OCaml, Erlang, Elixir, D, Nim, Zig, Crystal, Julia, R, Pascal, Groovy, Lisp, Bash y otros que la laptop no tiene instalados: escribe el programa, lo corre como en una terminal (con entrada si hace falta), lee la salida y corrige errores. Funciona también desde el teléfono.",
+    "Lo que ya está instalado en la laptop (Node, Python, Rust, C, C++, C#, PowerShell, Perl) sigue corriendo allí, con tus archivos. Los demás lenguajes corren en un servicio público gratis (Wandbox): por eso XIOM.IA no manda ahí claves ni datos privados.",
+    "Límites: el servicio es compartido y a veces se satura (reintenta solo); Swift casi nunca funciona ahí y cada programa tiene unos 40-55 s."
   ],
   "historial": [
+    {
+      "version": "3.35",
+      "nombre": "Habilidades en la memoria",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "Las 75 habilidades de XIOM.IA (diseño web, Rust, seguridad, depurar, español…) ahora también viven en su memoria como recuerdos de tipo «habilidad», con vectores de significado. Se mantienen al día solas cada hora y cuando se crea o borra una habilidad.",
+        "Para elegir qué habilidad usar, primero miran las palabras, y luego el significado: si las palabras no encontraron nada, o eligieron algo que no se parece a lo pedido, la habilidad más cercana por significado la corrige. Si Gemini no tiene cupo, sigue con las palabras como antes.",
+        "Nueva ruta /habilidades/probar: dice qué habilidad usaría para una frase, sin gastar mentes."
+      ]
+    },
     {
       "version": "3.34.1",
       "nombre": "Voz natural opcional (experimental)",
