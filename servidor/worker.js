@@ -2087,14 +2087,36 @@ function sacarCodigo(t) {
 }
 
 
+
+/* Parejas de letras con carácter por tipo de página (títulos, texto). El modelo tiende a quedarse con Poppins/Inter/Roboto; el servidor escoge y aplica una pareja de diseño. */
+const PAREJAS = [
+  { re: /restaurante|comida|cocina|pizz|panader|pan\b|reposter|pastel|cafe|cafeteria|bar\b|heladeria|catering|chef|menu/, titulo: 'Young Serif', texto: 'Karla', gen: 'serif' },
+  { re: /gimnasio|gym|crossfit|fitness|deporte|entrena|boxeo|yoga|pesas/, titulo: 'Barlow Condensed', texto: 'Barlow', gen: 'sans-serif', peso: 800 },
+  { re: /barber|peluquer|tatuaj|motos?|taller|autos?|carros?|cerveceria/, titulo: 'Bebas Neue', texto: 'Barlow', gen: 'sans-serif', peso: 400 },
+  { re: /moda|ropa|boutique|belleza|spa\b|salon|maquillaje|joyeria|perfume|novias|bodas?|flores|floristeria/, titulo: 'Cormorant Infant', texto: 'Jost', gen: 'serif', peso: 600 },
+  { re: /tecnolog|software|app\b|startup|programa|sistema|digital|datos|inteligencia|agencia|marketing|saas|panel|dashboard/, titulo: 'Bricolage Grotesque', texto: 'Onest', gen: 'sans-serif', peso: 700 },
+  { re: /portafolio|fotograf|arte|artista|dise[nñ]ador|creativ|estudio|musica|banda|galeria/, titulo: 'Unbounded', texto: 'Hanken Grotesk', gen: 'sans-serif', peso: 600 },
+  { re: /escuela|colegio|curso|academia|universidad|clinica|medic|salud|dentista|hospital|ong\b|fundacion|iglesia|abogad|contador|consultor/, titulo: 'Libre Franklin', texto: 'Source Sans 3', gen: 'sans-serif', peso: 700 },
+  { re: /blog|revista|noticias|libro|escritor|periodico|articulos?/, titulo: 'Libre Baskerville', texto: 'Source Sans 3', gen: 'serif', peso: 700 },
+  { re: /ni[nñ]os|infantil|guarderia|juguete|jugueteria|mascotas?|veterinari/, titulo: 'Fredoka', texto: 'Nunito', gen: 'sans-serif', peso: 600 },
+  { re: /hotel|inmobiliaria|casa|apartamento|turismo|viaje|villa|resort|playa|constructora/, titulo: 'Gloock', texto: 'Hanken Grotesk', gen: 'serif', peso: 400 },
+];
+const PAREJA_BASE = { titulo: 'Bricolage Grotesque', texto: 'Onest', gen: 'sans-serif', peso: 700 };
+const parejaPara = pedido => { const n = sinAcentos(pedido); return PAREJAS.find(x => x.re.test(n)) || PAREJA_BASE; };
+
 /* Fotos reales verificadas (Unsplash). El modelo escribe «foto:tema» y el servidor pone la dirección buena, porque las direcciones que se inventa fallan. */
 const FOTOS = { art: '1513364776144-60967b0f800f', barber: '1503951914875-452162b0f3f1', beauty: '1522335789203-aabd1fc54bc9', bread: '1509440159596-0249088772ff', cake: '1578985545062-69928b1d9587', car: '1494976388531-d1058494cdd8', city: '1480714378408-67cf0d13bc1b', coffee: '1495474472287-4d71bcdd2085', construction: '1504307651254-35680f356dfd', fashion: '1441986300917-64674bd600d8', fitness: '1571019613454-1cb2f99b2d8b', flowers: '1490750967868-88aa4486c946', food: '1504674900247-0877df9cc836', gym: '1534438327276-14e5300c3a48', hotel: '1566073771259-6a8506099945', house: '1564013799919-ab600027ffc6', kids: '1503454537195-1dcabb73ffb9', medical: '1576091160399-112ba8d25d1d', nature: '1441974231531-c6227db76b6e', pets: '1587300003388-59208cc962cb', photo: '1516035069371-29a1b244cc32', pizza: '1513104890138-7c749659a591', restaurant: '1517248135467-4c7edcad34c4', school: '1503676260728-1c00da094a0b', shop: '1472851294608-062f824d29cc', spa: '1540555700478-4be289fbecef', team: '1522071820081-009f0129c71c', tech: '1498050108023-c5249f4df085', travel: '1488646953014-85cb44e25828' };
 const SINONIMOS = { gimnasio: 'gym', pesas: 'gym', barberia: 'barber', barbero: 'barber', peluqueria: 'barber', panaderia: 'bread', pan: 'bread', reposteria: 'cake', pastel: 'cake', pasteleria: 'cake', cafe: 'coffee', cafeteria: 'coffee', comida: 'food', restaurante: 'restaurant', cocina: 'food', pizzeria: 'pizza', tecnologia: 'tech', software: 'tech', computadora: 'tech', programacion: 'tech', equipo: 'team', oficina: 'team', empresa: 'team', moda: 'fashion', ropa: 'fashion', boutique: 'fashion', tienda: 'shop', hotel: 'hotel', playa: 'travel', viaje: 'travel', viajes: 'travel', turismo: 'travel', naturaleza: 'nature', escuela: 'school', colegio: 'school', educacion: 'school', clases: 'school', medico: 'medical', clinica: 'medical', salud: 'medical', dentista: 'medical', casa: 'house', inmobiliaria: 'house', bienes: 'house', carro: 'car', auto: 'car', taller: 'car', spa: 'spa', masaje: 'spa', belleza: 'beauty', salon: 'beauty', maquillaje: 'beauty', mascotas: 'pets', perro: 'pets', veterinaria: 'pets', flores: 'flowers', floristeria: 'flowers', ciudad: 'city', ninos: 'kids', infantil: 'kids', arte: 'art', pintura: 'art', construccion: 'construction', fotografia: 'photo', fotografo: 'photo', yoga: 'fitness', crossfit: 'fitness', entrenamiento: 'fitness' };
+const GENERICAS = new Set(['team', 'tech', 'city', 'nature', 'art', 'travel', 'photo', 'construction', 'shop', 'kids', 'house']);
+const FAMILIAS = { restaurant: ['restaurant', 'food', 'coffee', 'pizza'], food: ['food', 'restaurant', 'pizza', 'coffee'], pizza: ['pizza', 'food', 'restaurant'], bread: ['bread', 'cake', 'coffee', 'food'], cake: ['cake', 'bread', 'coffee'], coffee: ['coffee', 'bread', 'restaurant'], gym: ['gym', 'fitness'], fitness: ['fitness', 'gym'], barber: ['barber', 'beauty'], beauty: ['beauty', 'spa', 'fashion'], spa: ['spa', 'beauty'], fashion: ['fashion', 'shop', 'beauty'], medical: ['medical', 'team'], school: ['school', 'kids'], pets: ['pets'], flowers: ['flowers', 'nature'], car: ['car'], hotel: ['hotel', 'travel'], house: ['house', 'city'] };
+const claveDe = (palabras) => palabras.map(w => FOTOS[w] ? w : SINONIMOS[w]).find(Boolean);
 function fotoPara(clave, pedido, n) {
   const q = sinAcentos(String(clave || '')).replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean);
-  let k = q.map(w => FOTOS[w] ? w : SINONIMOS[w]).find(Boolean);
-  if (!k) k = sinAcentos(pedido).replace(/[^a-z ]/g, ' ').split(/\s+/).map(w => FOTOS[w] ? w : SINONIMOS[w]).find(Boolean);
-  const claves = Object.keys(FOTOS); if (!k) k = claves[(n || 0) % claves.length];
+  const del = claveDe(sinAcentos(pedido).replace(/[^a-z ]/g, ' ').split(/\s+/)); /* el giro del negocio */
+  let k = claveDe(q);
+  /* una foto genérica (gente con computadoras, ciudad…) en un negocio de otro giro desentona: se cambia por fotos del giro */
+  if ((!k || GENERICAS.has(k)) && del && !GENERICAS.has(del)) { const fam = FAMILIAS[del] || [del]; k = fam[(n || 0) % fam.length]; }
+  if (!k) k = del || Object.keys(FOTOS)[(n || 0) % Object.keys(FOTOS).length];
   return 'https://images.unsplash.com/photo-' + FOTOS[k] + '?w=1600&q=80&auto=format&fit=crop';
 }
 /* Cambia «foto:tema» y las direcciones de servicios de fotos que hoy fallan (loremflickr, picsum, source.unsplash, placeholders) por fotos reales que cargan */
@@ -2103,21 +2125,46 @@ function arreglarFotos(texto, pedido) {
   return String(texto).replace(/foto:([a-zA-Z\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1 _-]{2,30})/g, (_, k) => fotoPara(k.replace(/[_-]/g, ' '), pedido, n++))
     .replace(/https?:\/\/(?:loremflickr\.com|picsum\.photos|source\.unsplash\.com|placehold\.co|placeholder\.com|via\.placeholder\.com|placeimg\.com|dummyimage\.com|lorempixel\.com)\/[^\s"'()<>]*/g, u => fotoPara(u.replace(/https?:\/\/[^/]+\//, '').replace(/[0-9?=&._/-]+/g, ' '), pedido, n++));
 }
-/* Las letras: pone en el HTML el enlace de Google Fonts de las familias que usa el CSS (probando que cargue) y asegura la base tipográfica */
-async function arreglarLetras(html, css) {
-  const fam = new Set(); const generica = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-[a-z-]+|inherit|initial|-apple-system|blinkmacsystemfont|segoe ui|arial|helvetica|helvetica neue|times new roman|georgia|roboto|verdana|tahoma|trebuchet ms|courier new)$/i;
-  for (const m of css.matchAll(/(?:font-family|--font[\w-]*)\s*:\s*([^;}]+)/g)) for (const f of m[1].split(',')) { const nom = f.trim().replace(/^['"]|['"]$/g, ''); if (nom && !generica.test(nom) && !/^var\(/.test(nom) && /^[A-Za-z][A-Za-z0-9 ]{1,40}$/.test(nom)) fam.add(nom); }
-  const lista = [...fam].slice(0, 3); let enlace = '';
-  for (const f of lista) {
-    if (new RegExp('family=' + f.replace(/ /g, '\\+'), 'i').test(html)) continue;
+/* Las letras: aplica SIEMPRE la pareja de diseño del tipo de página, enlaza Google Fonts (probando que cargue, con los pesos que existan) y pule la tipografía */
+async function arreglarLetras(html, css, pedido) {
+  const par = parejaPara(pedido);
+  const enlaceDe = async f => {
     const nom = f.replace(/ /g, '+');
-    for (const pesos of [':wght@400;500;600;700;800', ':wght@400;700', '']) {
-      try { const r = await fetch('https://fonts.googleapis.com/css2?family=' + nom + pesos + '&display=swap', { method: 'HEAD' }); if (r.ok) { enlace += '&family=' + nom + pesos; break; } } catch (e) {}
+    for (const pesos of [':wght@400;500;600;700;800', ':wght@400;500;700', ':wght@400;700', '']) {
+      try { const r = await fetch('https://fonts.googleapis.com/css2?family=' + nom + pesos + '&display=swap', { method: 'HEAD' }); if (r.ok) return 'family=' + nom + pesos; } catch (e) {}
     }
-  }
-  if (enlace) { const tag = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?' + enlace.slice(1) + '&display=swap">'; html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, tag + '\n</head>') : tag + html; }
-  const titulo = (css.match(/(--font-(?:title|heading|display|headline)[\w-]*)\s*:/) || [])[1];
-  css += '\n\n/* base tipográfica (XIOM.IA) */\nhtml{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}\nh1,h2,h3,h4{' + (titulo ? 'font-family:var(' + titulo + '),serif;' : '') + 'text-wrap:balance;letter-spacing:-0.02em;line-height:1.1}\np,li{text-wrap:pretty}\n';
+    return '';
+  };
+  const [lt, lx] = await Promise.all([enlaceDe(par.titulo), enlaceDe(par.texto)]);
+  const fuentes = [lt, lx].filter(Boolean);
+  /* se quitan los enlaces de fuentes que puso el modelo y se pone el de la pareja */
+  html = html.replace(/<link[^>]+fonts\.(?:googleapis|gstatic)\.com[^>]*>\s*/gi, '').replace(/@import\s+url\([^)]*fonts\.googleapis[^)]*\);?/gi, '');
+  css = css.replace(/@import\s+url\([^)]*fonts\.googleapis[^)]*\);?/gi, '');
+  if (fuentes.length) { const tag = '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?' + fuentes.join('&') + '&display=swap">\n'; html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, tag + '</head>') : tag + html; }
+  const T = "'" + par.titulo + "', " + par.gen, X = "'" + par.texto + "', system-ui, sans-serif";
+  css += `
+
+/* ===== Pulido tipográfico (XIOM.IA): pareja «${par.titulo} + ${par.texto}» ===== */
+:root{--fuente-titulos:${T};--fuente-texto:${X}}
+html,body{overflow-x:clip}
+img,video,svg{max-width:100%}
+html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;font-kerning:normal;font-feature-settings:"kern","liga","calt"}
+body,button,input,select,textarea{font-family:var(--fuente-texto)}
+h1,h2,h3,h4,h5,[class*="logo"],[class*="brand"],[class*="title"],[class*="titulo"],[class*="heading"]{font-family:var(--fuente-titulos)}
+:where(h1,h2,h3,h4){font-weight:${par.peso};text-wrap:balance;font-optical-sizing:auto}
+:where(h1){font-size:clamp(2.6rem,6.4vw,5.4rem);line-height:1.02;letter-spacing:-.03em}
+:where(h2){font-size:clamp(2rem,4.2vw,3.4rem);line-height:1.08;letter-spacing:-.025em}
+:where(h3){font-size:clamp(1.25rem,2vw,1.65rem);line-height:1.2;letter-spacing:-.015em}
+:where(h4){line-height:1.25;letter-spacing:-.01em}
+:where(p,li){font-size:clamp(1rem,.35vw + .93rem,1.125rem);line-height:1.65;text-wrap:pretty}
+:where(small,figcaption){line-height:1.5}
+:where(nav a,.nav a,header a){font-weight:500;letter-spacing:.01em}
+:where(button,.btn,[class*="btn"],input[type="submit"]){font-weight:600;letter-spacing:.015em;line-height:1.1}
+:where([class*="price"],[class*="precio"],[class*="stat"],[class*="number"],[class*="counter"],time,td,th){font-variant-numeric:lining-nums tabular-nums}
+:where(strong,b){font-weight:700}
+:where(blockquote){font-size:clamp(1.15rem,1.6vw,1.5rem);line-height:1.5;font-style:italic}
+:where(a){text-underline-offset:.2em;text-decoration-thickness:.06em}
+`;
   return { html, css };
 }
 
@@ -2162,17 +2209,17 @@ function construirWeb(env, pedido, guia, auth) {
       };
       try {
         di('🧱 **Voy a construir tu página por partes:** plan → HTML → CSS → JavaScript.\n\n⏳ Parte 0 de 4: el plan…\n');
-        const plan = (await llamar( [{ role: 'system', content: sis }, { role: 'user', content: 'PEDIDO: ' + pedido + '\n\nEscribe el PLAN de la página en máximo 300 palabras: para quién es y qué debe hacer la persona; tipo de página; paleta con colores hex (marca, neutros con matiz, acento); 1 o 2 tipografías de Google Fonts; lista ordenada de al menos 8 secciones con el contenido real de cada una (títulos, textos, precios o datos inventados pero creíbles); y la idea visual propia. Solo el plan, sin código.' }], { max: 1500, tarea: 'general' })).texto.replace(/<pensamiento>[\s\S]*?<\/pensamiento>/g, '').trim();
+        const plan = (await llamar( [{ role: 'system', content: sis }, { role: 'user', content: 'PEDIDO: ' + pedido + '\n\nEscribe el PLAN de la página en máximo 300 palabras: para quién es y qué debe hacer la persona; tipo de página; paleta con colores hex (marca, neutros con matiz, acento); las tipografías OBLIGATORIAS son: títulos en '+parejaPara(pedido).titulo+' y texto en '+parejaPara(pedido).texto+' (no uses otras); lista ordenada de al menos 8 secciones con el contenido real de cada una (títulos, textos, precios o datos inventados pero creíbles); y la idea visual propia. Solo el plan, sin código.' }], { max: 1500, tarea: 'general' })).texto.replace(/<pensamiento>[\s\S]*?<\/pensamiento>/g, '').trim();
         di('\n**Plan**\n' + plan + '\n\n⏳ Parte 1 de 4: index.html…\n');
-        let html = await pedirParte('PEDIDO: ' + pedido + '\n\nPLAN:\n' + plan + '\n\nEscribe SOLO el archivo index.html COMPLETO (mínimo ' + MIN_LINEAS.html + ' líneas): HTML5 semántico, meta viewport, título y descripción, Open Graph, fuentes de Google Fonts del plan (con preconnect y display=swap; títulos con una fuente de diseño con carácter, no Arial), enlaza <link rel="stylesheet" href="styles.css"> y <script src="app.js" defer>. Incluye TODAS las secciones del plan con su contenido real, imágenes con alt que SIEMPRE carguen (NUNCA archivos locales que no existen como logo.png o hero.jpg): para fotos escribe SOLO «foto:tema» donde se necesite la dirección (por ejemplo src="foto:gym" o background-image: url(foto:gym)); temas disponibles: '+Object.keys(FOTOS).join(', ')+' (el servidor pone la foto real; NUNCA inventes direcciones de internet), ilustraciones SVG escritas en línea, o fondos con degradado; el logotipo va como texto con la fuente de títulos o un SVG en línea. Iconos en SVG dibujados (sin emojis). Las listas del menú sin viñetas. PROHIBIDO pantalla de carga o preloader. Todo el contenido debe verse sin esperar a ningún JavaScript, formularios con etiquetas y menú móvil. Responde solo con un bloque ```html.', 'html');
+        let html = await pedirParte('PEDIDO: ' + pedido + '\n\nPLAN:\n' + plan + '\n\nEscribe SOLO el archivo index.html COMPLETO (mínimo ' + MIN_LINEAS.html + ' líneas): HTML5 semántico, meta viewport, título y descripción, Open Graph, las fuentes de Google Fonts '+parejaPara(pedido).titulo+' (títulos) y '+parejaPara(pedido).texto+' (texto) con preconnect y display=swap, enlaza <link rel="stylesheet" href="styles.css"> y <script src="app.js" defer>. Incluye TODAS las secciones del plan con su contenido real, imágenes con alt que SIEMPRE carguen (NUNCA archivos locales que no existen como logo.png o hero.jpg): para fotos escribe SOLO «foto:tema» donde se necesite la dirección (por ejemplo src="foto:gym" o background-image: url(foto:gym)); temas disponibles: '+Object.keys(FOTOS).join(', ')+' (el servidor pone la foto real; NUNCA inventes direcciones de internet), ilustraciones SVG escritas en línea, o fondos con degradado; el logotipo va como texto con la fuente de títulos o un SVG en línea. Iconos en SVG dibujados (sin emojis). Las listas del menú sin viñetas. PROHIBIDO pantalla de carga o preloader. Todo el contenido debe verse sin esperar a ningún JavaScript, formularios con etiquetas y menú móvil. Responde solo con un bloque ```html.', 'html');
         html = conRedDeSeguridad(html);
         di('\n✔ index.html listo (' + contarLineas(html) + ' líneas)\n\n⏳ Parte 2 de 4: styles.css…\n');
-        let css = await pedirParte('PEDIDO: ' + pedido + '\n\nPLAN:\n' + plan + '\n\nEste es el index.html ya hecho:\n```html\n' + html.slice(0, 14000) + '\n```\n\nEscribe SOLO styles.css COMPLETO (mínimo ' + MIN_LINEAS.css + ' líneas) para ESE HTML exacto (usa sus clases e ids): variables :root (colores del plan, familias de títulos y texto del plan, títulos grandes con clamp(), text-wrap: balance, escala de tipografía, espacios en múltiplos de 8, radios, sombras suaves), reset (incluye ul,ol{list-style:none;margin:0;padding:0}), NADA empieza con opacity:0 ni visibility:hidden por defecto (las animaciones de entrada usan @keyframes con animation-fill-mode: both y se ven aunque falle el JavaScript; si usas clases de aparición al hacer scroll, lo oculto va SOLO bajo html.js y el HTML agrega esa clase con un script en línea), texto claro sobre imagen siempre con un background-color oscuro de respaldo en la sección, TODO el texto del héroe y de cualquier sección con foto de fondo en color claro explícito (#fff o crema, también las palabras resaltadas: usa el color de acento solo si contrasta bien) con una capa oscura degradada encima de la foto (contraste mínimo 4.5:1), tipografía, diseño de cada sección, menú en una sola fila alineada (logotipo y enlaces con white-space:nowrap, enlaces con gap, y a 900px o menos pasan al menú móvil), imágenes con object-fit:cover y fondo de respaldo, texto sobre imagen con una capa oscura que asegure contraste, grid/flex, hover y :focus-visible en todo lo interactivo, estados de formulario, animaciones suaves con prefers-reduced-motion, y adaptación a 360px, 768px y 1280px. Responde solo con un bloque ```css.', 'css');
+        let css = await pedirParte('PEDIDO: ' + pedido + '\n\nPLAN:\n' + plan + '\n\nEste es el index.html ya hecho:\n```html\n' + html.slice(0, 14000) + '\n```\n\nEscribe SOLO styles.css COMPLETO (mínimo ' + MIN_LINEAS.css + ' líneas) para ESE HTML exacto (usa sus clases e ids): variables :root (colores del plan, font-family de títulos '+parejaPara(pedido).titulo+' y de texto '+parejaPara(pedido).texto+', títulos grandes con clamp(), text-wrap: balance, escala de tipografía, espacios en múltiplos de 8, radios, sombras suaves), reset (incluye ul,ol{list-style:none;margin:0;padding:0}), NADA empieza con opacity:0 ni visibility:hidden por defecto (las animaciones de entrada usan @keyframes con animation-fill-mode: both y se ven aunque falle el JavaScript; si usas clases de aparición al hacer scroll, lo oculto va SOLO bajo html.js y el HTML agrega esa clase con un script en línea), texto claro sobre imagen siempre con un background-color oscuro de respaldo en la sección, TODO el texto del héroe y de cualquier sección con foto de fondo en color claro explícito (#fff o crema, también las palabras resaltadas: usa el color de acento solo si contrasta bien) con una capa oscura degradada encima de la foto (contraste mínimo 4.5:1), tipografía, diseño de cada sección, menú en una sola fila alineada (logotipo y enlaces con white-space:nowrap, enlaces con gap, y a 900px o menos pasan al menú móvil), imágenes con object-fit:cover y fondo de respaldo, texto sobre imagen con una capa oscura que asegure contraste, grid/flex, hover y :focus-visible en todo lo interactivo, estados de formulario, animaciones suaves con prefers-reduced-motion, y adaptación a 360px, 768px y 1280px. Responde solo con un bloque ```css.', 'css');
         di('\n✔ styles.css listo (' + contarLineas(css) + ' líneas)\n\n⏳ Parte 3 de 4: app.js…\n');
         let js = await pedirParte('PEDIDO: ' + pedido + '\n\nEste es el index.html ya hecho:\n```html\n' + html.slice(0, 14000) + '\n```\n\nEscribe SOLO app.js COMPLETO (mínimo ' + MIN_LINEAS.js + ' líneas) para ESE HTML (usa sus ids y clases): menú móvil accesible, desplazamiento suave, validación de formularios con mensajes claros, animaciones al aparecer con IntersectionObserver, y lo propio del tipo de página (carrito y filtros en tienda, reserva en restaurante, acordeón de preguntas, etc.). Sin librerías. Responde solo con un bloque ```javascript.', 'js');
         /* Arreglos automáticos: letras de Google Fonts que sí cargan, base tipográfica y fotos reales */
         di('\n🔧 Ajusto las letras y las fotos…\n');
-        const ar = await arreglarLetras(html, css); html = ar.html; css = ar.css;
+        const ar = await arreglarLetras(html, css, pedido); html = ar.html; css = ar.css;
         html = arreglarFotos(html, pedido); css = arreglarFotos(css, pedido); js = arreglarFotos(js, pedido);
         di('\n### index.html (' + contarLineas(html) + ' líneas)\n```archivo: ' + slug + '/index.html\n' + html + '\n```\n\n### styles.css (' + contarLineas(css) + ' líneas)\n```archivo: ' + slug + '/styles.css\n' + css + '\n```\n\n### app.js (' + contarLineas(js) + ' líneas)\n```archivo: ' + slug + '/app.js\n' + js + '\n```\n\n');
         di('✅ **Listo: ' + (contarLineas(html) + contarLineas(css) + contarLineas(js)) + ' líneas en total.** Los tres archivos quedan en la carpeta «' + slug + '» (index.html, styles.css y app.js): ábrela en Visual Studio Code y abre index.html en el navegador para verla. Dime qué parte quieres que mejore y la rehago.');

@@ -1,13 +1,23 @@
 {
-  "version": "3.47",
-  "nombre": "Páginas con fotos reales y letras que cargan",
+  "version": "3.48",
+  "nombre": "Letras profesionales en las páginas web",
   "fecha": "2026-12-22",
   "novedades": [
-    "Las páginas web usan fotos reales verificadas (29 temas: gimnasio, barbería, panadería, restaurante, tienda, etc.). El servidor pone la foto buena y reemplaza las direcciones inventadas que fallaban.",
-    "El servidor revisa que las letras de Google Fonts carguen, las enlaza en el HTML y asegura una base tipográfica (títulos balanceados, suavizado).",
-    "Red de seguridad contra la página en blanco y texto claro sobre las fotos."
+    "El servidor escoge una pareja de letras de diseño según el tipo de página (restaurante, gimnasio, barbería, moda, tecnología, portafolio, escuela, blog, niños, hotel…) y la aplica siempre, en vez de las comunes (Poppins, Inter, Roboto).",
+    "Pulido tipográfico automático: títulos grandes que se ajustan a la pantalla, interlineado y largo de línea cómodos, números alineados, suavizado, cursivas y botones cuidados.",
+    "Las fotos genéricas se cambian por fotos del giro del negocio, y se evita la barra de desplazamiento horizontal."
   ],
   "historial": [
+    {
+      "version": "3.47",
+      "nombre": "Páginas con fotos reales y letras que cargan",
+      "fecha": "2026-12-22",
+      "novedades": [
+        "Las páginas web usan fotos reales verificadas (29 temas: gimnasio, barbería, panadería, restaurante, tienda, etc.). El servidor pone la foto buena y reemplaza las direcciones inventadas que fallaban.",
+        "El servidor revisa que las letras de Google Fonts carguen, las enlaza en el HTML y asegura una base tipográfica (títulos balanceados, suavizado).",
+        "Red de seguridad contra la página en blanco y texto claro sobre las fotos."
+      ]
+    },
     {
       "version": "3.46",
       "nombre": "Constructor de páginas por partes y letras diseñadas",
