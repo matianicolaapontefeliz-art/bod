@@ -11,6 +11,7 @@
 
 import { googleConectar, googleVuelta, googleEstado, googleDesconectar, googleAccion, clima, noticias } from './google.js';
 import H_FRONTEND from '../habilidades/frontend-design/SKILL.md';
+import H_PRO from '../habilidades/diseno-web-profesional/SKILL.md';
 import H_WEB from '../habilidades/web-artifacts-builder/SKILL.md';
 import H_MCP from '../habilidades/mcp-builder/SKILL.md';
 import H_SKILL from '../habilidades/skill-creator/SKILL.md';
@@ -1463,6 +1464,7 @@ function partirSkill(md) {
 const sinAcentos = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const BASE = [
   { md: H_FRONTEND, titulo: 'Diseño de páginas y apps web', claves: 'pagina paginas web sitio diseno disena interfaz landing html css boton botones estilo bonita bonito pantalla formulario menu tienda portafolio ui ux frontend colores tipografia animacion' },
+  { md: H_PRO, titulo: 'Páginas web profesionales y completas (por partes)', claves: 'pagina paginas web sitio sitios landing tienda ecommerce restaurante portafolio blog dashboard panel formulario reservas institucional profesional profesionales completa completo html css javascript diseno disena crea crear hacer hazme negocio empresa catalogo' },
   { md: H_WEB, titulo: 'Apps web grandes (React, Tailwind, shadcn)', claves: 'react tailwind shadcn componente componentes vite typescript tsx jsx rutas spa' },
   { md: H_MCP, titulo: 'Crear conectores MCP', claves: 'mcp conector conectores servidor herramienta herramientas tool tools integracion integrar fastmcp protocol api apis' },
   { md: H_SEGURIDAD, titulo: 'Ciberseguridad (defenderse)', claves: 'seguridad ciberseguridad hackeo hackear hackearon hackeado hacker hackers virus malware ransomware phishing estafa estafas contrasena contrasenas ataque ataques ciberataque proteger protegerme defender defenderme defenderse firewall antivirus troyano robaron robo 2fa vulnerabilidad vulnerabilidades owasp inyeccion xss cifrado privacidad sospechoso sospechosa intruso' },
@@ -1542,7 +1544,11 @@ function elegirHabilidad(lista, t, forzada) {
   if (!principal) return null;
   /* Una habilidad de apoyo (versión corta): la siguiente más específica, si tiene alguna palabra poco común */
   const apoyo = cand.find(x => x !== principal && x.ws.some(w => cuantas[w] <= 3) && x.p >= principal.p * 0.4 && (x.ws.length >= 2 || x.ws.some(w => enNombre(x.h, w))));
-  return apoyo ? { ...principal.h, apoyo: apoyo.h } : principal.h;
+  const sel = apoyo ? { ...principal.h, apoyo: apoyo.h } : principal.h;
+  /* Pedido de una página o sitio web: la guía profesional manda siempre; la habilidad que habría salido pasa a ser el apoyo */
+  const pro = lista.find(h => h.nombre === 'diseno-web-profesional');
+  if (pro && sel.nombre !== pro.nombre && /\b(pagina|paginas|web|sitio|sitios|landing|portafolio|ecommerce|tienda en linea|frontend|html)\b/.test(n) && (verbo || /\b(pagina|paginas|sitio|landing|portafolio|tienda)\b/.test(n))) return { ...pro, apoyo: sel.apoyo && sel.apoyo.nombre !== pro.nombre ? sel : sel };
+  return sel;
 }
 
 /* ---------- Herramientas: lo que XIOM.IA puede hacer (cada acción la aprueba Matías) ---------- */
@@ -2093,7 +2099,7 @@ async function chat(req, env, ctx, h) {
     try {
       const s = await habilidadesPorSignificado(env, contexto, 5);
       /* sin elección por palabras basta el umbral; para corregir una elección por palabras se exige más seguridad y que esa elección no esté entre las 5 más cercanas */
-      if (s && s[0] && s[0].p >= UMBRAL_HABILIDAD + (habilidad ? 0.07 : 0) && (!habilidad || !s.some(x => x.nombre === habilidad.nombre || (habilidad.apoyo && x.nombre === habilidad.apoyo.nombre)))) { const nueva = lista.find(x => x.nombre === s[0].nombre); if (nueva) { viaMemoria = ' (por significado ' + s[0].p.toFixed(2) + (habilidad ? ', en vez de ' + habilidad.nombre : '') + ')'; habilidad = nueva; } }
+      if (s && s[0] && !(habilidad && habilidad.nombre === 'diseno-web-profesional') && s[0].p >= UMBRAL_HABILIDAD + (habilidad ? 0.07 : 0) && (!habilidad || !s.some(x => x.nombre === habilidad.nombre || (habilidad.apoyo && x.nombre === habilidad.apoyo.nombre)))) { const nueva = lista.find(x => x.nombre === s[0].nombre); if (nueva) { viaMemoria = ' (por significado ' + s[0].p.toFixed(2) + (habilidad ? ', en vez de ' + habilidad.nombre : '') + ')'; habilidad = nueva; } }
     } catch (e) { console.log('habilidad por significado', e.message); }
   }
   if (viaMemoria) console.log('habilidad ' + habilidad.nombre + viaMemoria);
