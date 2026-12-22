@@ -1,13 +1,21 @@
 {
-  "version": "3.43",
-  "nombre": "Dos bases que se respaldan: D1 y Turso",
+  "version": "3.44",
+  "nombre": "Parar de estudiar",
   "fecha": "2026-12-22",
   "novedades": [
-    "Cada dato se guarda en D1 y también en Turso. Si una falla (por ejemplo el límite diario de D1), XIOM.IA sigue con la otra sin que lo notes.",
-    "Luz usa Turso como base principal y D1 como copia; todo lo demás usa D1 y Turso como copia.",
-    "Incluye servidor/respaldar-en-turso.mjs para copiar lo que falte y comprobar las filas."
+    "Nuevo interruptor «Parar de estudiar» en Mentes y comando /estudio: XIOM.IA y Luz dejan de dar clases, repasar y hacer pruebas solas. Lo aprendido se guarda y puedes seguir hablando con ellas. /estudio seguir las vuelve a poner a estudiar."
   ],
   "historial": [
+    {
+      "version": "3.43",
+      "nombre": "Dos bases que se respaldan: D1 y Turso",
+      "fecha": "2026-12-22",
+      "novedades": [
+        "Cada dato se guarda en D1 y también en Turso. Si una falla (por ejemplo el límite diario de D1), XIOM.IA sigue con la otra sin que lo notes.",
+        "Luz usa Turso como base principal y D1 como copia; todo lo demás usa D1 y Turso como copia.",
+        "Incluye servidor/respaldar-en-turso.mjs para copiar lo que falte y comprobar las filas."
+      ]
+    },
     {
       "version": "3.42",
       "nombre": "Dos bases de datos: D1 y Turso",

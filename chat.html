@@ -1132,6 +1132,7 @@ const AYUDA = `Comandos:
   /nuevo              chat nuevo (antes guardo lo importante de este)
   /estado             cuánto sé y cuánto hemos hablado hoy
   /pausa  /reanudar   pausar o reanudar la conversación de XIOM.IA y Luz
+  /estudio            parar de estudiar (o /estudio seguir para que vuelvan a estudiar)
   /configuracion      apagar o encender mentes (modo «XIOM.IA solo»); ahí mismo ves el consumo
   /pensamientos       lo que pensé antes de cada respuesta, mis decisiones y mi diario
   /luz [hablar|estudiar tema]  me voy un rato con Luz, mi amiga y maestra (si no dices, decido yo)
@@ -1284,6 +1285,7 @@ async function comando(t) {
   if (cmd === 'proyectos' || cmd === 'carpeta') return HOST ? abrir('') : decir('La carpeta «Proyectos de Bod» está en la computadora. Aquí en el teléfono te dejo ver o descargar cada archivo.');
   if (cmd === 'telefono' || cmd === 'teléfono' || cmd === 'movil' || cmd === 'móvil' || cmd === 'celular') return conectarTelefono();
   if (cmd === 'instalar') return instalarApp();
+  if (['estudio', 'estudiar', 'parar', 'detener'].includes(cmd)) { try { const e = await apiJson('/mentes/estado'), pedir = /^(sigue|seguir|reanud|activ|empieza|on)/i.test(arg || '') ? false : /^(para|parar|pausa|detén|deten|apaga|off)/i.test(arg || '') ? true : !e.pausaEstudio, j = await apiJson('/mentes/estudio', { pausado: pedir }); return decir(j.pausaEstudio ? '⏹ XIOM.IA y Luz dejaron de estudiar. Vuelven con /estudio seguir.' : '▶ XIOM.IA y Luz vuelven a estudiar.', 'ok'); } catch (e) { return decir(mensajeError(e), 'err'); } }
   if (['pausa', 'pausar', 'reanudar'].includes(cmd)) { try { const e = await apiJson('/mentes/estado'), j = await apiJson('/mentes/pausa', { pausada: cmd === 'pausar' ? true : cmd === 'reanudar' ? false : !e.pausaLuz }); return decir(j.pausaLuz ? '⏸ Pausé la conversación de XIOM.IA y Luz. Reanuda con /reanudar.' : '▶ Reanudé la conversación de XIOM.IA y Luz.', 'ok'); } catch (e) { return decir(mensajeError(e), 'err'); } }
   if (['configuracion', 'configuración', 'config', 'ajustes', 'tokens', 'consumo'].includes(cmd)) return abrirMentes();
   if (['pensamientos', 'pensamiento', 'piensa', 'pensar'].includes(cmd)) return verPensamientos();
@@ -1914,9 +1916,10 @@ function mostrarDiario(d) {
 /* ---------- Configuración: mentes encendidas y apagadas ---------- */
 function htmlMentes(j) {
   const fila = m => '<label class="m-fila' + (m.apagada ? ' apagada' : '') + '"><span><b>' + esc(m.nombre) + '</b><small>' + esc(m.papel) + '</small></span><input type="checkbox" class="m-sw" data-id="' + esc(m.id) + '" ' + (m.apagada ? '' : 'checked') + ' aria-label="' + esc(m.nombre) + '"></label>';
+  const estudio = '<div class="c-tarjeta"><h4>⏹ Estudio solo de XIOM.IA y Luz</h4><p>' + (j.pausaEstudio ? 'DEJARON DE ESTUDIAR: no dan clases, ni repasan, ni hacen pruebas solas. Todo lo aprendido se queda guardado. Tú puedes seguir hablando con ellas.' : 'Estudian solas, una clase tras otra. Si quieres que dejen de estudiar por completo, apágalo aquí; lo aprendido se guarda.') + '</p><button type="button" class="m-btn" id="mEstudio">' + (j.pausaEstudio ? '▶ Volver a estudiar' : '⏹ Parar de estudiar') + '</button></div>';
   const pausa = '<div class="c-tarjeta"><h4>⏸ Conversación de XIOM.IA y Luz</h4><p>' + (j.pausaLuz ? 'Está EN PAUSA: Luz y XIOM.IA no conversan ni dan clases solas. Tú puedes seguir hablando con las dos cuando quieras (/luz).' : 'Están conversando y estudiando solas, una clase tras otra. Pausa si quieres que descansen: se guarda lo aprendido y se reanuda cuando tú digas.') + '</p><button type="button" class="m-btn" id="mPausa">' + (j.pausaLuz ? '▶ Reanudar la conversación' : '⏸ Pausar la conversación') + '</button></div>';
   return '<p class="c-nota">Apaga mentes para ver qué puede hacer XIOM.IA con menos ayuda. Lo apagado no se usa en ningún sitio: ni en el chat, ni en el estudio de Luz.</p>'
-    + (j.aviso ? '<p class="c-nota err">' + esc(j.aviso) + '</p>' : '') + pausa
+    + (j.aviso ? '<p class="c-nota err">' + esc(j.aviso) + '</p>' : '') + estudio + pausa
     + '<div class="c-tarjeta"><h4>🧪 Modo «XIOM.IA solo»</h4><p>Apaga a Luz, GPT, Antigravity, Hermes y Gemini CLI. XIOM.IA sigue usando su memoria, sus habilidades y sus herramientas, pero necesita al menos un modelo que piense para poder hablar.</p><button type="button" class="m-btn" id="mSolo">' + (j.solo ? 'Volver a encender las ayudas' : 'Activar «XIOM.IA solo»') + '</button> <button type="button" class="m-btn sec" id="mTodas">Encender todas</button> <button type="button" class="m-btn sec" id="mConsumo">Ver consumo de tokens</button></div>'
     + '<div class="c-tarjeta"><h4>Mentes que piensan (modelos gratis)</h4>' + j.mentes.filter(m => m.grupo === 'piensan').map(fila).join('') + '</div>'
     + '<div class="c-tarjeta"><h4>Mentes de ayuda</h4>' + j.mentes.filter(m => m.grupo === 'ayuda').map(fila).join('') + '</div>';
@@ -1933,6 +1936,7 @@ async function abrirMentes() {
     const enviar = async (ruta, datos) => { try { pintar(await apiJson(ruta, datos)); } catch (e) { c.insertAdjacentHTML('afterbegin', '<p class="c-nota err">' + esc(mensajeError(e)) + '</p>'); } };
     c.querySelectorAll('.m-sw').forEach(sw => sw.onchange = () => enviar('/mentes/apagar', { id: sw.dataset.id, apagada: !sw.checked }));
     c.querySelector('#mSolo').onclick = () => enviar('/mentes/solo', { activo: !j.solo });
+    c.querySelector('#mEstudio').onclick = () => enviar('/mentes/estudio', { pausado: !j.pausaEstudio });
     c.querySelector('#mPausa').onclick = () => enviar('/mentes/pausa', { pausada: !j.pausaLuz });
     c.querySelector('#mTodas').onclick = () => enviar('/mentes/todas', {});
     c.querySelector('#mConsumo').onclick = () => { cerrarCentro(); verConfiguracion(); };

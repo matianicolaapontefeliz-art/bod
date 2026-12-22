@@ -1955,18 +1955,21 @@ async function mentesApagadas(env) {
   try { const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'mentes_off'").first(); return new Set(f ? JSON.parse(f.valor) : []); } catch (e) { return new Set(); }
 }
 async function guardarApagadas(env, set) { await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('mentes_off', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(JSON.stringify([...set])).run(); }
+/* Interruptor «parar de estudiar»: apaga TODO el estudio solo (clases de Luz, repasos y pruebas). Hablar con XIOM.IA y Luz sigue funcionando. */
+async function estudioPausado(env) { const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'estudio_pausa'").first(); return !!f && f.valor === '1'; }
 async function luzPausada(env) { const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'luz_pausa'").first(); return !!f && f.valor === '1'; }
 async function estadoMentes(env) {
   const off = await mentesApagadas(env), ps = proveedores(env);
   const piensan = MENTES_PIENSAN.map(([id, nombre, papel]) => ({ id, nombre, papel, grupo: 'piensan', apagada: off.has(id), conectada: id === 'cloudflare' ? true : !!(ps[id] && ps[id].modelos && ps[id].modelos.length) })).filter(m => m.conectada);
   const ayuda = MENTES_AYUDA.map(([id, nombre, papel]) => ({ id, nombre, papel, grupo: 'ayuda', apagada: off.has(id), conectada: true }));
   const vivas = piensan.filter(m => !m.apagada).length;
-  return { pausaLuz: await luzPausada(env), mentes: [...piensan, ...ayuda], solo: ayuda.every(m => m.apagada), aviso: vivas ? '' : 'Apagaste todas las mentes que piensan: XIOM.IA no tiene con qué hablar. Enciende al menos una.' };
+  return { pausaLuz: await luzPausada(env), pausaEstudio: await estudioPausado(env), mentes: [...piensan, ...ayuda], solo: ayuda.every(m => m.apagada), aviso: vivas ? '' : 'Apagaste todas las mentes que piensan: XIOM.IA no tiene con qué hablar. Enciende al menos una.' };
 }
 async function mentesRutas(url, req, env, h) {
   const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {}, p = url.pathname, validas = new Set([...MENTES_PIENSAN, ...MENTES_AYUDA].map(m => m[0]));
   if (p === '/mentes/estado' && req.method === 'GET') return json(await estadoMentes(env), 200, h);
   if (req.method !== 'POST') return json({ error: 'No existe.' }, 404, h);
+  if (p === '/mentes/estudio') { await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('estudio_pausa', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(b.pausado ? '1' : '0').run(); return json(await estadoMentes(env), 200, h); }
   if (p === '/mentes/pausa') { await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('luz_pausa', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(b.pausada ? '1' : '0').run(); return json(await estadoMentes(env), 200, h); }
   const off = await mentesApagadas(env);
   if (p === '/mentes/apagar') { const id = texto(b.id, 20); if (!validas.has(id)) return json({ error: 'No conozco esa mente.' }, 400, h); if (b.apagada) off.add(id); else off.delete(id); }
@@ -2426,7 +2429,7 @@ async function cupoParaLuz(env) {
 const CF_DIA = 10000, CF_LUZ = 0; /* Cloudflare es la reserva de Matías y de Empanadas Real: el estudio de Luz no gasta ni una neurona */
 const neuronasDe = (entrada, salida) => Math.ceil(entrada * 0.03 + salida * 0.21);
 async function planParaLuz(env) {
-  if ((await mentesApagadas(env)).has('luz') || await luzPausada(env)) return null;
+  if ((await mentesApagadas(env)).has('luz') || await luzPausada(env) || await estudioPausado(env)) return null;
   const c = await cupoParaLuz(env);
   const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'luz_cf'").first();
   let usado = 0; try { const v = JSON.parse(f.valor); if (v.dia === diaUTC()) usado = v.n; } catch (e) {}
@@ -2849,7 +2852,7 @@ export default {
     /* El reloj suena cada 5 minutos (cada minuto agotaba las lecturas gratis de D1). Las tareas programadas y el estudio diario siguen una vez por hora (en el minuto 0) */
     const cuando = new Date(evento.scheduledTime), enPunto = cuando.getUTCMinutes() === 0;
     if (cuando.getUTCMinutes() === 45) ctx.waitUntil(sincronizarHabilidadesMemoria(env).then(r => console.log('habilidades en memoria', r), e => console.log('habilidades en memoria falló', e.message)));
-    if (cuando.getUTCMinutes() === 30) ctx.waitUntil(matiasActivo(env).then(a => a ? 'Matías está aquí: no repaso' : tickAprendizaje(env)).then(r => console.log('aprendizaje', r), e => console.log('aprendizaje falló', e.message)));
+    if (cuando.getUTCMinutes() === 30) ctx.waitUntil(estudioPausado(env).then(p => p ? 'estudio detenido por Matías' : matiasActivo(env).then(a => a ? 'Matías está aquí: no repaso' : tickAprendizaje(env))).then(r => console.log('aprendizaje', r), e => console.log('aprendizaje falló', e.message)));
     if (cuando.getUTCMinutes() % 10 === 5) ctx.waitUntil(rellenarVectores(env).then(n => n && console.log('vectores', n), e => console.log('vectores falló', e.message)));
     if (enPunto) ctx.waitUntil(hacerTareas(env).then(n => n && console.log('tareas', n), e => console.log('tareas falló', e.message)));
     /* Cada hora: un rato con Luz (él decide si conversan o estudian), mientras a Gemini le quede más de la reserva para Matías */
