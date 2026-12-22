@@ -6,10 +6,10 @@ import { createClient } from '@libsql/client';
 import { execFileSync } from 'node:child_process';
 import { TABLAS_TURSO } from './bases.js';
 const t = createClient({ url: process.env.TURSO_URL, authToken: process.env.TURSO_TOKEN });
-const d1 = sql => JSON.parse(execFileSync('npx', ['wrangler', 'd1', 'execute', 'asistente-bod', '--remote', '--json', '--command', sql], { encoding: 'utf8', shell: true, maxBuffer: 1 << 28 }))[0].results;
+const d1 = sql => JSON.parse(execFileSync('npx', ['wrangler', 'd1', 'execute', 'asistente-bod', '--remote', '--json', '--command', JSON.stringify(sql)], { encoding: 'utf8', shell: true, maxBuffer: 1 << 28 }))[0].results;
 let malas = 0;
 for (const tabla of TABLAS_TURSO) {
-  let filas; try { filas = d1(`SELECT * FROM ${tabla}`); } catch (e) { console.log(tabla + ': no existe en D1, la salto'); continue; }
+  let filas; try { filas = d1(`SELECT * FROM ${tabla}`); } catch (e) { const msg = String((e.stderr || '') + (e.stdout || '') + e.message); if (/no such table/i.test(msg)) { console.log(tabla + ': no existe en D1 (vacía), la salto'); continue; } console.log(tabla + ': NO PUDE LEER D1 → ' + msg.split('\n').find(l => /ERROR|error/.test(l))); malas++; continue; }
   await t.execute(`DELETE FROM ${tabla}`);
   for (let i = 0; i < filas.length; i += 50) {
     const lote = filas.slice(i, i + 50);
