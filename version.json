@@ -1,13 +1,23 @@
 {
-  "version": "3.42",
-  "nombre": "Dos bases de datos: D1 y Turso",
-  "fecha": "2026-12-21",
+  "version": "3.43",
+  "nombre": "Dos bases que se respaldan: D1 y Turso",
+  "fecha": "2026-12-22",
   "novedades": [
-    "Todo lo que estudia Luz (charlas, apuntes, saberes, repasos, pruebas, exámenes) puede vivir en Turso mientras D1 guarda lo demás. Se activa solo si el servidor tiene TURSO_URL y TURSO_TOKEN; sin ellos todo sigue en D1 igual que antes.",
-    "Incluye servidor/migrar-a-turso.mjs para copiar esas tablas y comprobar el número de filas.",
-    "Pruebas nuevas: ninguna de las 314 consultas del código mezcla tablas de las dos bases."
+    "Cada dato se guarda en D1 y también en Turso. Si una falla (por ejemplo el límite diario de D1), XIOM.IA sigue con la otra sin que lo notes.",
+    "Luz usa Turso como base principal y D1 como copia; todo lo demás usa D1 y Turso como copia.",
+    "Incluye servidor/respaldar-en-turso.mjs para copiar lo que falte y comprobar las filas."
   ],
   "historial": [
+    {
+      "version": "3.42",
+      "nombre": "Dos bases de datos: D1 y Turso",
+      "fecha": "2026-12-21",
+      "novedades": [
+        "Todo lo que estudia Luz (charlas, apuntes, saberes, repasos, pruebas, exámenes) puede vivir en Turso mientras D1 guarda lo demás. Se activa solo si el servidor tiene TURSO_URL y TURSO_TOKEN; sin ellos todo sigue en D1 igual que antes.",
+        "Incluye servidor/migrar-a-turso.mjs para copiar esas tablas y comprobar el número de filas.",
+        "Pruebas nuevas: ninguna de las 314 consultas del código mezcla tablas de las dos bases."
+      ]
+    },
     {
       "version": "3.41",
       "nombre": "Ahorro de lecturas: rápido y estable",

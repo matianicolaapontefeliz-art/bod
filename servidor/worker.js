@@ -2839,13 +2839,13 @@ async function rutas(req, env, ctx) {
 
 export default {
   async fetch(req, env, ctx) {
-    env = conBases(env); /* D1 + Turso si hay claves de Turso */
+    env = conBases(env, { ctx }); /* D1 + Turso: cada una respalda a la otra */
     try { return await rutas(req, env, ctx); }
     catch (e) { console.log('error', e.stack || e.message); return json({ error: 'Algo falló en el servidor.' }, 500, cors(req.headers.get('Origin'))); }
   },
   /* Una vez al día (ver [triggers] en wrangler.toml): XIOM.IA estudia solo */
   async scheduled(evento, env, ctx) {
-    env = conBases(env);
+    env = conBases(env, { ctx });
     /* El reloj suena cada 5 minutos (cada minuto agotaba las lecturas gratis de D1). Las tareas programadas y el estudio diario siguen una vez por hora (en el minuto 0) */
     const cuando = new Date(evento.scheduledTime), enPunto = cuando.getUTCMinutes() === 0;
     if (cuando.getUTCMinutes() === 45) ctx.waitUntil(sincronizarHabilidadesMemoria(env).then(r => console.log('habilidades en memoria', r), e => console.log('habilidades en memoria falló', e.message)));
