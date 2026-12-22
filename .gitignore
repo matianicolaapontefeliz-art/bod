@@ -4,3 +4,4 @@ anterior (modo web)/
 *.log
 .env
 servidor/publico/
+servidor/respaldo/assets.gen.mjs
