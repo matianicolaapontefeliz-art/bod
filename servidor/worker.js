@@ -2074,10 +2074,67 @@ async function notaIngenieria(env, pregunta) {
   const comprobados = (ok.results || []).map(x => (LENGUAJES[x.lenguaje] || {}).nombre).filter(Boolean);
   return '\n\n[NOTA DE INGENIERÍA, calculada por el servidor; no la escribió Matías] Análisis del pedido: ' + r.capas.map(c => c.capa + ' → ' + c.lenguajes.join(', ') + ' (' + c.porque + ')').join(' | ') + '.' + (r.evitar.length ? ' NO agregues: ' + r.evitar.join(' ') : '') + (r.autorizacion.length ? ' ANTES de hacerlo pídele permiso a Matías: ' + r.autorizacion.join(' ') : '') + ' Cada archivo va en el lenguaje de su capa y debe aportar algo real; si una capa no hace falta, no la crees. ' + (r.capas.some(c => c.capa === 'frontend') ? ' ' + CONTRATO_WEB : '') + ' Lenguajes COMPROBADOS con pruebas reales' + (comprobados.length ? ': ' + comprobados.join(', ') + '. Con los demás avísale a Matías que no los has probado y verifica tu código antes de entregarlo.' : ': ninguno todavía; verifica tu código antes de entregarlo.');
 }
+
+/* ---------- Constructor de páginas web por partes ----------
+   Un solo mensaje sale corto (el modelo se resume). Aquí cada parte es su propia llamada, con su mínimo de líneas, y se revisa:
+   plan → index.html → styles.css → app.js. Si una parte sale corta, se le pide una versión más completa antes de seguir. */
+const MIN_LINEAS = { html: 280, css: 420, js: 130 };
+const contarLineas = t => String(t || '').split('\n').filter(l => l.trim()).length;
+function sacarCodigo(t) {
+  t = String(t || '').replace(/<pensamiento>[\s\S]*?<\/pensamiento>/g, '');
+  const m = t.match(/```[a-zA-Z]*\n([\s\S]*?)```/) || t.match(/```[a-zA-Z]*\n([\s\S]*)$/);
+  return (m ? m[1] : t).trim();
+}
+function construirWeb(env, pedido, guia, auth) {
+  /* Cada parte corre en su propia petición interna (el plan gratis permite 50 llamadas por petición) */
+  const llamar = async (messages, { max, tarea }) => { const r = await env.YO.fetch('https://yo.interno/web/parte', { method: 'POST', headers: { Authorization: auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ messages, max, tarea }) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('error ' + r.status)); return j; };
+  const enc = new TextEncoder();
+  return new ReadableStream({
+    async start(c) {
+      const dec = t => c.enqueue(enc.encode('data: ' + JSON.stringify({ t }) + '\n\n'));
+      let todo = '', modelo = 'web';
+      const di = t => { todo += t; dec(t); };
+      const sis = 'Eres XIOM.IA, programador web senior y diseñador de nivel de estudio. Escribes código COMPLETO y listo para usar: nunca lo abrevies, nunca dejes «...» ni comentarios como «aquí va más». Todo el texto de la página en español, real y específico del tema (nada de Lorem ipsum).\n\nGUÍA DE DISEÑO PROFESIONAL (síguela):\n' + guia.slice(0, 7000);
+      const pedirParte = async (usuario, tipo) => {
+        let r = await llamar( [{ role: 'system', content: sis }, { role: 'user', content: usuario }], { max: 8000, tarea: 'codigo' });
+        modelo = r.modelo || modelo; let cod = sacarCodigo(r.texto);
+        if (contarLineas(cod) < MIN_LINEAS[tipo]) {
+          di('\n_(La parte salió corta, con ' + contarLineas(cod) + ' líneas. La amplío para que quede profesional.)_\n');
+          r = await llamar( [{ role: 'system', content: sis }, { role: 'user', content: usuario }, { role: 'assistant', content: '```\n' + cod.slice(0, 12000) + '\n```' }, { role: 'user', content: 'Está incompleto y básico: tiene ' + contarLineas(cod) + ' líneas y debe tener al menos ' + MIN_LINEAS[tipo] + '. Reescríbelo COMPLETO, más rico y profesional: más secciones/reglas/detalles reales, todos los estados y adaptación a celular. Responde solo con el bloque de código final.' }], { max: 8000, tarea: 'codigo' });
+          modelo = r.modelo || modelo; const mejor = sacarCodigo(r.texto); if (contarLineas(mejor) > contarLineas(cod)) cod = mejor;
+        }
+        return cod;
+      };
+      try {
+        di('🧱 **Voy a construir tu página por partes:** plan → HTML → CSS → JavaScript.\n\n⏳ Parte 0 de 4: el plan…\n');
+        const plan = (await llamar( [{ role: 'system', content: sis }, { role: 'user', content: 'PEDIDO: ' + pedido + '\n\nEscribe el PLAN de la página en máximo 300 palabras: para quién es y qué debe hacer la persona; tipo de página; paleta con colores hex (marca, neutros con matiz, acento); 1 o 2 tipografías de Google Fonts; lista ordenada de al menos 8 secciones con el contenido real de cada una (títulos, textos, precios o datos inventados pero creíbles); y la idea visual propia. Solo el plan, sin código.' }], { max: 1500, tarea: 'general' })).texto.replace(/<pensamiento>[\s\S]*?<\/pensamiento>/g, '').trim();
+        di('\n**Plan**\n' + plan + '\n\n⏳ Parte 1 de 4: index.html…\n');
+        const html = await pedirParte('PEDIDO: ' + pedido + '\n\nPLAN:\n' + plan + '\n\nEscribe SOLO el archivo index.html COMPLETO (mínimo ' + MIN_LINEAS.html + ' líneas): HTML5 semántico, meta viewport, título y descripción, Open Graph, fuentes de Google Fonts del plan (con preconnect y display=swap; títulos con una fuente de diseño con carácter, no Arial), enlaza <link rel="stylesheet" href="styles.css"> y <script src="app.js" defer>. Incluye TODAS las secciones del plan con su contenido real, imágenes con alt que SIEMPRE carguen (NUNCA archivos locales que no existen como logo.png o hero.jpg): usa fotos de https://picsum.photos/seed/PALABRA/1200/800 (cambia PALABRA por cada foto), ilustraciones SVG escritas en línea, o fondos con degradado; el logotipo va como texto con la fuente de títulos o un SVG en línea. Iconos en SVG dibujados (sin emojis). Las listas del menú sin viñetas, formularios con etiquetas y menú móvil. Responde solo con un bloque ```html.', 'html');
+        di('\n### index.html (' + contarLineas(html) + ' líneas)\n```html\n' + html + '\n```\n\n⏳ Parte 2 de 4: styles.css…\n');
+        const css = await pedirParte('PEDIDO: ' + pedido + '\n\nPLAN:\n' + plan + '\n\nEste es el index.html ya hecho:\n```html\n' + html.slice(0, 14000) + '\n```\n\nEscribe SOLO styles.css COMPLETO (mínimo ' + MIN_LINEAS.css + ' líneas) para ESE HTML exacto (usa sus clases e ids): variables :root (colores del plan, familias de títulos y texto del plan, títulos grandes con clamp(), text-wrap: balance, escala de tipografía, espacios en múltiplos de 8, radios, sombras suaves), reset (incluye ul,ol{list-style:none;margin:0;padding:0}), tipografía, diseño de cada sección, menú en una sola fila alineada, imágenes con object-fit:cover y fondo de respaldo, texto sobre imagen con una capa oscura que asegure contraste, grid/flex, hover y :focus-visible en todo lo interactivo, estados de formulario, animaciones suaves con prefers-reduced-motion, y adaptación a 360px, 768px y 1280px. Responde solo con un bloque ```css.', 'css');
+        di('\n### styles.css (' + contarLineas(css) + ' líneas)\n```css\n' + css + '\n```\n\n⏳ Parte 3 de 4: app.js…\n');
+        const js = await pedirParte('PEDIDO: ' + pedido + '\n\nEste es el index.html ya hecho:\n```html\n' + html.slice(0, 14000) + '\n```\n\nEscribe SOLO app.js COMPLETO (mínimo ' + MIN_LINEAS.js + ' líneas) para ESE HTML (usa sus ids y clases): menú móvil accesible, desplazamiento suave, validación de formularios con mensajes claros, animaciones al aparecer con IntersectionObserver, y lo propio del tipo de página (carrito y filtros en tienda, reserva en restaurante, acordeón de preguntas, etc.). Sin librerías. Responde solo con un bloque ```javascript.', 'js');
+        di('\n### app.js (' + contarLineas(js) + ' líneas)\n```javascript\n' + js + '\n```\n\n');
+        di('✅ **Listo: ' + (contarLineas(html) + contarLineas(css) + contarLineas(js)) + ' líneas en total.** Guarda los tres archivos en la misma carpeta (index.html, styles.css y app.js) y ábrela en Visual Studio Code; abre index.html en el navegador para verla. Dime qué parte quieres que mejore y la rehago.');
+      } catch (e) { di('\n⚠️ No pude terminar la página: ' + texto(e.message, 200) + '. Lo que alcancé a hacer está arriba; dime «sigue» y continúo.'); }
+      c.enqueue(enc.encode('data: ' + JSON.stringify({ fin: true }) + '\n\n')); c.close();
+    },
+  });
+}
 async function chat(req, env, ctx, h) {
   const b = await req.json().catch(() => ({}));
   const chatId = texto(b.chat, 60) || 'sin-chat', pregunta = texto(b.mensaje);
   if (!pregunta) return json({ error: 'Escribe algo.' }, 400, h);
+  /* Pedido de una página o sitio web: camino corto (sin memorias ni búsquedas, que gastan las llamadas del plan gratis) y construcción por partes */
+  { const n = sinAcentos(pregunta);
+    if (pregunta.length < 1500 && !pregunta.includes('```') && !b.reintento && !b.sinPartes && !b.autonomo && !b.bot && !pregunta.startsWith('/') && VERBO_CREAR.test(n)
+      && /\b(pagina|paginas|sitio|sitios|landing|portafolio|tienda en linea|web)\b/.test(n) && !/\b(explica|que es|como funciona|cual es|diferencia|error|arregla|corrige)\b/.test(n)) {
+      const pro = BASE.find(x => x.nombre === 'diseno-web-profesional');
+      if (pro) {
+        ctx.waitUntil(env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, creado) VALUES (?1, ?2, ?3, ?4)').bind(chatId, 'yo', pregunta, ahora()).run().catch(() => {}));
+        return new Response(construirWeb(env, pregunta, pro.texto, req.headers.get('Authorization') || ''), { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Bod-Modelo': 'web-por-partes', 'X-Bod-Habilidad': 'diseno-web-profesional', ...h } });
+      }
+    } }
   const dia = diaHoy(), uso = await env.DB.prepare('SELECT mensajes FROM uso WHERE dia = ?1').bind(dia).first();
   if (uso && uso.mensajes >= TOPE_DIA) return json({ error: 'Por hoy ya hablamos mucho. Mañana seguimos.' }, 429, h);
   if (!b.reintento) await env.DB.batch([
@@ -2544,6 +2601,7 @@ async function rutas(req, env, ctx) {
 
   if (req.method === 'POST' && ['/chat', '/escuchar', '/ejecutar', '/encargos'].includes(url.pathname)) ctx.waitUntil(marcarActivo(env).catch(() => {}));
   if (url.pathname === '/chat' && req.method === 'POST') return chat(req, env, ctx, h);
+  if (url.pathname === '/web/parte' && req.method === 'POST') { const b = await req.json().catch(() => ({})); try { const r = await pensar(env, Array.isArray(b.messages) ? b.messages.slice(0, 8).map(m => ({ role: m.role === 'assistant' ? 'assistant' : m.role === 'system' ? 'system' : 'user', content: String(m.content || '').slice(0, 30000) })) : [], { max: Math.min(+b.max || 8000, 8000), tarea: b.tarea === 'general' ? 'general' : 'codigo' }); return json({ texto: r.texto, modelo: r.modelo }, 200, h); } catch (e) { return json({ error: texto(e.message, 200) }, 502, h); } }
   if (url.pathname === '/reflexionar' && req.method === 'POST') return reflexionar(req, env, h);
   if (url.pathname === '/aprender' && req.method === 'POST') {
     const b = await req.json().catch(() => ({}));

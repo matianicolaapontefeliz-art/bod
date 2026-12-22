@@ -48,3 +48,8 @@ command = "node preparar.mjs"
 [assets]
 directory = "./publico"
 binding = "ASSETS"
+
+# Para construir páginas por partes: el servidor se llama a sí mismo (cada parte tiene su propio cupo de llamadas)
+[[services]]
+binding = "YO"
+service = "asistente-bod"

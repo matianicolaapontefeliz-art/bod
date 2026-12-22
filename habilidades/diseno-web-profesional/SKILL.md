@@ -20,12 +20,29 @@ Una página profesional NO es un archivo corto. Una página real tiene entre 400
 - **Tipografía:** máximo 2 familias, con una escala clara (por ejemplo 14, 16, 20, 28, 40, 64 px). Línea de texto de 65 a 75 caracteres, interlineado 1.5 en párrafos, títulos de 1.1 a 1.2. Evita usar como letra de títulos solo Arial o Inter sin criterio: elige una con carácter (Google Fonts, bien cargada).
 - **Espacio:** un sistema de múltiplos de 8. Elementos relacionados juntos y secciones bien separadas (80–120 px arriba y abajo en escritorio). Más espacio sobre un título que debajo.
 - **Jerarquía:** en 3 segundos se entiende qué es, para quién y qué hacer. Un solo botón principal por pantalla; los demás son secundarios.
+- **Imágenes que cargan:** nunca enlaces a archivos locales que no existen (logo.png, hero.jpg). Usa fotos de picsum.photos con una palabra distinta en cada una, SVG en línea o degradados. El logotipo puede ser texto con la fuente de títulos. Menús y listas con `list-style:none`.
 - **Imágenes e iconos:** reales o ilustraciones dibujadas en SVG, con un solo estilo y grosor. NO uses emojis como iconos. Todas con ancho y alto definidos, loading="lazy" y tamaño adecuado.
 - **Movimiento:** una o dos animaciones con intención (entrada del título, hover de tarjetas, scroll suave), suaves (200–600 ms, ease-out). Respeta prefers-reduced-motion.
 - **Sombras:** con desplazamiento y desenfoque suave, nunca halos de color de adorno. Nada de tarjetas dentro de tarjetas, ni cuadrículas de tarjetas idénticas como único recurso de la página.
 - **Estados:** hover, foco visible con teclado, desactivado, cargando, error y vacío en cada control. Los errores dicen qué pasó y cómo arreglarlo. Los botones nombran su acción («Reservar mesa», no «Enviar»).
 - **Celular primero:** diseña desde 360px hacia arriba, botones de al menos 44px, sin scroll horizontal, menú que se pliega.
 - **Accesibilidad y velocidad:** HTML semántico, navegación con teclado, aria solo donde haga falta, imágenes optimizadas, CSS sin repetir, sin JavaScript que bloquee. Pon también favicon, Open Graph y datos de contacto reales.
+
+## Letras diseñadas (tipografía con personalidad)
+- **Siempre carga fuentes de Google Fonts** con <link rel="preconnect"> y <link href="https://fonts.googleapis.com/css2?family=...&display=swap">. Nunca dejes solo Arial, Times o la fuente del sistema como voz de los títulos.
+- **Dos familias como máximo:** una de **títulos** con carácter y una de **texto** muy legible. Un título distinto del texto crea jerarquía al instante.
+- **Combinaciones probadas por tipo de página** (elige una y adáptala, no copies siempre la misma):
+  - Restaurante o gastronomía: títulos en serif elegante con carácter (Bodoni Moda, Gloock, Young Serif o Abril Fatface) + texto en Karla o Work Sans.
+  - Tecnología / startup / panel: títulos en Sora, Manrope, Bricolage Grotesque o Onest + texto en la misma familia en peso 400.
+  - Tienda de moda o belleza: títulos finos en Italiana, Marcellus o Cormorant Infant + texto en Jost o Outfit.
+  - Portafolio creativo: títulos grandes en Unbounded, Familjen Grotesk o Syne + texto en Hanken Grotesk.
+  - Institucional, escuela, salud: títulos en Merriweather Sans, Libre Franklin o Rubik + texto en Source Sans 3 o Nunito Sans.
+  - Blog o lectura larga: títulos en Libre Baskerville o Literata + texto en Source Serif 4 o Lora.
+  - Infantil o divertido: títulos en Fredoka, Baloo 2 o Chewy + texto en Nunito.
+  - Código y datos: JetBrains Mono o IBM Plex Mono solo para código y cifras.
+- **Escala y peso:** títulos grandes con `clamp()` (por ejemplo `font-size: clamp(2.4rem, 6vw, 5rem)`), peso 600–800, interlineado 1.05–1.15 y `letter-spacing` de -0.02em; texto de 16–18px con interlineado 1.6. Usa `text-wrap: balance` en títulos y `text-wrap: pretty` en párrafos.
+- **Detalles que dan nivel:** un título con una palabra destacada (otro peso, otro color o cursiva de la misma familia); mayúsculas pequeñas con `letter-spacing: .08em` solo para etiquetas cortas; cifras con `font-variant-numeric: tabular-nums`; `font-optical-sizing: auto`; `-webkit-font-smoothing: antialiased`.
+- **Evita:** más de 2 familias, cursivas largas en párrafos, mayúsculas en todo un párrafo, texto sobre imagen sin capa que asegure contraste, y texto con degradado.
 
 ## Qué lleva cada tipo de página
 **Landing / página de producto o servicio:** barra de navegación fija; hero con promesa en una frase, subtítulo, botón principal y una imagen o demo real; prueba social (logos, testimonios con nombre, cifras reales); beneficios explicados (no una fila de íconos iguales); cómo funciona en 3 pasos; precios o planes con el recomendado marcado; preguntas frecuentes (acordeón); llamada final a la acción; pie con enlaces, contacto y legales.
