@@ -1788,7 +1788,7 @@ ${extra.bot.instrucciones}
 HABILIDAD ACTIVA: ${extra.habilidad.nombre} (${extra.habilidad.titulo})
 Sigue esta guía. Está en inglés: tú responde en español. Algunas partes hablan de herramientas, scripts o comandos que tú no tienes: usa solo las ideas y los criterios.
 <guia>
-${extra.habilidad.texto.slice(0, 12000)}
+${extra.habilidad.texto.slice(0, 14000)}
 </guia>${extra.habilidad.apoyo ? `
 
 HABILIDAD DE APOYO: ${extra.habilidad.apoyo.nombre} (${extra.habilidad.apoyo.titulo}). Úsala junto con la principal (es un resumen):
@@ -2078,7 +2078,7 @@ async function notaIngenieria(env, pregunta) {
 /* ---------- Constructor de páginas web por partes ----------
    Un solo mensaje sale corto (el modelo se resume). Aquí cada parte es su propia llamada, con su mínimo de líneas, y se revisa:
    plan → index.html → styles.css → app.js. Si una parte sale corta, se le pide una versión más completa antes de seguir. */
-const MIN_LINEAS = { html: 280, css: 420, js: 130 };
+const MIN_LINEAS = { html: 420, css: 600, js: 220, css2: 320 };
 const contarLineas = t => String(t || '').split('\n').filter(l => l.trim()).length;
 function sacarCodigo(t) {
   t = String(t || '').replace(/<pensamiento>[\s\S]*?<\/pensamiento>/g, '');
@@ -2103,6 +2103,38 @@ const PAREJAS = [
 ];
 const PAREJA_BASE = { titulo: 'Bricolage Grotesque', texto: 'Onest', gen: 'sans-serif', peso: 700 };
 const parejaPara = pedido => { const n = sinAcentos(pedido); return PAREJAS.find(x => x.re.test(n)) || PAREJA_BASE; };
+
+
+/* Sistema de medidas y colocación: base común a toda página (anchos, espacios, rejillas, imágenes, controles). Va con :where() (peso cero): lo que el modelo escribió a propósito manda; esto solo rellena lo que faltó. */
+const MEDIDAS_CSS = `
+
+/* ===== Sistema de medidas y colocación (XIOM.IA) ===== */
+:root{--max:1200px;--gutter:clamp(1rem,4vw,2rem);--s-1:.25rem;--s-2:.5rem;--s-3:.75rem;--s-4:1rem;--s-6:1.5rem;--s-8:2rem;--s-12:3rem;--s-16:4rem;--s-24:6rem;--seccion:clamp(3.5rem,8vw,7rem);--radio:12px;--cabecera:4.5rem}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:calc(var(--cabecera) + 1rem);scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;overflow-x:clip}
+:where(img,video,canvas,svg,iframe){max-width:100%}
+:where(img,video){height:auto;display:block}
+:where([class*="container"],[class*="wrapper"],[class*="inner"],[class*="contenedor"]){width:min(100% - 2*var(--gutter),var(--max));margin-inline:auto}
+:where(section){padding-block:var(--seccion)}
+:where(h1,h2,h3,h4,h5,p,ul,ol,figure,blockquote){margin-block:0}
+:where(h1,h2,h3,h4){margin-bottom:.5em}
+:where(p+p){margin-top:1em}
+:where([class*="grid"],[class*="flex"],[class*="row"],[class*="cards"],[class*="list"])>*{min-width:0}
+:where([class*="grid"],[class*="cards"]){gap:clamp(1rem,2.5vw,2rem)}
+:where([class*="card"]){border-radius:var(--radio);overflow:hidden}
+:where([class*="card"] img,[class*="gallery"] img,[class*="galeria"] img){width:100%;aspect-ratio:4/3;object-fit:cover}
+:where(button,[class*="btn"],input:not([type="checkbox"],[type="radio"]),select,textarea){min-height:44px}
+:where(input:not([type="checkbox"],[type="radio"]),select,textarea){width:100%;padding:.7rem .9rem;border-radius:8px;font:inherit}
+:where(textarea){min-height:8rem;resize:vertical}
+:where(button,[class*="btn"]){padding-inline:1.25rem;cursor:pointer}
+:where(header,[class*="site-header"],[class*="navbar"]){min-height:var(--cabecera)}
+:where(nav ul,[class*="nav"] ul){display:flex;flex-wrap:wrap;align-items:center;gap:clamp(.75rem,2vw,2rem)}
+:where(footer){padding-block:var(--s-12)}
+:where(table){width:100%;border-collapse:collapse}
+:where(th,td){padding:.75rem 1rem;text-align:left}
+@media (max-width:600px){:where(section){padding-block:clamp(2.5rem,10vw,4rem)}}
+`;
 
 /* Fotos reales verificadas (Unsplash). El modelo escribe «foto:tema» y el servidor pone la dirección buena, porque las direcciones que se inventa fallan. */
 const FOTOS = { art: '1513364776144-60967b0f800f', barber: '1503951914875-452162b0f3f1', beauty: '1522335789203-aabd1fc54bc9', bread: '1509440159596-0249088772ff', cake: '1578985545062-69928b1d9587', car: '1494976388531-d1058494cdd8', city: '1480714378408-67cf0d13bc1b', coffee: '1495474472287-4d71bcdd2085', construction: '1504307651254-35680f356dfd', fashion: '1441986300917-64674bd600d8', fitness: '1571019613454-1cb2f99b2d8b', flowers: '1490750967868-88aa4486c946', food: '1504674900247-0877df9cc836', gym: '1534438327276-14e5300c3a48', hotel: '1566073771259-6a8506099945', house: '1564013799919-ab600027ffc6', kids: '1503454537195-1dcabb73ffb9', medical: '1576091160399-112ba8d25d1d', nature: '1441974231531-c6227db76b6e', pets: '1587300003388-59208cc962cb', photo: '1516035069371-29a1b244cc32', pizza: '1513104890138-7c749659a591', restaurant: '1517248135467-4c7edcad34c4', school: '1503676260728-1c00da094a0b', shop: '1472851294608-062f824d29cc', spa: '1540555700478-4be289fbecef', team: '1522071820081-009f0129c71c', tech: '1498050108023-c5249f4df085', travel: '1488646953014-85cb44e25828' };
@@ -2186,7 +2218,8 @@ function fondo(e){for(var n=e;n&&n.nodeType===1;n=n.parentElement){var c=getComp
 function contraste(){try{document.querySelectorAll('header a,nav a,nav button,main h1,main h2,main h3,main h4,main p,main li,main label,main small,footer a,footer p,footer li,footer h3,footer h4,section a,section p,section li,section h1,section h2,section h3').forEach(function(e){
 if(!e.textContent.trim()||e.closest('button,[class*="btn"],[class*="button"],input'))return;var bg=fondo(e);if(!bg)return;var l1=lum(getComputedStyle(e).color),l2=lum(bg);if(l1===null||l2===null)return;
 var r=(Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05);if(r<4.5){e.style.color=l2>0.4?'#161616':'#ffffff'}})}catch(x){}}
-function todo(){ver();contraste()}
+function desborde(){try{var w=document.documentElement.clientWidth;document.querySelectorAll('body *').forEach(function(e){var c=getComputedStyle(e);if(c.position==='fixed'||c.display==='none'||e.closest('[class*="carousel"],[class*="slider"],[class*="marquee"],[class*="scroll"]'))return;var r=e.getBoundingClientRect();if(r.width>w+1){e.style.maxWidth='100%';e.style.boxSizing='border-box'}})}catch(x){}}
+function todo(){ver();contraste();desborde()}
 window.addEventListener('load',function(){(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(function(){contraste()});setTimeout(todo,2500)});setTimeout(todo,5000);})();
 </script>`;
 function conRedDeSeguridad(html) { return /<\/body>/i.test(html) ? html.replace(/<\/body>/i, REDE_SEGURIDAD + '\n</body>') : html + '\n' + REDE_SEGURIDAD; }
@@ -2203,7 +2236,7 @@ function construirWeb(env, pedido, guia, auth) {
       const STOP = new Set(['para','una','un','mi','pagina','paginas','web','sitio','hazme','crea','crear','hacer','haz','del','de','la','el','con','que','por','las','los','necesito','quiero','nueva','nuevo']);
       const slug = 'web-' + ((sinAcentos(pedido).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w)).slice(0, 3).join('-')) || 'nueva') + '-' + Date.now().toString(36).slice(-3);
       const di = t => { todo += t; dec(t); };
-      const sis = 'Eres XIOM.IA, programador web senior y diseñador de nivel de estudio. Escribes código COMPLETO y listo para usar: nunca lo abrevies, nunca dejes «...» ni comentarios como «aquí va más». Todo el texto de la página en español, real y específico del tema (nada de Lorem ipsum).\n\nGUÍA DE DISEÑO PROFESIONAL (síguela):\n' + guia.slice(0, 7000);
+      const sis = 'Eres XIOM.IA, programador web senior y diseñador de nivel de estudio. Escribes código COMPLETO y listo para usar: nunca lo abrevies, nunca dejes «...» ni comentarios como «aquí va más». Todo el texto de la página en español, real y específico del tema (nada de Lorem ipsum).\n\nGUÍA DE DISEÑO PROFESIONAL (síguela):\n' + guia.slice(0, 14000);
       const pedirParte = async (usuario, tipo) => {
         let r = await llamar( [{ role: 'system', content: sis }, { role: 'user', content: usuario }], { max: 8000, tarea: 'codigo' });
         modelo = r.modelo || modelo; let cod = sacarCodigo(r.texto);
@@ -2215,21 +2248,25 @@ function construirWeb(env, pedido, guia, auth) {
         return cod;
       };
       try {
-        di('🧱 **Voy a construir tu página por partes:** plan → HTML → CSS → JavaScript.\n\n⏳ Parte 0 de 4: el plan…\n');
+        di('🧱 **Voy a construir tu página por partes:** plan → HTML → CSS → componentes → JavaScript.\n\n⏳ Parte 0 de 5: el plan…\n');
         const plan = (await llamar( [{ role: 'system', content: sis }, { role: 'user', content: 'PEDIDO: ' + pedido + '\n\nEscribe el PLAN de la página en máximo 300 palabras: para quién es y qué debe hacer la persona; tipo de página; paleta con colores hex (marca, neutros con matiz, acento); las tipografías OBLIGATORIAS son: títulos en '+parejaPara(pedido).titulo+' y texto en '+parejaPara(pedido).texto+' (no uses otras); lista ordenada de al menos 8 secciones con el contenido real de cada una (títulos, textos, precios o datos inventados pero creíbles); y la idea visual propia. Solo el plan, sin código.' }], { max: 1500, tarea: 'general' })).texto.replace(/<pensamiento>[\s\S]*?<\/pensamiento>/g, '').trim();
-        di('\n**Plan**\n' + plan + '\n\n⏳ Parte 1 de 4: index.html…\n');
-        let html = await pedirParte('PEDIDO: ' + pedido + '\n\nPLAN:\n' + plan + '\n\nEscribe SOLO el archivo index.html COMPLETO (mínimo ' + MIN_LINEAS.html + ' líneas): HTML5 semántico, meta viewport, título y descripción, Open Graph, las fuentes de Google Fonts '+parejaPara(pedido).titulo+' (títulos) y '+parejaPara(pedido).texto+' (texto) con preconnect y display=swap, enlaza <link rel="stylesheet" href="styles.css"> y <script src="app.js" defer>. Incluye TODAS las secciones del plan con su contenido real, imágenes con alt que SIEMPRE carguen (NUNCA archivos locales que no existen como logo.png o hero.jpg): para fotos escribe SOLO «foto:tema» donde se necesite la dirección (por ejemplo src="foto:gym" o background-image: url(foto:gym)); temas disponibles: '+Object.keys(FOTOS).join(', ')+' (el servidor pone la foto real; NUNCA inventes direcciones de internet), ilustraciones SVG escritas en línea, o fondos con degradado; el logotipo va como texto con la fuente de títulos o un SVG en línea. Iconos en SVG dibujados (sin emojis). Las listas del menú sin viñetas. PROHIBIDO pantalla de carga o preloader. Todo el contenido debe verse sin esperar a ningún JavaScript, formularios con etiquetas y menú móvil. Responde solo con un bloque ```html.', 'html');
+        di('\n**Plan**\n' + plan + '\n\n⏳ Parte 1 de 5: index.html…\n');
+        let html = await pedirParte('PEDIDO: ' + pedido + '\n\nPLAN:\n' + plan + '\n\nEscribe SOLO el archivo index.html COMPLETO (mínimo ' + MIN_LINEAS.html + ' líneas): HTML5 semántico, meta viewport, título y descripción, Open Graph, las fuentes de Google Fonts '+parejaPara(pedido).titulo+' (títulos) y '+parejaPara(pedido).texto+' (texto) con preconnect y display=swap, enlaza <link rel="stylesheet" href="styles.css"> y <link rel="stylesheet" href="componentes.css"> (en ese orden) y <script src="app.js" defer>. Incluye TODAS las secciones del plan (mínimo 9 secciones distintas) con su contenido real y abundante (títulos, párrafos de 2 a 3 frases, listas, cifras, tarjetas de 4 a 6 elementos, testimonios con nombre, preguntas frecuentes de 5 preguntas, pie de página completo con enlaces y contacto), imágenes con alt que SIEMPRE carguen (NUNCA archivos locales que no existen como logo.png o hero.jpg): para fotos escribe SOLO «foto:tema» donde se necesite la dirección (por ejemplo src="foto:gym" o background-image: url(foto:gym)); temas disponibles: '+Object.keys(FOTOS).join(', ')+' (el servidor pone la foto real; NUNCA inventes direcciones de internet), ilustraciones SVG escritas en línea, o fondos con degradado; el logotipo va como texto con la fuente de títulos o un SVG en línea. Iconos en SVG dibujados (sin emojis). Las listas del menú sin viñetas. PROHIBIDO pantalla de carga o preloader. Todo el contenido debe verse sin esperar a ningún JavaScript, formularios con etiquetas y menú móvil. Responde solo con un bloque ```html.', 'html');
         html = conRedDeSeguridad(html);
-        di('\n✔ index.html listo (' + contarLineas(html) + ' líneas)\n\n⏳ Parte 2 de 4: styles.css…\n');
-        let css = await pedirParte('PEDIDO: ' + pedido + '\n\nPLAN:\n' + plan + '\n\nEste es el index.html ya hecho:\n```html\n' + html.slice(0, 14000) + '\n```\n\nEscribe SOLO styles.css COMPLETO (mínimo ' + MIN_LINEAS.css + ' líneas) para ESE HTML exacto (usa sus clases e ids): variables :root (colores del plan, font-family de títulos '+parejaPara(pedido).titulo+' y de texto '+parejaPara(pedido).texto+', títulos grandes con clamp(), text-wrap: balance, escala de tipografía, espacios en múltiplos de 8, radios, sombras suaves), reset (incluye ul,ol{list-style:none;margin:0;padding:0}), NADA empieza con opacity:0 ni visibility:hidden por defecto (las animaciones de entrada usan @keyframes con animation-fill-mode: both y se ven aunque falle el JavaScript; si usas clases de aparición al hacer scroll, lo oculto va SOLO bajo html.js y el HTML agrega esa clase con un script en línea), texto claro sobre imagen siempre con un background-color oscuro de respaldo en la sección, Los enlaces del menú y todo texto con contraste mínimo 4.5:1 sobre su fondo (nunca gris claro sobre blanco). TODO el texto del héroe y de cualquier sección con foto de fondo en color claro explícito (#fff o crema, también las palabras resaltadas: usa el color de acento solo si contrasta bien) con una capa oscura degradada encima de la foto (contraste mínimo 4.5:1), tipografía, diseño de cada sección, menú en una sola fila alineada (logotipo y enlaces con white-space:nowrap, enlaces con gap, y a 900px o menos pasan al menú móvil), imágenes con object-fit:cover y fondo de respaldo, texto sobre imagen con una capa oscura que asegure contraste, grid/flex, hover y :focus-visible en todo lo interactivo, estados de formulario, animaciones suaves con prefers-reduced-motion, y adaptación a 360px, 768px y 1280px. Responde solo con un bloque ```css.', 'css');
-        di('\n✔ styles.css listo (' + contarLineas(css) + ' líneas)\n\n⏳ Parte 3 de 4: app.js…\n');
-        let js = await pedirParte('PEDIDO: ' + pedido + '\n\nEste es el index.html ya hecho:\n```html\n' + html.slice(0, 14000) + '\n```\n\nEscribe SOLO app.js COMPLETO (mínimo ' + MIN_LINEAS.js + ' líneas) para ESE HTML (usa sus ids y clases): menú móvil accesible, desplazamiento suave, validación de formularios con mensajes claros, animaciones al aparecer con IntersectionObserver, y lo propio del tipo de página (carrito y filtros en tienda, reserva en restaurante, acordeón de preguntas, etc.). Sin librerías. Responde solo con un bloque ```javascript.', 'js');
+        di('\n✔ index.html listo (' + contarLineas(html) + ' líneas)\n\n⏳ Parte 2 de 5: styles.css…\n');
+        let css = await pedirParte('PEDIDO: ' + pedido + '\n\nPLAN:\n' + plan + '\n\nEste es el index.html ya hecho:\n```html\n' + html.slice(0, 14000) + '\n```\n\nEscribe SOLO styles.css COMPLETO (mínimo ' + MIN_LINEAS.css + ' líneas) para ESE HTML exacto (usa sus clases e ids), con sistema de medidas (contenedor de 1200px máximo centrado, secciones con padding vertical de 80 a 120px en escritorio y 48 a 64px en celular, rejillas con gap consistente, alturas iguales en tarjetas de una fila): variables :root (colores del plan, font-family de títulos '+parejaPara(pedido).titulo+' y de texto '+parejaPara(pedido).texto+', títulos grandes con clamp(), text-wrap: balance, escala de tipografía, espacios en múltiplos de 8, radios, sombras suaves), reset (incluye ul,ol{list-style:none;margin:0;padding:0}), NADA empieza con opacity:0 ni visibility:hidden por defecto (las animaciones de entrada usan @keyframes con animation-fill-mode: both y se ven aunque falle el JavaScript; si usas clases de aparición al hacer scroll, lo oculto va SOLO bajo html.js y el HTML agrega esa clase con un script en línea), texto claro sobre imagen siempre con un background-color oscuro de respaldo en la sección, Los enlaces del menú y todo texto con contraste mínimo 4.5:1 sobre su fondo (nunca gris claro sobre blanco). TODO el texto del héroe y de cualquier sección con foto de fondo en color claro explícito (#fff o crema, también las palabras resaltadas: usa el color de acento solo si contrasta bien) con una capa oscura degradada encima de la foto (contraste mínimo 4.5:1), tipografía, diseño de cada sección, menú en una sola fila alineada (logotipo y enlaces con white-space:nowrap, enlaces con gap, y a 900px o menos pasan al menú móvil), imágenes con object-fit:cover y fondo de respaldo, texto sobre imagen con una capa oscura que asegure contraste, grid/flex, hover y :focus-visible en todo lo interactivo, estados de formulario, animaciones suaves con prefers-reduced-motion, y adaptación a 360px, 768px y 1280px. Responde solo con un bloque ```css.', 'css');
+        di('\n✔ styles.css listo (' + contarLineas(css) + ' líneas)\n\n⏳ Parte 3 de 5: componentes.css…\n');
+        let css2 = await pedirParte('PEDIDO: ' + pedido + '\n\nEste es el index.html ya hecho:\n```html\n' + html.slice(0, 12000) + '\n```\n\nEste es el styles.css ya hecho (no lo repitas):\n```css\n' + css.slice(0, 5000) + '\n```\n\nEscribe SOLO componentes.css COMPLETO (mínimo ' + MIN_LINEAS.css2 + ' líneas), que se carga DESPUÉS de styles.css y lo mejora para ESE HTML exacto (sus clases e ids): pulido de cada componente (tarjetas con borde y sombra suave de verdad, hover con elevación, botones primario/secundario/fantasma con todos sus estados, formularios con foco, errores y éxito, acordeón de preguntas, tablas, insignias, citas, pie de página, menú móvil abierto y cerrado), medidas exactas y consistentes (espacios en múltiplos de 8px, mismas alturas en tarjetas de una fila con align-items:stretch, imágenes con aspect-ratio y object-fit, alineación de textos y de botones al fondo de la tarjeta), animaciones de entrada con @keyframes y animation-fill-mode: both, estilos de impresión (@media print) y reduced-motion. Nada empieza con opacity:0 sin animación que lo muestre. Responde solo con un bloque ```css.', 'css2');
+        di('\n✔ componentes.css listo (' + contarLineas(css2) + ' líneas)\n\n⏳ Parte 4 de 5: app.js…\n');
+        let js = await pedirParte('PEDIDO: ' + pedido + '\n\nEste es el index.html ya hecho:\n```html\n' + html.slice(0, 14000) + '\n```\n\nEscribe SOLO app.js COMPLETO y rico (mínimo ' + MIN_LINEAS.js + ' líneas) para ESE HTML (usa sus ids y clases): menú móvil accesible, desplazamiento suave, validación de formularios con mensajes claros, animaciones al aparecer con IntersectionObserver, y lo propio del tipo de página (carrito y filtros en tienda, reserva en restaurante, acordeón de preguntas, etc.). Sin librerías. Responde solo con un bloque ```javascript.', 'js');
         /* Arreglos automáticos: letras de Google Fonts que sí cargan, base tipográfica y fotos reales */
         di('\n🔧 Ajusto las letras y las fotos…\n');
         const ar = await arreglarLetras(html, css, pedido); html = ar.html; css = ar.css;
-        html = arreglarFotos(html, pedido); css = arreglarFotos(css, pedido); js = arreglarFotos(js, pedido);
-        di('\n### index.html (' + contarLineas(html) + ' líneas)\n```archivo: ' + slug + '/index.html\n' + html + '\n```\n\n### styles.css (' + contarLineas(css) + ' líneas)\n```archivo: ' + slug + '/styles.css\n' + css + '\n```\n\n### app.js (' + contarLineas(js) + ' líneas)\n```archivo: ' + slug + '/app.js\n' + js + '\n```\n\n');
-        di('✅ **Listo: ' + (contarLineas(html) + contarLineas(css) + contarLineas(js)) + ' líneas en total.** Los tres archivos quedan en la carpeta «' + slug + '» (index.html, styles.css y app.js): ábrela en Visual Studio Code y abre index.html en el navegador para verla. Dime qué parte quieres que mejore y la rehago.');
+        css2 = css2 + MEDIDAS_CSS;
+        if (!/componentes\.css/.test(html)) html = html.replace(/(<link[^>]+styles\.css[^>]*>)/i, '$1\n<link rel="stylesheet" href="componentes.css">');
+        html = arreglarFotos(html, pedido); css = arreglarFotos(css, pedido); css2 = arreglarFotos(css2, pedido); js = arreglarFotos(js, pedido);
+        di('\n### index.html (' + contarLineas(html) + ' líneas)\n```archivo: ' + slug + '/index.html\n' + html + '\n```\n\n### styles.css (' + contarLineas(css) + ' líneas)\n```archivo: ' + slug + '/styles.css\n' + css + '\n```\n\n### componentes.css (' + contarLineas(css2) + ' líneas)\n```archivo: ' + slug + '/componentes.css\n' + css2 + '\n```\n\n### app.js (' + contarLineas(js) + ' líneas)\n```archivo: ' + slug + '/app.js\n' + js + '\n```\n\n');
+        di('✅ **Listo: ' + (contarLineas(html) + contarLineas(css) + contarLineas(css2) + contarLineas(js)) + ' líneas en total.** Los cuatro archivos quedan en la carpeta «' + slug + '» (index.html, styles.css, componentes.css y app.js): ábrela en Visual Studio Code y abre index.html en el navegador para verla. Dime qué parte quieres que mejore y la rehago.');
       } catch (e) { di('\n⚠️ No pude terminar la página: ' + texto(e.message, 200) + '. Lo que alcancé a hacer está arriba; dime «sigue» y continúo.'); }
       clearInterval(latido);
       c.enqueue(enc.encode('data: ' + JSON.stringify({ fin: true }) + '\n\n')); c.close();

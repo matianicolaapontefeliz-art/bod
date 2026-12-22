@@ -46,6 +46,24 @@ Una página profesional NO es un archivo corto. Una página real tiene entre 400
 - **Detalles que dan nivel:** un título con una palabra destacada (otro peso, otro color o cursiva de la misma familia); mayúsculas pequeñas con `letter-spacing: .08em` solo para etiquetas cortas; cifras con `font-variant-numeric: tabular-nums`; `font-optical-sizing: auto`; `-webkit-font-smoothing: antialiased`.
 - **Evita:** más de 2 familias, cursivas largas en párrafos, mayúsculas en todo un párrafo, texto sobre imagen sin capa que asegure contraste, y texto con degradado.
 
+## Medidas y colocación (que todo se vea bien puesto)
+- **Contenedor:** el contenido va en un contenedor centrado de máximo 1200px (1100px para texto y blogs) con márgenes laterales de 16px en celular y 32px en escritorio: `width:min(100% - 2rem, 1200px); margin-inline:auto`. Nada pegado al borde de la pantalla.
+- **Escala de espacios en múltiplos de 8:** 8, 16, 24, 32, 48, 64, 96, 128px (o con `clamp()`). Usa siempre las mismas medidas, nada de 13px o 37px sueltos. Separación vertical entre secciones: 80–120px en escritorio y 48–64px en celular.
+- **Agrupar:** lo relacionado va junto (título + texto a 8–16px) y lo distinto separado (secciones a 80px o más). Más espacio sobre un título que debajo.
+- **Rejillas:** usa CSS Grid con `repeat(auto-fit, minmax(260px, 1fr))` y un `gap` único (24–32px). Las tarjetas de una misma fila tienen la MISMA altura (`align-items:stretch`) y el botón o precio alineado abajo (`margin-top:auto` en una columna flex). Todas las imágenes de tarjetas con el mismo `aspect-ratio` (4/3 o 16/9) y `object-fit:cover`.
+- **Alineación:** una sola línea de alineación a la izquierda para textos largos; centrado solo para títulos cortos de sección. Iconos y texto alineados al centro vertical. No mezcles alineaciones en una misma sección.
+- **Ancho de texto:** párrafos de 60–70 caracteres (`max-width:65ch`), nunca de borde a borde en pantallas grandes.
+- **Tamaños mínimos:** botones y campos de al menos 44px de alto; texto de 16px o más; iconos de 20–24px; áreas táctiles separadas 8px.
+- **Cabecera:** altura fija de 64–80px, con el logo a la izquierda, enlaces en una sola fila y el botón principal a la derecha. Al hacer scroll, `scroll-padding-top` para que los títulos no queden tapados.
+- **Héroe:** ocupa de 70 a 100% de la altura de la pantalla (`min-height:min(100svh, 760px)`), contenido centrado vertical, título, una frase y 1–2 botones; nada cortado en celular.
+- **Puntos de quiebre:** 360px (celular), 768px (tableta), 1024px y 1280px (escritorio). En cada uno revisa que nada se corte, se encime o desborde (sin barra horizontal).
+- **Comprobar midiendo:** al terminar, imagina la página a 360px y a 1280px: ¿hay elementos más anchos que la pantalla?, ¿textos encimados?, ¿tarjetas de distinta altura?, ¿espacios que no siguen la escala? Corrígelo.
+
+## Cantidad y profundidad (una página profesional es larga)
+- Mínimo 9 secciones distintas en una landing, cada una con contenido abundante: textos de 2 a 3 frases, 4 a 6 tarjetas, 3 a 5 testimonios con nombre y cargo, preguntas frecuentes de 5 preguntas, cifras, llamada a la acción y pie de página completo.
+- Cada componente con todos sus estados y detalles: hover, foco, activo, desactivado, cargando, error y vacío; transiciones suaves; sombras con desplazamiento.
+- El código se reparte en archivos: `index.html` (estructura y contenido), `styles.css` (base y diseño), `componentes.css` (pulido de componentes y medidas exactas) y `app.js` (comportamiento).
+
 ## Qué lleva cada tipo de página
 **Landing / página de producto o servicio:** barra de navegación fija; hero con promesa en una frase, subtítulo, botón principal y una imagen o demo real; prueba social (logos, testimonios con nombre, cifras reales); beneficios explicados (no una fila de íconos iguales); cómo funciona en 3 pasos; precios o planes con el recomendado marcado; preguntas frecuentes (acordeón); llamada final a la acción; pie con enlaces, contacto y legales.
 
