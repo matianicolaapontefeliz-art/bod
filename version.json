@@ -1,13 +1,23 @@
 {
-  "version": "3.46",
-  "nombre": "Constructor de páginas por partes y letras diseñadas",
+  "version": "3.47",
+  "nombre": "Páginas con fotos reales y letras que cargan",
   "fecha": "2026-12-22",
   "novedades": [
-    "Cuando pides una página web, XIOM.IA la construye por partes: plan, index.html, styles.css y app.js, cada una en su propia llamada y con mínimo de líneas (una prueba dio 1.548 líneas en vez de unas 100). Si una parte sale corta, la amplía.",
-    "La guía de diseño ahora trae tipografía diseñada: combinaciones de Google Fonts por tipo de página, títulos grandes con clamp() y detalles de nivel.",
-    "Las imágenes siempre cargan (fotos de ejemplo, SVG o degradados) y los menús salen sin viñetas."
+    "Las páginas web usan fotos reales verificadas (29 temas: gimnasio, barbería, panadería, restaurante, tienda, etc.). El servidor pone la foto buena y reemplaza las direcciones inventadas que fallaban.",
+    "El servidor revisa que las letras de Google Fonts carguen, las enlaza en el HTML y asegura una base tipográfica (títulos balanceados, suavizado).",
+    "Red de seguridad contra la página en blanco y texto claro sobre las fotos."
   ],
   "historial": [
+    {
+      "version": "3.46",
+      "nombre": "Constructor de páginas por partes y letras diseñadas",
+      "fecha": "2026-12-22",
+      "novedades": [
+        "Cuando pides una página web, XIOM.IA la construye por partes: plan, index.html, styles.css y app.js, cada una en su propia llamada y con mínimo de líneas (una prueba dio 1.548 líneas en vez de unas 100). Si una parte sale corta, la amplía.",
+        "La guía de diseño ahora trae tipografía diseñada: combinaciones de Google Fonts por tipo de página, títulos grandes con clamp() y detalles de nivel.",
+        "Las imágenes siempre cargan (fotos de ejemplo, SVG o degradados) y los menús salen sin viñetas."
+      ]
+    },
     {
       "version": "3.45",
       "nombre": "Páginas web profesionales",
