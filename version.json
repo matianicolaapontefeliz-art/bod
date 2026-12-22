@@ -1,14 +1,25 @@
 {
-  "version": "3.49",
-  "nombre": "Páginas más completas y bien medidas",
+  "version": "3.50",
+  "nombre": "El doble de código en todos los lenguajes",
   "fecha": "2026-12-22",
   "novedades": [
-    "Las páginas salen con cuatro archivos (index.html, styles.css, componentes.css y app.js) y el doble de líneas: una prueba dio 3.079 líneas, antes unas 1.500.",
-    "Sistema de medidas automático: contenedor centrado de 1200px, escala de espacios en múltiplos de 8, rejillas con separación uniforme, imágenes con proporción fija, controles de al menos 44px.",
-    "Revisión automática en la página: si algo es más ancho que la pantalla, se ajusta.",
-    "La guía de diseño ahora enseña medidas y colocación, y pide más contenido por sección (9 secciones mínimo, testimonios, preguntas frecuentes, pie completo)."
+    "Nueva guía «programacion-profesional» para todos los lenguajes (Python, JavaScript, TypeScript, C#, Java, C y C++, Rust, Go, PHP, SQL, Bash, PowerShell, Kotlin, Swift): el doble de líneas que un ejemplo básico, varios archivos, validación, manejo de errores, pruebas y README, y lo que domina cada lenguaje.",
+    "Cuando pides un programa, script o proyecto, esa guía es la principal y XIOM.IA puede escribir hasta 16.000 tokens por respuesta.",
+    "Las páginas web ahora salen en 6 archivos (index.html, styles.css, componentes.css, responsive.css, app.js y modulos.js): una prueba dio 4.141 líneas, casi el doble que antes.",
+    "Si un archivo se corta por el límite de escritura, el servidor detecta el corte y le pide a XIOM.IA que lo termine."
   ],
   "historial": [
+    {
+      "version": "3.49",
+      "nombre": "Páginas más completas y bien medidas",
+      "fecha": "2026-12-22",
+      "novedades": [
+        "Las páginas salen con cuatro archivos (index.html, styles.css, componentes.css y app.js) y el doble de líneas: una prueba dio 3.079 líneas, antes unas 1.500.",
+        "Sistema de medidas automático: contenedor centrado de 1200px, escala de espacios en múltiplos de 8, rejillas con separación uniforme, imágenes con proporción fija, controles de al menos 44px.",
+        "Revisión automática en la página: si algo es más ancho que la pantalla, se ajusta.",
+        "La guía de diseño ahora enseña medidas y colocación, y pide más contenido por sección (9 secciones mínimo, testimonios, preguntas frecuentes, pie completo)."
+      ]
+    },
     {
       "version": "3.48",
       "nombre": "Letras profesionales en las páginas web",
