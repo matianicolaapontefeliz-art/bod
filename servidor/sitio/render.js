@@ -367,7 +367,7 @@ function seccion(s, x) {
       const cortos = x.campos.filter(c => c.tipo !== 'textarea');
       const campos = x.campos.map(campo);
       if (cortos.length % 2 === 1) { const i = x.campos.lastIndexOf(cortos[cortos.length - 1]); campos[i] = campos[i].replace('class="campo"', 'class="campo campo--ancho"'); }
-      return abre + '<div class="contacto">\n        <div>\n          ' + cabeza(x) + datosContacto(s) + '\n        </div>\n        <form class="formulario" data-whatsapp="' + s.whatsapp + '" data-asunto="' + esc(x.asunto || x.titulo) + '">\n          ' + campos.join('\n          ') + '\n          <button type="submit" class="boton">' + esc(x.boton || 'Enviar por WhatsApp') + '</button>\n          <p class="formulario__estado" role="status"></p>\n        </form>\n      </div>' + cierra;
+      return abre + '<div class="contacto">\n        <div>\n          ' + cabeza(x) + datosContacto(s) + '\n        </div>\n        <form class="formulario" data-whatsapp="' + s.whatsapp + '" data-asunto="' + esc(x.asunto && !/^(cont[aá]ct|escr[ií]b|env[ií]a|ubic)/i.test(x.asunto) ? x.asunto : /type="date"/.test(campos.join('')) ? 'Quiero reservar una cita' : 'Te escribo desde tu página') + '">\n          ' + campos.join('\n          ') + '\n          <button type="submit" class="boton">' + esc(x.boton || 'Enviar por WhatsApp') + '</button>\n          <p class="formulario__estado" role="status"></p>\n        </form>\n      </div>' + cierra;
     }
     default: return abre + cabeza(x) + limpiarHtmlLibre(x.html, ['inicio', 'contenido', 'navegacion', ...s.secciones.map(y => y.id)]) + cierra;
   }
