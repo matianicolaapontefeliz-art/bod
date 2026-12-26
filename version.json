@@ -1,14 +1,26 @@
 {
-  "version": "3.52",
-  "nombre": "Taller de páginas web",
+  "version": "3.53",
+  "nombre": "Editor de páginas",
   "fecha": "2026-12-26",
   "novedades": [
-    "Cuando pides una página para un negocio, XIOM.IA te pregunta una sola vez lo que falta (o escribe «hazla así» para empezar ya).",
-    "Usa solo los datos que le das: lo que falta queda marcado como pendiente, sin teléfonos ni precios inventados.",
-    "Se revisa antes de mostrártela.",
-    "Pide cambios hablando: «cambia el color a verde», «agrega un menú» o «deshaz»."
+    "Toca «editar página» para cambiar textos, colores, fotos y logo sin programar, viendo la página en celular o computadora.",
+    "Cada cambio guarda una versión: puedes volver a cualquiera de las últimas 20.",
+    "Descarga la página en un ZIP con las fotos adentro.",
+    "Cada negocio sale con su propio estilo y colores, y pasa una lista de calidad antes de mostrarse.",
+    "No inventa ingredientes, entregas, experiencia ni otros datos que no le diste."
   ],
   "historial": [
+    {
+      "version": "3.52",
+      "nombre": "Taller de páginas web",
+      "fecha": "2026-12-26",
+      "novedades": [
+        "Cuando pides una página para un negocio, XIOM.IA te pregunta una sola vez lo que falta (o escribe «hazla así» para empezar ya).",
+        "Usa solo los datos que le das: lo que falta queda marcado como pendiente, sin teléfonos ni precios inventados.",
+        "Se revisa antes de mostrártela.",
+        "Pide cambios hablando: «cambia el color a verde», «agrega un menú» o «deshaz»."
+      ]
+    },
     {
       "version": "3.51",
       "nombre": "XIOM.IA reparada",

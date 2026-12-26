@@ -141,7 +141,7 @@ export function normalizarSitio(plan, opciones = {}) {
   if (!ESTILOS[estilo]) { const n = sinAcentos((opciones.pedido || '') + ' ' + negocio).toLowerCase(); estilo = Object.keys(ESTILOS).find(k => ESTILOS[k].para.split(', ').some(w => n.includes(sinAcentos(w).replace(/s$/, '')))) || 'limpio'; }
   const s = {
     negocio, lema: txt(p.lema || p.slogan, 120), descripcion: txt(p.descripcion, 180), estilo,
-    colores: obj(p.colores), direccion: txt(p.direccion, 160), redes: lista(p.redes, 5).map(x => txt(x, 120)).filter(Boolean), fotosUrl: Object.fromEntries(Object.entries(obj(p.fotosUrl)).filter(([, u]) => /^https:\/\/(images\.unsplash\.com|cdn\.stocksnap\.io)\/[\w?=&.%/-]+$/.test(u))),
+    colores: obj(p.colores), direccion: txt(p.direccion, 160), redes: lista(p.redes, 5).map(x => txt(x, 120)).filter(Boolean), fotosUrl: Object.fromEntries(Object.entries(obj(p.fotosUrl)).filter(([, u]) => /^https:\/\/(images\.unsplash\.com|cdn\.stocksnap\.io|asistente-bod\.whatsapp-servidor\.workers\.dev\/(app\/fotos|sitio\/foto))\/[\w?=&.%/-]+$/.test(u))),
     horarios: lista(p.horarios, 7).map(h => ({ dias: txt(obj(h).dias || obj(h).dia, 40), horas: txt(obj(h).horas || obj(h).hora, 60) })).filter(h => h.dias && h.horas),
     carpeta: String(p.carpeta || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, 60), marca: typeof p.marca === 'string' ? p.marca.slice(0, 20000) : '', sinFotos: p.sinFotos === true,
     patron: FONDOS[idDe(p.patron, '')] ? idDe(p.patron, '') : 'ninguno', extraJs: typeof p.extraJs === 'string' ? p.extraJs.slice(0, 20000) : '',
@@ -396,7 +396,7 @@ function armarHtml(s) {
   const boton = s.secciones.find(x => x.id === s.contactoId);
   const textoBoton = s.accion.texto.length <= 22 ? s.accion.texto : 'Escríbenos';
   const destino = s.accion.ir && s.secciones.some(x => x.id === s.accion.ir) ? s.accion.ir : boton.id;
-  const signo = '<span class="marca__signo" aria-hidden="true">' + inicial + '</span><span class="marca__texto">' + esc(s.negocio) + '</span>';
+  const signo = (s.fotosUrl && s.fotosUrl.logo ? '<img class="marca__logo" src="' + esc(s.fotosUrl.logo) + '" alt="Logo de ' + esc(s.negocio) + '" width="120" height="120">' : '<span class="marca__signo" aria-hidden="true">' + inicial + '</span>') + '<span class="marca__texto">' + esc(s.negocio) + '</span>';
   const enlaces = s.menu.map(m => '<li><a href="#' + m.id + '">' + esc(m.texto) + '</a></li>').join('');
   return '<!DOCTYPE html>\n<html lang="es">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n'
     + '  <title>' + esc(s.negocio + (s.lema && s.lema.length < 60 ? ' · ' + s.lema.replace(/\.$/, '') : '')) + '</title>\n'

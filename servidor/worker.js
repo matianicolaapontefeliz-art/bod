@@ -15,6 +15,7 @@ import H_PRO from '../habilidades/diseno-web-profesional/SKILL.md';
 import { intencionWeb, construirSitio, editarSitio, deshacerSitio, datosGuardar, listaSecciones, bloque as bloqueArchivo } from './sitio/taller.js';
 import { normalizarSitio, renderizar } from './sitio/render.js';
 import { leerFicha, preguntaDe, fichaEnTexto, quiereYa, cancela, revisarSitio, fallosDeContenido, pendientes, faltantes, FICHA_VACIA } from './sitio/entrevista.js';
+import { camposDe, fotosDe, coloresDe, aplicarEdicion, tipoDeImagen } from './sitio/editor.js';
 import { ponerFotos, giroDe } from './sitio/fotos.js';
 import { pulirSitio, revisarCalidad } from './sitio/calidad.js';
 import H_PROG from '../habilidades/programacion-profesional/SKILL.md';
@@ -76,6 +77,9 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS tecnica (lenguaje TEXT NOT NULL, donde TEXT NOT NULL, ok INTEGER NOT NULL DEFAULT 0, salida TEXT NOT NULL DEFAULT '', intentos INTEGER NOT NULL DEFAULT 0, cuando INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (lenguaje, donde))`,
   `CREATE TABLE IF NOT EXISTS tecnica_log (id INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT NOT NULL, lenguaje TEXT NOT NULL DEFAULT '', texto TEXT NOT NULL, creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS sitios (chat TEXT PRIMARY KEY, datos TEXT NOT NULL DEFAULT '{}', anterior TEXT NOT NULL DEFAULT '', creado INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS sitios_versiones (id INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, datos TEXT NOT NULL, nota TEXT NOT NULL DEFAULT '', creado INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS sitios_versiones_chat ON sitios_versiones (chat, id)`,
+  `CREATE TABLE IF NOT EXISTS sitios_fotos (id TEXT PRIMARY KEY, tipo TEXT NOT NULL, datos TEXT NOT NULL, creado INTEGER NOT NULL)`,
 ];
 let esquemaListo = false;
 /* Huella del esquema: si la base ya lo tiene, al despertar el servidor basta UNA lectura.
@@ -2351,10 +2355,50 @@ async function sitioDe(env, chat) {
   const leer = t => { try { return JSON.parse(t); } catch (e) { return null; } };
   return { datos: leer(f.datos) || {}, anterior: leer(f.anterior), creado: f.creado };
 }
-const guardarSitio = (env, chat, datos, anterior) => env.DB.batch([
+/* Cada página guardada deja una versión (las últimas 20 de cada chat) para poder volver */
+const guardarSitio = (env, chat, datos, anterior, nota = '') => env.DB.batch([
   env.DB.prepare('INSERT INTO sitios (chat, datos, anterior, creado) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(chat) DO UPDATE SET datos = ?2, anterior = ?3, creado = ?4').bind(chat, JSON.stringify(datos), anterior ? JSON.stringify(anterior) : '', ahora()),
   env.DB.prepare('DELETE FROM sitios WHERE chat NOT IN (SELECT chat FROM sitios ORDER BY creado DESC LIMIT 40)'),
+  ...(Array.isArray(datos.secciones) && !datos.esperando && nota ? [
+    env.DB.prepare('INSERT INTO sitios_versiones (chat, datos, nota, creado) VALUES (?1, ?2, ?3, ?4)').bind(chat, JSON.stringify(datos), nota.slice(0, 90), ahora()),
+    env.DB.prepare('DELETE FROM sitios_versiones WHERE chat = ?1 AND id NOT IN (SELECT id FROM sitios_versiones WHERE chat = ?1 ORDER BY id DESC LIMIT 20)').bind(chat),
+    env.DB.prepare('DELETE FROM sitios_versiones WHERE chat NOT IN (SELECT chat FROM sitios)'),
+  ] : []),
 ]);
+const archivosSitio = s => renderizar(s).map(a => ({ ruta: s.carpeta + '/' + a.ruta, contenido: a.contenido }));
+/* Editor de la página (vista previa, textos, colores, fotos y versiones) */
+async function editorSitio(url, req, env, h) {
+  const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {}, mal = (error, n = 400) => json({ error }, n, h);
+  if (url.pathname === '/sitio/foto') {
+    const tipo = tipoDeImagen(b.datos); if (!tipo) return mal('Ese archivo no es una foto que pueda usar. Prueba con JPG, PNG o WebP.');
+    if (b.datos.length > 700000) return mal('La foto pesa demasiado (máximo 500 KB).');
+    if (((await env.DB.prepare('SELECT COUNT(*) n FROM sitios_fotos').first()) || {}).n >= 300) return mal('Ya hay 300 fotos guardadas, que es el tope. Avísame para borrar las que no uses.', 409);
+    const id = crypto.randomUUID().replace(/-/g, '') + '.' + tipo.split('/')[1].replace('jpeg', 'jpg');
+    await env.DB.prepare('INSERT INTO sitios_fotos (id, tipo, datos, creado) VALUES (?1, ?2, ?3, ?4)').bind(id, tipo, b.datos, ahora()).run();
+    return json({ url: 'https://asistente-bod.whatsapp-servidor.workers.dev/sitio/foto/' + id }, 200, h);
+  }
+  const chat = texto(b.chat || url.searchParams.get('chat'), 60), previo = chat && await sitioDe(env, chat), actual = previo && Array.isArray(previo.datos.secciones) ? previo.datos : null;
+  if (!actual) return mal('En esta conversación todavía no hay una página del taller.', 404);
+  const listaV = async () => (await env.DB.prepare('SELECT id, nota, creado FROM sitios_versiones WHERE chat = ?1 ORDER BY id DESC LIMIT 20').bind(chat).all()).results || [];
+  const todo = async s => { const versiones = await listaV(); return { campos: camposDe(s), colores: coloresDe(s), fotos: fotosDe(s), archivos: archivosSitio(s), version: versiones.length ? versiones[0].id : 0, versiones }; };
+  const sano = d => { const s = normalizarSitio(d, {}); s.carpeta = d.carpeta; return s; };
+  if (req.method === 'GET') return json(await todo(sano(actual)), 200, h);
+  const guardar = async (s, extra, nota) => {
+    await guardarSitio(env, chat, { ...datosGuardar(s), ...extra, esperando: null }, actual, nota);
+    const t = '✏️ ' + nota + '. Esta es tu página ahora.\n' + archivosSitio(s).map(bloqueArchivo).join('');
+    await env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(chat, 'bod', texto(t, MAX_RESPUESTA), 'taller-web', ahora()).run();
+    return json({ ok: true, texto: t, ...(await todo(s)) }, 200, h);
+  };
+  if (b.accion === 'volver') {
+    const v = await env.DB.prepare('SELECT datos, creado FROM sitios_versiones WHERE id = ?1 AND chat = ?2').bind(+b.id || 0, chat).first(); if (!v) return mal('No encontré esa versión.', 404);
+    const d = JSON.parse(v.datos); return guardar(sano(d), { dicho: d.dicho, ficha: d.ficha }, 'Volví a una versión anterior');
+  }
+  let r; try { r = aplicarEdicion(sano(actual), b.cambios); } catch (e) { return mal(e.message); }
+  if (b.accion === 'ver') return json({ archivos: archivosSitio(r.sitio) }, 200, h);
+  if (b.accion !== 'guardar') return mal('No sé hacer eso.');
+  const ult = (await listaV())[0]; if (ult && b.version && +b.version !== ult.id) return mal('Esta página cambió en otro aparato. Cierra el editor y ábrelo otra vez para no pisar esos cambios.', 409);
+  return guardar(r.sitio, { dicho: ((actual.dicho || '') + '\n' + r.dicho).slice(-12000), ficha: actual.ficha }, 'Cambios hechos en el editor');
+}
 /* Devuelve la respuesta si el mensaje es para el taller; si es charla normal, null */
 async function tallerWeb(req, env, ctx, h, b, chatId, pregunta, anotarPregunta, guardar) {
   if (b.reintento || b.sinPartes || b.soloContexto || b.autonomo || b.bot || (b.habilidad && b.habilidad !== 'diseno-web-profesional')) return null;
@@ -2383,22 +2427,22 @@ async function tallerWeb(req, env, ctx, h, b, chatId, pregunta, anotarPregunta, 
   if (!it) return null;
   await anotarPregunta(); ctx.waitUntil(anotarActividad(env, '🧱', 'XIOM.IA está en el taller de páginas web').catch(() => {}));
   const c = abrirCanal(); let todo = ''; const di = t => { todo += t; c.mandar({ t }); }, latido = setInterval(() => c.linea(': latido\n\n'), 5000);
-  const entregar = async (s, extra, anterior) => { for (const a of renderizar(s)) di(bloqueArchivo({ ruta: s.carpeta + '/' + a.ruta, contenido: a.contenido })); await guardarSitio(env, chatId, { ...datosGuardar(s), ...extra, esperando: null }, anterior); };
+  const entregar = async (s, extra, anterior, nota) => { for (const a of renderizar(s)) di(bloqueArchivo({ ruta: s.carpeta + '/' + a.ruta, contenido: a.contenido })); await guardarSitio(env, chatId, { ...datosGuardar(s), ...extra, esperando: null }, anterior, nota); };
   /* Lo último que falta por decir: qué corrigió la revisión y qué quedó pendiente */
   const cierre = (s, hechos, f) => { const p = pendientes(s, f || FICHA_VACIA); return (hechos.length ? '\n🔎 **Me revisé antes de mostrártela** y corregí: ' + hechos.join('; ') + '.' : '') + (p.length ? '\n\n⏳ **Quedó pendiente:** ' + p.join(', ') + '. Dímelo y lo pongo.' : ''); };
   /* Quita lo inventado, aplica la lista de calidad (solo al crear) y pone las fotos del giro */
-  const armar = (s, d, f, crear = false) => { const v = revisarSitio(s, { dicho: d, ficha: f || FICHA_VACIA }), giro = giroDe(f && f.tipo, s.negocio, d), x = crear ? pulirSitio(v.sitio, f, giro) : v.sitio; return { sitio: ponerFotos(x, s.sinFotos ? null : giro), hechos: v.hechos }; };
+  const armar = (s, d, f, crear = false) => { const v = revisarSitio(s, { dicho: d, ficha: f || FICHA_VACIA }), giro = giroDe(f && f.tipo, s.negocio, d), x = crear ? pulirSitio(v.sitio, f, giro) : v.sitio; return { sitio: ponerFotos(x, s.sinFotos ? null : giro, crear || s.sinFotos ? null : actual), hechos: v.hechos }; };
   ctx.waitUntil((async () => {
     try {
       if (it.tipo === 'deshacer') {
         const a = previo && previo.anterior; if (!a || !Array.isArray(a.secciones)) return di('No tengo una versión anterior de esta página para volver.');
-        di('↩️ Vuelvo a la versión anterior…\n'); await entregar(deshacerSitio(a), { dicho: a.dicho, ficha: a.ficha }, actual); return di('\n✅ Listo: la página quedó como antes.');
+        di('↩️ Vuelvo a la versión anterior…\n'); await entregar(deshacerSitio(a), { dicho: a.dicho, ficha: a.ficha }, actual, 'Deshacer'); return di('\n✅ Listo: la página quedó como antes.');
       }
       if (it.tipo === 'editar') {
         const d = (actual.dicho || '') + '\n' + pregunta, r = await editarSitio({ sitio: actual, pedido: pregunta, llamar, di });
         if (!r.sitio) return di('No entendí qué cambiar. Dímelo más concreto, por ejemplo: «cambia el color principal a verde» o «agrega los precios: corte RD$400, barba RD$300».');
         const f = await (/\d|@/.test(pregunta) ? leerFicha({ dicho: d, llamar }) : Promise.resolve(actual.ficha)).catch(() => actual.ficha), v = armar(r.sitio, d, f && f.ofrece ? { ...f, ofrece: [] } : FICHA_VACIA); v.sitio.carpeta = actual.carpeta;
-        await entregar(v.sitio, { dicho: d, ficha: f }, actual);
+        await entregar(v.sitio, { dicho: d, ficha: f }, actual, 'Pediste: ' + pregunta);
         return di('\n✅ ' + (r.resumen || 'Cambio hecho').replace(/\.$/, '') + '. Si no te gusta, dime «deshaz».' + cierre(v.sitio, v.hechos, f));
       }
       const dichas = (Array.isArray(b.historial) ? b.historial : []).filter(m => m && m.rol === 'yo').slice(-4).map(m => texto(m.texto, 800)).filter(x => x && !x.startsWith('RESULTADOS DE TUS ACCIONES')).join('\n');
@@ -2416,7 +2460,7 @@ async function tallerWeb(req, env, ctx, h, b, chatId, pregunta, anotarPregunta, 
       } catch (e) { console.log('taller: corregir', e.message); }
       const s = normalizarSitio(v.sitio, { pedido: v.sitio.numeroEjemplo ? '' : v.sitio.whatsapp }); s.carpeta = primero.carpeta; s.extraJs = primero.extraJs;
       const falla = revisarCalidad(s, renderizar(s)[0].contenido); if (falla.length) console.log('taller: calidad', falla.join(' | '));
-      di('\n✔ **' + s.negocio + '** · ' + listaSecciones(s) + '\n'); await entregar(s, { dicho, ficha }, null);
+      di('\n✔ **' + s.negocio + '** · ' + listaSecciones(s) + '\n'); await entregar(s, { dicho, ficha }, null, 'Página creada');
       di('\n✅ **Lista.** Está en la carpeta «' + s.carpeta + '».' + (falla.length ? '\n⚠️ Esto no me quedó como quería: ' + falla.join('; ') + '.' : '') + cierre(s, v.hechos, ficha) + (s.fotos.length ? '\n\n📷 Las fotos son de uso libre, no de tu negocio.' : '') + '\n\nPara cambiarla dime, por ejemplo: «ponle fondo oscuro», «agrega un menú» o «deshaz».');
     } catch (e) { console.log('taller', e.message); di('\n⚠️ No pude terminar la página: las IA gratis están ocupadas o sin cupo. Guardé lo que me dijiste: escribe «hazla así» en unos minutos y sigo.'); if (it.tipo === 'nuevo') await guardarSitio(env, chatId, { ...(actual || {}), esperando: { pedido, dicho: dicho || pregunta, ficha: ficha || FICHA_VACIA } }, previo && previo.anterior).catch(() => {}); }
     finally { clearInterval(latido); guardar(todo, 'taller-web'); c.mandar({ fin: true }); await c.cerrar(); }
@@ -2991,6 +3035,11 @@ async function rutas(req, env, ctx) {
   }
   /* Google regresa aquí después de que Matías inicia sesión (protegido con un "state" de un solo uso) */
   if (url.pathname === '/google/vuelta' && req.method === 'GET') { await prepararBase(env.DB); return googleVuelta(url, env); }
+  /* Fotos de las páginas publicadas: públicas, con un nombre imposible de adivinar */
+  if (/^\/sitio\/foto\/[a-f0-9]{32}\.(jpg|png|webp)$/.test(url.pathname) && req.method === 'GET') {
+    await prepararBase(env.DB); const f = await env.DB.prepare('SELECT tipo, datos FROM sitios_fotos WHERE id = ?1').bind(url.pathname.slice(12)).first(); if (!f) return new Response('No existe', { status: 404 });
+    return new Response(Uint8Array.from(atob(f.datos), c => c.charCodeAt(0)), { headers: { 'Content-Type': f.tipo, 'Cache-Control': 'public, max-age=31536000, immutable', 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff' } });
+  }
   const clave = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!env.CLAVE_BOD) return json({ error: 'Clave incorrecta.' }, 401, h);
   await prepararBase(env.DB);
@@ -3036,6 +3085,7 @@ async function rutas(req, env, ctx) {
 
   if (req.method === 'POST' && ['/chat', '/escuchar', '/ejecutar', '/encargos'].includes(url.pathname)) ctx.waitUntil(marcarActivo(env).catch(() => {}));
   if (url.pathname === '/chat' && req.method === 'POST') return chat(req, env, ctx, h);
+  if ((url.pathname === '/sitio' && /^(GET|POST)$/.test(req.method)) || (url.pathname === '/sitio/foto' && req.method === 'POST')) return editorSitio(url, req, env, h);
   if (url.pathname === '/web/parte' && req.method === 'POST') { const b = await req.json().catch(() => ({})); try { const r = await pensar(env, Array.isArray(b.messages) ? b.messages.slice(0, 8).map(m => ({ role: m.role === 'assistant' ? 'assistant' : m.role === 'system' ? 'system' : 'user', content: String(m.content || '').slice(0, 30000) })) : [], { max: Math.min(+b.max || 8000, 8000), tarea: b.tarea === 'general' ? 'general' : 'codigo', mente: ['cerebras', 'groq', 'gemini'].includes(b.mente) ? b.mente : '' }); return json({ texto: r.texto, modelo: r.modelo }, 200, h); } catch (e) { return json({ error: texto(e.message, 200), espera: esperaCorta() }, 502, h); } }
   if (url.pathname === '/reflexionar' && req.method === 'POST') return reflexionar(req, env, h);
   if (url.pathname === '/aprender' && req.method === 'POST') {

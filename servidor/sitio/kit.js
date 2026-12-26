@@ -284,6 +284,7 @@ input,select,textarea{caret-color:var(--primario);accent-color:var(--primario)}
 .cabecera.desplazada{border-bottom-color:var(--borde);box-shadow:0 12px 30px -24px rgb(0 0 0/.5)}
 .cabecera__fila{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:4.5rem;position:relative}
 .marca{display:inline-flex;align-items:center;gap:.65rem;min-width:0;color:var(--texto);text-decoration:none;font-family:var(--fuente-titulos);font-weight:var(--peso-titulos);font-size:1.3rem;line-height:1.1;letter-spacing:-.01em}
+.marca__logo{flex:none;width:auto;height:2.6rem;max-width:7rem;object-fit:contain;border-radius:var(--radio-chico)}
 .marca__signo{flex:none;display:grid;place-items:center;width:2.35rem;height:2.35rem;border-radius:var(--radio-chico);background:var(--primario);color:var(--sobre-primario);font-size:1.15rem;line-height:1}
 .marca__texto{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .menu{display:flex;align-items:center;gap:clamp(1rem,2.4vw,2.25rem)}
