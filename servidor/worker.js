@@ -12,6 +12,9 @@
 import { googleConectar, googleVuelta, googleEstado, googleDesconectar, googleAccion, clima, noticias } from './google.js';
 import H_FRONTEND from '../habilidades/frontend-design/SKILL.md';
 import H_PRO from '../habilidades/diseno-web-profesional/SKILL.md';
+import { intencionWeb, construirSitio, editarSitio, deshacerSitio, datosGuardar, listaSecciones, bloque as bloqueArchivo } from './sitio/taller.js';
+import { normalizarSitio, renderizar } from './sitio/render.js';
+import { leerFicha, preguntaDe, fichaEnTexto, quiereYa, cancela, revisarSitio, fallosDeContenido, pendientes, faltantes, FICHA_VACIA } from './sitio/entrevista.js';
 import H_PROG from '../habilidades/programacion-profesional/SKILL.md';
 import H_WEB from '../habilidades/web-artifacts-builder/SKILL.md';
 import H_MCP from '../habilidades/mcp-builder/SKILL.md';
@@ -70,6 +73,7 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS diario (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL, metas TEXT NOT NULL DEFAULT '[]', tema TEXT DEFAULT '', fuente TEXT DEFAULT '', creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS tecnica (lenguaje TEXT NOT NULL, donde TEXT NOT NULL, ok INTEGER NOT NULL DEFAULT 0, salida TEXT NOT NULL DEFAULT '', intentos INTEGER NOT NULL DEFAULT 0, cuando INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (lenguaje, donde))`,
   `CREATE TABLE IF NOT EXISTS tecnica_log (id INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT NOT NULL, lenguaje TEXT NOT NULL DEFAULT '', texto TEXT NOT NULL, creado INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS sitios (chat TEXT PRIMARY KEY, datos TEXT NOT NULL DEFAULT '{}', anterior TEXT NOT NULL DEFAULT '', creado INTEGER NOT NULL)`,
 ];
 let esquemaListo = false;
 /* Huella del esquema: si la base ya lo tiene, al despertar el servidor basta UNA lectura.
@@ -2337,6 +2341,97 @@ function todo(){ver();contraste();desborde()}
 window.addEventListener('load',function(){(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(function(){contraste()});setTimeout(todo,2500)});setTimeout(todo,5000);})();
 </script>`;
 function conRedDeSeguridad(html) { return /<\/body>/i.test(html) ? html.replace(/<\/body>/i, REDE_SEGURIDAD + '\n</body>') : html + '\n' + REDE_SEGURIDAD; }
+/* ---------- Taller de páginas: entrevista → plan → creación → autorrevisión → cambios ----------
+   La IA escribe el plan (contenido, colores, secciones) y el programa arma la página con piezas probadas (sitio/render.js).
+   Todo lo que dijo la persona se guarda en «dicho»: ningún teléfono, precio, dirección u horario sale si no está ahí. */
+async function sitioDe(env, chat) {
+  const f = await env.DB.prepare('SELECT datos, anterior, creado FROM sitios WHERE chat = ?1').bind(chat).first(); if (!f) return null;
+  const leer = t => { try { return JSON.parse(t); } catch (e) { return null; } };
+  return { datos: leer(f.datos) || {}, anterior: leer(f.anterior), creado: f.creado };
+}
+const guardarSitio = (env, chat, datos, anterior) => env.DB.batch([
+  env.DB.prepare('INSERT INTO sitios (chat, datos, anterior, creado) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(chat) DO UPDATE SET datos = ?2, anterior = ?3, creado = ?4').bind(chat, JSON.stringify(datos), anterior ? JSON.stringify(anterior) : '', ahora()),
+  env.DB.prepare('DELETE FROM sitios WHERE chat NOT IN (SELECT chat FROM sitios ORDER BY creado DESC LIMIT 40)'),
+]);
+/* Fotos de licencia libre ya comprobadas. Si ninguna le va al negocio, mejor sin foto que con una de otra cosa */
+function ponerFotos(sitio, pedido) {
+  const s = structuredClone(sitio), giro = sinAcentos(pedido + ' ' + sitio.negocio).replace(/[^a-z ]/g, ' ').split(/\s+/), del = /\bferreter/.test(giro.join(' ')) ? 'construction' : claveDe(giro), usadas = new Set(Object.values(s.fotosUrl || {}).map(u => u.split('photo-')[1]?.split('?')[0])), urls = { ...s.fotosUrl };
+  for (const f of s.fotos) {
+    if (urls[f.id]) continue;
+    const suya = claveDe(sinAcentos(f.que + ' ' + f.alt).replace(/[^a-z ]/g, ' ').split(/\s+/)), opciones = [suya && (!GENERICAS.has(suya) || suya === del || !del) ? suya : '', del, ...(f.id === s.secciones[0].foto ? FAMILIAS[del] || [] : [])];
+    const k = opciones.find(x => x && FOTOS[x] && !usadas.has(FOTOS[x])); if (k) { usadas.add(FOTOS[k]); urls[f.id] = 'https://images.unsplash.com/photo-' + FOTOS[k] + '?w=1400&q=75&auto=format&fit=crop'; }
+  }
+  const hay = id => (urls[id] ? id : ''); s.fotos = s.fotos.filter(f => urls[f.id]); s.fotosUrl = Object.fromEntries(s.fotos.map(f => [f.id, urls[f.id]]));
+  for (const x of s.secciones) { if (x.foto) x.foto = hay(x.foto); if (x.fotos) x.fotos = x.fotos.filter(hay); for (const i of x.items || []) if (i.foto) i.foto = hay(i.foto); if (x.tipo === 'portada' && !x.foto) x.variante = 'centrada'; if (x.variante === 'filas' || x.variante === 'tarjetas') { const n = x.items.filter(i => i.foto).length; if (n && n < x.items.length) for (const i of x.items) i.foto = ''; if (n < x.items.length) x.variante = ''; } }
+  s.secciones = s.secciones.filter(x => x.tipo !== 'galeria' || x.fotos.length >= 2); s.menu = s.menu.filter(m => s.secciones.some(x => x.id === m.id));
+  return s;
+}
+/* Devuelve la respuesta si el mensaje es para el taller; si es charla normal, null */
+async function tallerWeb(req, env, ctx, h, b, chatId, pregunta, anotarPregunta, guardar) {
+  if (b.reintento || b.sinPartes || b.soloContexto || b.autonomo || b.bot || (b.habilidad && b.habilidad !== 'diseno-web-profesional')) return null;
+  const previo = await sitioDe(env, chatId).catch(() => null), datos = previo ? previo.datos : {}, actual = Array.isArray(datos.secciones) ? datos : null;
+  let espera = datos.esperando && ahora() - previo.creado < 3600 ? datos.esperando : null;
+  const soltar = () => guardarSitio(env, chatId, { ...datos, esperando: null }, previo.anterior).catch(() => {});
+  const llamar = async (messages, { max, tarea, mente }) => {
+    for (let vez = 0; ; vez++) {
+      const r = await env.YO.fetch('https://yo.interno/web/parte', { method: 'POST', headers: { Authorization: req.headers.get('Authorization') || '', 'Content-Type': 'application/json' }, body: JSON.stringify({ messages, max, tarea, mente }) });
+      const j = await r.json().catch(() => ({})); if (r.ok) return j;
+      if (vez || !j.espera || j.espera > 65) throw new Error(j.error || 'error ' + r.status);
+      await new Promise(x => setTimeout(x, j.espera * 1000));
+    }
+  };
+  let it, ficha = null, dicho = '', pedido = pregunta;
+  if (espera && cancela(pregunta)) { await soltar(); return null; }
+  it = intencionWeb(pregunta, { haySitio: !!actual, negocio: actual ? [actual.negocio, actual.lema, actual.descripcion].join(' ') : '' });
+  if (espera && (!it || it.tipo === 'editar')) {
+    /* Contesta la entrevista (o habla de otra cosa: entonces no aporta ningún dato y sigue la charla normal) */
+    if (/\?\s*$/.test(pregunta)) return null;
+    dicho = espera.dicho + '\n' + pregunta; pedido = espera.pedido;
+    if (quiereYa(pregunta)) ficha = espera.ficha || FICHA_VACIA;
+    else { ficha = await leerFicha({ dicho, llamar }).catch(() => null); if (ficha && espera.ficha && faltantes(ficha).length >= faltantes(espera.ficha).length && JSON.stringify(ficha) === JSON.stringify(espera.ficha)) { await soltar(); return null; } }
+    it = { tipo: 'nuevo', pedido, contestada: true };
+  }
+  if (!it) return null;
+  await anotarPregunta(); ctx.waitUntil(anotarActividad(env, '🧱', 'XIOM.IA está en el taller de páginas web').catch(() => {}));
+  const c = abrirCanal(); let todo = ''; const di = t => { todo += t; c.mandar({ t }); }, latido = setInterval(() => c.linea(': latido\n\n'), 5000);
+  const entregar = async (s, extra, anterior) => { for (const a of renderizar(s)) di(bloqueArchivo({ ruta: s.carpeta + '/' + a.ruta, contenido: a.contenido })); await guardarSitio(env, chatId, { ...datosGuardar(s), ...extra, esperando: null }, anterior); };
+  /* Lo último que falta por decir: qué corrigió la revisión y qué quedó pendiente */
+  const cierre = (s, hechos, f) => { const p = pendientes(s, f || FICHA_VACIA); return (hechos.length ? '\n🔎 **Me revisé antes de mostrártela** y corregí: ' + hechos.join('; ') + '.' : '') + (p.length ? '\n\n⏳ **Quedó pendiente:** ' + p.join(', ') + '. Dímelo y lo pongo.' : ''); };
+  const armar = (s, d, f) => { const v = revisarSitio(s, { dicho: d, ficha: f || FICHA_VACIA }); const x = ponerFotos(v.sitio, d); return { sitio: x, hechos: v.hechos }; };
+  ctx.waitUntil((async () => {
+    try {
+      if (it.tipo === 'deshacer') {
+        const a = previo && previo.anterior; if (!a || !Array.isArray(a.secciones)) return di('No tengo una versión anterior de esta página para volver.');
+        di('↩️ Vuelvo a la versión anterior…\n'); await entregar(deshacerSitio(a), { dicho: a.dicho, ficha: a.ficha }, actual); return di('\n✅ Listo: la página quedó como antes.');
+      }
+      if (it.tipo === 'editar') {
+        const d = (actual.dicho || '') + '\n' + pregunta, r = await editarSitio({ sitio: actual, pedido: pregunta, llamar, di });
+        if (!r.sitio) return di('No entendí qué cambiar. Dímelo más concreto, por ejemplo: «cambia el color principal a verde» o «agrega los precios: corte RD$400, barba RD$300».');
+        r.sitio.fotosUrl = { ...actual.fotosUrl, ...r.sitio.fotosUrl }; const f = await (/\d|@/.test(pregunta) ? leerFicha({ dicho: d, llamar }) : Promise.resolve(actual.ficha)).catch(() => actual.ficha), v = armar(r.sitio, d, f && f.ofrece ? { ...f, ofrece: [] } : FICHA_VACIA); v.sitio.carpeta = actual.carpeta;
+        await entregar(v.sitio, { dicho: d, ficha: f }, actual);
+        return di('\n✅ ' + (r.resumen || 'Cambio hecho').replace(/\.$/, '') + '. Si no te gusta, dime «deshaz».' + cierre(v.sitio, v.hechos, f));
+      }
+      const dichas = (Array.isArray(b.historial) ? b.historial : []).filter(m => m && m.rol === 'yo').slice(-4).map(m => texto(m.texto, 800)).filter(x => x && !x.startsWith('RESULTADOS DE TUS ACCIONES')).join('\n');
+      if (!it.contestada) {
+        /* Primero lo que ya dijo (en este pedido o antes en la charla); solo se pregunta lo que falta, y una sola vez */
+        dicho = pregunta; ficha = await leerFicha({ dicho, notas: dichas ? [dichas] : [], llamar }).catch(() => FICHA_VACIA); if (dichas) dicho = dichas + '\n' + pregunta;
+        const p = preguntaDe(ficha); if (p) { await guardarSitio(env, chatId, { ...(actual || {}), esperando: { pedido, dicho, ficha } }, previo && previo.anterior); return di(p); }
+      }
+      di('📋 Ya tengo los datos. Planeo el diseño y escribo la página…\n'); ficha ||= FICHA_VACIA;
+      const { sitio: primero } = await construirSitio({ pedido, ficha: fichaEnTexto(ficha), contexto: dicho, llamar, di, sufijo: Date.now().toString(36).slice(-3) });
+      di('🔎 La reviso antes de mostrártela…\n'); let v = armar(primero, dicho, ficha); const fallos = fallosDeContenido(v.sitio);
+      if (fallos.length && c.conectado) try {
+        const r = await editarSitio({ sitio: v.sitio, pedido: 'Corrige estos fallos de la revisión, sin inventar datos:\n- ' + fallos.join('\n- '), llamar, di: () => {} });
+        if (r.sitio) { r.sitio.fotosUrl = v.sitio.fotosUrl; const w = armar(r.sitio, dicho, ficha); w.sitio.carpeta = primero.carpeta; v = { sitio: w.sitio, hechos: [...new Set([...v.hechos, ...w.hechos, 'textos y secciones flojas'])] }; }
+      } catch (e) { console.log('taller: corregir', e.message); }
+      const s = normalizarSitio(v.sitio, { pedido: v.sitio.numeroEjemplo ? '' : v.sitio.whatsapp }); s.carpeta = primero.carpeta; s.extraJs = primero.extraJs;
+      di('\n✔ **' + s.negocio + '** · ' + listaSecciones(s) + '\n'); await entregar(s, { dicho, ficha }, null);
+      di('\n✅ **Lista.** Está en la carpeta «' + s.carpeta + '».' + cierre(s, v.hechos, ficha) + '\n\nPara cambiarla dime, por ejemplo: «ponle fondo oscuro», «agrega un menú» o «deshaz».');
+    } catch (e) { console.log('taller', e.message); di('\n⚠️ No pude terminar la página: las IA gratis están ocupadas o sin cupo. Guardé lo que me dijiste: escribe «hazla así» en unos minutos y sigo.'); if (it.tipo === 'nuevo') await guardarSitio(env, chatId, { ...(actual || {}), esperando: { pedido, dicho: dicho || pregunta, ficha: ficha || FICHA_VACIA } }, previo && previo.anterior).catch(() => {}); }
+    finally { clearInterval(latido); guardar(todo, 'taller-web'); c.mandar({ fin: true }); await c.cerrar(); }
+  })());
+  return new Response(c.flujo, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Bod-Modelo': 'taller-web', 'X-Bod-Habilidad': 'diseno-web-profesional', ...h } });
+}
 /* Construye la página por partes y al final entrega los archivos. Las partes que visten y programan la página reciben su estructura COMPLETA
    (esqueleto), no los primeros 12.000 caracteres. Si una parte falla se reintenta y se sigue con las demás; pase lo que pase, lo que sí quedó
    listo se entrega y se guarda (antes un solo fallo botaba todo lo hecho). */
@@ -2471,6 +2566,8 @@ async function chat(req, env, ctx, h) {
   const guardar = (t, modelo) => { if (!t) return; const sp = separarPensamiento(t); ctx.waitUntil(Promise.all([
     env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(chatId, 'bod', texto(sp.texto || t, MAX_RESPUESTA), modelo, ahora()).run(),
     guardarPensamiento(env, chatId, sp.pensamiento, modelo)])); };
+  /* Páginas de negocios: el taller entrevista, arma, revisa y cambia. Si falla al decidir, sigue el camino de siempre */
+  { const r = await tallerWeb(req, env, ctx, h, b, chatId, pregunta, anotarPregunta, guardar).catch(e => { console.log('taller', e.message); return null; }); if (r) return r; }
   /* Pedido de una página o sitio web: camino corto (sin memorias ni búsquedas, que gastan las llamadas del plan gratis) y construcción por partes */
   { const n = sinAcentos(pregunta);
     if (pregunta.length < 1500 && !pregunta.includes('```') && !b.reintento && !b.sinPartes && !b.autonomo && !b.bot && !pregunta.startsWith('/') && VERBO_CREAR.test(n)
@@ -2948,7 +3045,7 @@ async function rutas(req, env, ctx) {
 
   if (req.method === 'POST' && ['/chat', '/escuchar', '/ejecutar', '/encargos'].includes(url.pathname)) ctx.waitUntil(marcarActivo(env).catch(() => {}));
   if (url.pathname === '/chat' && req.method === 'POST') return chat(req, env, ctx, h);
-  if (url.pathname === '/web/parte' && req.method === 'POST') { const b = await req.json().catch(() => ({})); try { const r = await pensar(env, Array.isArray(b.messages) ? b.messages.slice(0, 8).map(m => ({ role: m.role === 'assistant' ? 'assistant' : m.role === 'system' ? 'system' : 'user', content: String(m.content || '').slice(0, 30000) })) : [], { max: Math.min(+b.max || 8000, 8000), tarea: b.tarea === 'general' ? 'general' : 'codigo' }); return json({ texto: r.texto, modelo: r.modelo }, 200, h); } catch (e) { return json({ error: texto(e.message, 200), espera: esperaCorta() }, 502, h); } }
+  if (url.pathname === '/web/parte' && req.method === 'POST') { const b = await req.json().catch(() => ({})); try { const r = await pensar(env, Array.isArray(b.messages) ? b.messages.slice(0, 8).map(m => ({ role: m.role === 'assistant' ? 'assistant' : m.role === 'system' ? 'system' : 'user', content: String(m.content || '').slice(0, 30000) })) : [], { max: Math.min(+b.max || 8000, 8000), tarea: b.tarea === 'general' ? 'general' : 'codigo', mente: ['cerebras', 'groq', 'gemini'].includes(b.mente) ? b.mente : '' }); return json({ texto: r.texto, modelo: r.modelo }, 200, h); } catch (e) { return json({ error: texto(e.message, 200), espera: esperaCorta() }, 502, h); } }
   if (url.pathname === '/reflexionar' && req.method === 'POST') return reflexionar(req, env, h);
   if (url.pathname === '/aprender' && req.method === 'POST') {
     const b = await req.json().catch(() => ({}));
