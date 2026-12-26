@@ -16,23 +16,28 @@ export const numeros = t => {
 };
 export const conApoyo = (dato, dicho) => { const n = numeros(dato), d = numeros(dicho); return [...n].every(x => d.has(x)); };
 const telefonoDicho = (t, dicho) => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 7 && String(dicho).replace(/\D/g, '').includes(d.slice(-10)); };
+const todaDicha = (t, dicho) => { const d = new Set(palabras(dicho)); return palabras(t).every(x => d.has(x)); };
 const mitadDicha = (t, dicho) => { const w = palabras(t); if (!w.length) return false; const d = new Set(palabras(dicho)); return w.filter(x => d.has(x)).length >= w.length / 2; };
 
 export const FICHA_VACIA = { negocio: '', tipo: '', ofrece: [], ciudad: '', direccion: '', whatsapp: '', redes: [], horario: '', colores: '', objetivo: '' };
 export function mensajesFicha({ dicho, notas = [] }) {
   return [{ role: 'system', content: `Llenas una ficha con lo que una persona dijo de su negocio para hacerle una página web. Responde SOLO este JSON:
 {"negocio":"nombre propio del negocio","tipo":"barbería, restaurante…","ofrece":[{"nombre":"","precio":""}],"ciudad":"","direccion":"","whatsapp":"","redes":["@usuario o enlace"],"horario":"","colores":"","objetivo":"vender|citas|mensajes"}
-Copia los datos tal como los dijo. Lo que NO dijo va vacío ("" o []): no lo adivines ni lo completes. "negocio" solo si dijo un nombre propio («mi barbería» no es un nombre). "objetivo" solo si lo dijo.` },
+Copia los datos tal como los dijo, y el precio con su unidad ("RD$520 la funda"). Lo que NO dijo va vacío ("" o []): no lo adivines ni lo completes. "negocio" solo si dijo un nombre propio («mi barbería» no es un nombre). "objetivo" solo si lo dijo.` },
   { role: 'user', content: 'LO QUE DIJO:\n' + String(dicho).slice(-5000) + (notas.length ? '\n\nDATOS GUARDADOS (úsalos solo si son claramente de este mismo negocio):\n- ' + notas.join('\n- ').slice(0, 1500) : '') }];
 }
+const TIPOS_DICHOS = /\b(ferreteria|barberia|restaurante|comedor|pizzeria|cafeteria|panaderia|reposteria|colmado|supermercado|gimnasio|peluqueria|salon de belleza|spa|boutique|floristeria|clinica|consultorio|farmacia|hotel|veterinaria|colegio|taller de [a-z]+|inmobiliaria)\b/;
+const DIAS = /lunes|martes|miercoles|jueves|viernes|sabado|domingo|todos los dias|diario/;
+const DIAS_DICHOS = /todos los d[ií]as|(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo) (?:a|y) (?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)/i;
 /* Solo pasa lo que de verdad está en las palabras de la persona */
 export function limpiarFicha(j, dicho) {
   const o = j && typeof j === 'object' ? j : {}, f = structuredClone(FICHA_VACIA), d = plano(dicho);
   const negocio = corto(o.negocio, 60); if (negocio && d.includes(plano(negocio))) f.negocio = negocio;
-  f.tipo = corto(o.tipo, 60);
+  /* «Ferretería La Tuerca» ya dice qué tipo de negocio es: no se vuelve a preguntar */
+  f.tipo = corto(o.tipo, 60) || (d.match(TIPOS_DICHOS) || [''])[0];
   f.ofrece = lista(o.ofrece, 24).map(x => (typeof x === 'string' ? { nombre: corto(x, 70), precio: '' } : { nombre: corto(x && x.nombre, 70), precio: corto(x && x.precio, 30) })).filter(x => x.nombre && mitadDicha(x.nombre, dicho)).map(x => ({ ...x, precio: numeros(x.precio).size && conApoyo(x.precio, dicho) ? x.precio : '' }));
   for (const k of ['ciudad', 'direccion', 'colores']) { const v = corto(o[k], 160); if (v && mitadDicha(v, dicho) && conApoyo(v, dicho)) f[k] = v; }
-  const h = corto(o.horario, 160); if (h && conApoyo(h, dicho) && (numeros(h).size || mitadDicha(h, dicho))) f.horario = h;
+  const h = corto(o.horario, 160); if (h && conApoyo(h, dicho) && (numeros(h).size || mitadDicha(h, dicho))) f.horario = DIAS.test(plano(h)) ? h : ((String(dicho).match(DIAS_DICHOS) || [''])[0] + ' ' + (/^(de|desde)\b/i.test(h) ? h : 'de ' + h)).trim();
   if (telefonoDicho(o.whatsapp, dicho)) f.whatsapp = corto(o.whatsapp, 25);
   f.redes = lista(o.redes, 5).map(x => corto(x, 120)).filter(x => x && d.includes(plano(x).replace(/^@/, '')));
   if (['vender', 'citas', 'mensajes'].includes(o.objetivo)) f.objetivo = o.objetivo;
@@ -76,8 +81,10 @@ export function fichaEnTexto(f) {
 
 /* ---------- Autorrevisión: lo que no salió de la persona, no sale en la página ---------- */
 const PRECIO_PENDIENTE = 'Precio pendiente';
-const AFIRMA = /\b\d|\b(premi|galardon|certificad|lider|numero uno|los mejores|decadas|miles de|cientos de|garantiza|gratis|descuento|envio)/;
-const apoyada = (frase, dicho) => { const p = plano(frase); if (!AFIRMA.test(p)) return true; if (!conApoyo(frase, dicho)) return false; const m = [...p.matchAll(/\b(premi|galardon|certificad|lider|numero uno|los mejores|decadas|miles de|cientos de|garantiza|gratis|descuento|envio)/g)].map(x => x[1]); return m.every(x => plano(dicho).includes(x)); };
+/* Palabras que afirman un hecho del negocio: solo pasan si la persona las dijo */
+const HECHOS = 'premi|galardon|certificad|lider|numero uno|l[oa]s mejores|el mejor|la mejor|decadas|anos (sirviendo|de experiencia|en el)|con anos|experiencia|trayectoria|tradicion|miles de|cientos de|garanti|gratis|descuento|oferta|envio|entrega|repart|lleva(mos|r)|te lo lleva|puerta de tu|delivery|rapid|de inmediato|al instante|24 horas|domicilio|a tiempo|asesor|personalizad|competitiv|precios? (bajo|justo|especial|increible|accesible|inmejorable)|economic|al mejor precio|cerca de|corazon de|frente a|esquina|parqueo|estacionamiento|fresc[oa]|natural|al momento|recien|casero de verdad|organic|importad|expert|profesional|confiable|de confianza|alta calidad|primera calidad|amplio surtido|gran variedad|todo lo que (necesit|tu)';
+const AFIRMA = new RegExp('\\b\\d|\\b(' + HECHOS + ')');
+const apoyada = (frase, dicho) => { const p = plano(frase); if (!AFIRMA.test(p)) return true; if (!conApoyo(frase, dicho)) return false; const m = [...p.matchAll(new RegExp('\\b(' + HECHOS + ')', 'g'))].map(x => x[1]); return m.every(x => plano(dicho).includes(x)); };
 const soloApoyadas = (t, dicho) => String(t || '').split(/(?<=[.!?…])\s+/).filter(x => apoyada(x, dicho)).join(' ').trim();
 
 export function revisarSitio(sitio, { dicho = '', ficha = FICHA_VACIA } = {}) {
@@ -89,6 +96,7 @@ export function revisarSitio(sitio, { dicho = '', ficha = FICHA_VACIA } = {}) {
   s.redes = (ficha.redes || []).slice(0, 5);
   const limpiar = (o, k) => { if (!o[k]) return; const n = soloApoyadas(o[k], dicho); if (n !== o[k]) { o[k] = n; quita('frases con datos que no me diste'); } };
   const precio = o => { if (numeros(o.precio).size && !conApoyo(o.precio, dicho)) { o.precio = ''; quita('precios que no me diste'); } if (!o.precio) o.precio = PRECIO_PENDIENTE; };
+  const comida = /restaurant|comedor|comida|pizz|cafe|panader|reposter|empanada|fritura|parrilla|colmad|ferreter|material|repuesto|farmacia|tienda|boutique/.test(plano((ficha.tipo || '') + ' ' + s.negocio));
   limpiar(s, 'lema'); limpiar(s, 'descripcion');
   s.secciones = s.secciones.filter(x => {
     if (x.tipo !== 'testimonios') return true;
@@ -100,8 +108,9 @@ export function revisarSitio(sitio, { dicho = '', ficha = FICHA_VACIA } = {}) {
     if (x.datos) { const n = x.datos.length; x.datos = x.datos.filter(d => apoyada(d, dicho)); if (x.datos.length < n) quita('frases con datos que no me diste'); }
     if (x.cifras) { const n = x.cifras.length; x.cifras = x.cifras.filter(c => conApoyo(c.numero, dicho) && numeros(c.numero).size); if (x.cifras.length < n) quita('cifras inventadas'); }
     for (const k of ['parrafos', 'puntos']) if (x[k]) x[k] = x[k].map(p => { const n = soloApoyadas(p, dicho); if (n !== p) quita('frases con datos que no me diste'); return n; }).filter(Boolean);
-    if (x.tipo === 'catalogo') for (const i of x.items) { precio(i); limpiar(i, 'texto'); if (i.etiqueta && !mitadDicha(i.etiqueta, dicho)) i.etiqueta = ''; }
+    if (x.tipo === 'catalogo') for (const i of x.items) { precio(i); limpiar(i, 'texto'); if (i.texto && comida && !todaDicha(i.texto, dicho)) { i.texto = ''; quita('descripciones de productos que no me diste'); } if (i.etiqueta && !mitadDicha(i.etiqueta, dicho)) i.etiqueta = ''; }
     if (x.tipo === 'planes') for (const p of x.planes) precio(p);
+    if (x.tipo === 'pasos') { const n = x.items.length; x.items = x.items.filter(i => apoyada(i.titulo, dicho) && apoyada(i.texto, dicho)); if (x.items.length < n) quita('pasos que prometían algo que no me diste'); }
     if (x.tipo === 'preguntas') { const n = x.items.length; x.items = x.items.filter(i => apoyada(i.r, dicho)); if (x.items.length < n) quita('respuestas con datos que no me diste'); }
   }
   s.secciones = s.secciones.filter(x => x.tipo !== 'preguntas' || x.items.length >= 2);

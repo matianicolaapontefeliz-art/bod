@@ -15,6 +15,8 @@ import H_PRO from '../habilidades/diseno-web-profesional/SKILL.md';
 import { intencionWeb, construirSitio, editarSitio, deshacerSitio, datosGuardar, listaSecciones, bloque as bloqueArchivo } from './sitio/taller.js';
 import { normalizarSitio, renderizar } from './sitio/render.js';
 import { leerFicha, preguntaDe, fichaEnTexto, quiereYa, cancela, revisarSitio, fallosDeContenido, pendientes, faltantes, FICHA_VACIA } from './sitio/entrevista.js';
+import { ponerFotos, giroDe } from './sitio/fotos.js';
+import { pulirSitio, revisarCalidad } from './sitio/calidad.js';
 import H_PROG from '../habilidades/programacion-profesional/SKILL.md';
 import H_WEB from '../habilidades/web-artifacts-builder/SKILL.md';
 import H_MCP from '../habilidades/mcp-builder/SKILL.md';
@@ -2353,19 +2355,6 @@ const guardarSitio = (env, chat, datos, anterior) => env.DB.batch([
   env.DB.prepare('INSERT INTO sitios (chat, datos, anterior, creado) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(chat) DO UPDATE SET datos = ?2, anterior = ?3, creado = ?4').bind(chat, JSON.stringify(datos), anterior ? JSON.stringify(anterior) : '', ahora()),
   env.DB.prepare('DELETE FROM sitios WHERE chat NOT IN (SELECT chat FROM sitios ORDER BY creado DESC LIMIT 40)'),
 ]);
-/* Fotos de licencia libre ya comprobadas. Si ninguna le va al negocio, mejor sin foto que con una de otra cosa */
-function ponerFotos(sitio, pedido) {
-  const s = structuredClone(sitio), giro = sinAcentos(pedido + ' ' + sitio.negocio).replace(/[^a-z ]/g, ' ').split(/\s+/), del = /\bferreter/.test(giro.join(' ')) ? 'construction' : claveDe(giro), usadas = new Set(Object.values(s.fotosUrl || {}).map(u => u.split('photo-')[1]?.split('?')[0])), urls = { ...s.fotosUrl };
-  for (const f of s.fotos) {
-    if (urls[f.id]) continue;
-    const suya = claveDe(sinAcentos(f.que + ' ' + f.alt).replace(/[^a-z ]/g, ' ').split(/\s+/)), opciones = [suya && (!GENERICAS.has(suya) || suya === del || !del) ? suya : '', del, ...(f.id === s.secciones[0].foto ? FAMILIAS[del] || [] : [])];
-    const k = opciones.find(x => x && FOTOS[x] && !usadas.has(FOTOS[x])); if (k) { usadas.add(FOTOS[k]); urls[f.id] = 'https://images.unsplash.com/photo-' + FOTOS[k] + '?w=1400&q=75&auto=format&fit=crop'; }
-  }
-  const hay = id => (urls[id] ? id : ''); s.fotos = s.fotos.filter(f => urls[f.id]); s.fotosUrl = Object.fromEntries(s.fotos.map(f => [f.id, urls[f.id]]));
-  for (const x of s.secciones) { if (x.foto) x.foto = hay(x.foto); if (x.fotos) x.fotos = x.fotos.filter(hay); for (const i of x.items || []) if (i.foto) i.foto = hay(i.foto); if (x.tipo === 'portada' && !x.foto) x.variante = 'centrada'; if (x.variante === 'filas' || x.variante === 'tarjetas') { const n = x.items.filter(i => i.foto).length; if (n && n < x.items.length) for (const i of x.items) i.foto = ''; if (n < x.items.length) x.variante = ''; } }
-  s.secciones = s.secciones.filter(x => x.tipo !== 'galeria' || x.fotos.length >= 2); s.menu = s.menu.filter(m => s.secciones.some(x => x.id === m.id));
-  return s;
-}
 /* Devuelve la respuesta si el mensaje es para el taller; si es charla normal, null */
 async function tallerWeb(req, env, ctx, h, b, chatId, pregunta, anotarPregunta, guardar) {
   if (b.reintento || b.sinPartes || b.soloContexto || b.autonomo || b.bot || (b.habilidad && b.habilidad !== 'diseno-web-profesional')) return null;
@@ -2397,7 +2386,8 @@ async function tallerWeb(req, env, ctx, h, b, chatId, pregunta, anotarPregunta, 
   const entregar = async (s, extra, anterior) => { for (const a of renderizar(s)) di(bloqueArchivo({ ruta: s.carpeta + '/' + a.ruta, contenido: a.contenido })); await guardarSitio(env, chatId, { ...datosGuardar(s), ...extra, esperando: null }, anterior); };
   /* Lo último que falta por decir: qué corrigió la revisión y qué quedó pendiente */
   const cierre = (s, hechos, f) => { const p = pendientes(s, f || FICHA_VACIA); return (hechos.length ? '\n🔎 **Me revisé antes de mostrártela** y corregí: ' + hechos.join('; ') + '.' : '') + (p.length ? '\n\n⏳ **Quedó pendiente:** ' + p.join(', ') + '. Dímelo y lo pongo.' : ''); };
-  const armar = (s, d, f) => { const v = revisarSitio(s, { dicho: d, ficha: f || FICHA_VACIA }); const x = ponerFotos(v.sitio, d); return { sitio: x, hechos: v.hechos }; };
+  /* Quita lo inventado, aplica la lista de calidad (solo al crear) y pone las fotos del giro */
+  const armar = (s, d, f, crear = false) => { const v = revisarSitio(s, { dicho: d, ficha: f || FICHA_VACIA }), giro = giroDe(f && f.tipo, s.negocio, d), x = crear ? pulirSitio(v.sitio, f, giro) : v.sitio; return { sitio: ponerFotos(x, s.sinFotos ? null : giro), hechos: v.hechos }; };
   ctx.waitUntil((async () => {
     try {
       if (it.tipo === 'deshacer') {
@@ -2407,7 +2397,7 @@ async function tallerWeb(req, env, ctx, h, b, chatId, pregunta, anotarPregunta, 
       if (it.tipo === 'editar') {
         const d = (actual.dicho || '') + '\n' + pregunta, r = await editarSitio({ sitio: actual, pedido: pregunta, llamar, di });
         if (!r.sitio) return di('No entendí qué cambiar. Dímelo más concreto, por ejemplo: «cambia el color principal a verde» o «agrega los precios: corte RD$400, barba RD$300».');
-        r.sitio.fotosUrl = { ...actual.fotosUrl, ...r.sitio.fotosUrl }; const f = await (/\d|@/.test(pregunta) ? leerFicha({ dicho: d, llamar }) : Promise.resolve(actual.ficha)).catch(() => actual.ficha), v = armar(r.sitio, d, f && f.ofrece ? { ...f, ofrece: [] } : FICHA_VACIA); v.sitio.carpeta = actual.carpeta;
+        const f = await (/\d|@/.test(pregunta) ? leerFicha({ dicho: d, llamar }) : Promise.resolve(actual.ficha)).catch(() => actual.ficha), v = armar(r.sitio, d, f && f.ofrece ? { ...f, ofrece: [] } : FICHA_VACIA); v.sitio.carpeta = actual.carpeta;
         await entregar(v.sitio, { dicho: d, ficha: f }, actual);
         return di('\n✅ ' + (r.resumen || 'Cambio hecho').replace(/\.$/, '') + '. Si no te gusta, dime «deshaz».' + cierre(v.sitio, v.hechos, f));
       }
@@ -2419,14 +2409,15 @@ async function tallerWeb(req, env, ctx, h, b, chatId, pregunta, anotarPregunta, 
       }
       di('📋 Ya tengo los datos. Planeo el diseño y escribo la página…\n'); ficha ||= FICHA_VACIA;
       const { sitio: primero } = await construirSitio({ pedido, ficha: fichaEnTexto(ficha), contexto: dicho, llamar, di, sufijo: Date.now().toString(36).slice(-3) });
-      di('🔎 La reviso antes de mostrártela…\n'); let v = armar(primero, dicho, ficha); const fallos = fallosDeContenido(v.sitio);
+      di('🔎 La reviso antes de mostrártela…\n'); let v = armar(primero, dicho, ficha, true); const fallos = fallosDeContenido(v.sitio);
       if (fallos.length && c.conectado) try {
         const r = await editarSitio({ sitio: v.sitio, pedido: 'Corrige estos fallos de la revisión, sin inventar datos:\n- ' + fallos.join('\n- '), llamar, di: () => {} });
-        if (r.sitio) { r.sitio.fotosUrl = v.sitio.fotosUrl; const w = armar(r.sitio, dicho, ficha); w.sitio.carpeta = primero.carpeta; v = { sitio: w.sitio, hechos: [...new Set([...v.hechos, ...w.hechos, 'textos y secciones flojas'])] }; }
+        if (r.sitio) { const w = armar(r.sitio, dicho, ficha, true); w.sitio.carpeta = primero.carpeta; v = { sitio: w.sitio, hechos: [...new Set([...v.hechos, ...w.hechos, 'textos y secciones flojas'])] }; }
       } catch (e) { console.log('taller: corregir', e.message); }
       const s = normalizarSitio(v.sitio, { pedido: v.sitio.numeroEjemplo ? '' : v.sitio.whatsapp }); s.carpeta = primero.carpeta; s.extraJs = primero.extraJs;
+      const falla = revisarCalidad(s, renderizar(s)[0].contenido); if (falla.length) console.log('taller: calidad', falla.join(' | '));
       di('\n✔ **' + s.negocio + '** · ' + listaSecciones(s) + '\n'); await entregar(s, { dicho, ficha }, null);
-      di('\n✅ **Lista.** Está en la carpeta «' + s.carpeta + '».' + cierre(s, v.hechos, ficha) + '\n\nPara cambiarla dime, por ejemplo: «ponle fondo oscuro», «agrega un menú» o «deshaz».');
+      di('\n✅ **Lista.** Está en la carpeta «' + s.carpeta + '».' + (falla.length ? '\n⚠️ Esto no me quedó como quería: ' + falla.join('; ') + '.' : '') + cierre(s, v.hechos, ficha) + (s.fotos.length ? '\n\n📷 Las fotos son de uso libre, no de tu negocio.' : '') + '\n\nPara cambiarla dime, por ejemplo: «ponle fondo oscuro», «agrega un menú» o «deshaz».');
     } catch (e) { console.log('taller', e.message); di('\n⚠️ No pude terminar la página: las IA gratis están ocupadas o sin cupo. Guardé lo que me dijiste: escribe «hazla así» en unos minutos y sigo.'); if (it.tipo === 'nuevo') await guardarSitio(env, chatId, { ...(actual || {}), esperando: { pedido, dicho: dicho || pregunta, ficha: ficha || FICHA_VACIA } }, previo && previo.anterior).catch(() => {}); }
     finally { clearInterval(latido); guardar(todo, 'taller-web'); c.mandar({ fin: true }); await c.cerrar(); }
   })());

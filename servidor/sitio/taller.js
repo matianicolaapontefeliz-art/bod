@@ -1,6 +1,7 @@
 /* El taller de páginas web de XIOM.IA: entiende el pedido (nueva, cambio o deshacer), le pide el plan a una mente,
    lo valida y prepara los archivos. No toca la base ni la red: quien lo llama le pasa «llamar» (la mente) y «di» (lo que se ve). */
 import { ESTILOS, NOMBRES_ICONOS } from './kit.js';
+import { REGLAS_CALIDAD } from './calidad.js';
 import { normalizarSitio, renderizar, fotoDeRespaldo, aplicarCambios, sitioParaGuardar, limpiarHtmlLibre, idDe, PATRONES } from './render.js';
 
 const sinAcentos = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -126,13 +127,14 @@ Responde SOLO con un objeto JSON válido, sin texto antes ni después:
 {"negocio":"","lema":"","descripcion":"1 frase","estilo":"","colores":{"fondo":"#rrggbb","texto":"#rrggbb","primario":"#rrggbb","acento":"#rrggbb"},"patron":"${PATRONES.join('|')}","whatsapp":"","direccion":"","horarios":[{"dias":"Lunes a sábado","horas":"8:00 a. m. – 6:00 p. m."}],"accion":{"texto":"texto corto del botón principal"},"fotos":[{"id":"","que":"","alt":""}],"secciones":[]}
 estilo (el que le va al negocio): ${LISTA_ESTILOS}.
 colores: los que pidió; si no pidió, una paleta propia con carácter (no la de siempre). El fondo claro o muy oscuro, nunca intermedio.
-secciones: de 5 a 8, en el orden que más convenza. La primera "portada" y la última "contacto". Formas:
+secciones: de 6 a 8, en el orden que más convenza. La primera "portada" y la última "contacto". Formas:
 ${FORMAS}
 icono (para items sin foto): ${NOMBRES_ICONOS.join(', ')}.
+${REGLAS_CALIDAD}
 REGLAS
 - Español de aquí, concreto y del negocio: nombres de platos o servicios reales, frases cortas y con gracia. Prohibido «bienvenidos a», «soluciones innovadoras», «calidad y excelencia», lorem ipsum.
 - No inventes hechos: ni años, premios, cifras, reseñas, dirección, teléfono u horario que no te dieron (déjalos vacíos). Precios: solo los que dieron; si falta alguno, deja "precio":"". Nada de testimonios, cifras, descuentos, envíos ni garantías que no dijeron: el programa borra lo inventado.
-- fotos: máximo 5. "que" en INGLÉS y específico (qué se ve, la luz, el encuadre), sin letras ni logos. Foto en la portada y en lo que más se vende; no todo necesita foto.
+- fotos: deja "fotos":[]; el programa pone fotos libres del giro en la portada, nosotros y la galería.
 - Si piden algo interactivo especial (cotizador, calculadora, cuenta regresiva…), agrega "funcion_especial":"qué hace" y una sección libre con su formulario (usa id y class propios).`;
   const usuario = 'PEDIDO: ' + pedido + (ficha ? '\n\n' + ficha : '')
     + (contexto ? '\n\nLO QUE DIJO ANTES EN ESTA CHARLA (úsalo si es del mismo negocio):\n' + contexto.slice(-2500) : '')

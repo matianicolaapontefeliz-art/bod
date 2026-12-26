@@ -141,7 +141,7 @@ export function normalizarSitio(plan, opciones = {}) {
   if (!ESTILOS[estilo]) { const n = sinAcentos((opciones.pedido || '') + ' ' + negocio).toLowerCase(); estilo = Object.keys(ESTILOS).find(k => ESTILOS[k].para.split(', ').some(w => n.includes(sinAcentos(w).replace(/s$/, '')))) || 'limpio'; }
   const s = {
     negocio, lema: txt(p.lema || p.slogan, 120), descripcion: txt(p.descripcion, 180), estilo,
-    colores: obj(p.colores), direccion: txt(p.direccion, 160), redes: lista(p.redes, 5).map(x => txt(x, 120)).filter(Boolean), fotosUrl: Object.fromEntries(Object.entries(obj(p.fotosUrl)).filter(([, u]) => /^https:\/\/images\.unsplash\.com\/[\w?=&.%-]+$/.test(u))),
+    colores: obj(p.colores), direccion: txt(p.direccion, 160), redes: lista(p.redes, 5).map(x => txt(x, 120)).filter(Boolean), fotosUrl: Object.fromEntries(Object.entries(obj(p.fotosUrl)).filter(([, u]) => /^https:\/\/(images\.unsplash\.com|cdn\.stocksnap\.io)\/[\w?=&.%/-]+$/.test(u))),
     horarios: lista(p.horarios, 7).map(h => ({ dias: txt(obj(h).dias || obj(h).dia, 40), horas: txt(obj(h).horas || obj(h).hora, 60) })).filter(h => h.dias && h.horas),
     carpeta: String(p.carpeta || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, 60), marca: typeof p.marca === 'string' ? p.marca.slice(0, 20000) : '', sinFotos: p.sinFotos === true,
     patron: FONDOS[idDe(p.patron, '')] ? idDe(p.patron, '') : 'ninguno', extraJs: typeof p.extraJs === 'string' ? p.extraJs.slice(0, 20000) : '',
@@ -232,6 +232,8 @@ export function leerHorarios(horarios) {
       for (const n of nombres) if (!rango && n >= 0) dias.push(n);
     }
     const horas = [...t.matchAll(/(\d{1,2})(?::(\d{2}))?\s*(a ?m|p ?m)?/g)].map(m => { let hh = +m[1]; const mm = +(m[2] || 0), ap = (m[3] || '').replace(' ', ''); if (ap === 'pm' && hh < 12) hh += 12; if (ap === 'am' && hh === 12) hh = 0; return hh <= 24 && mm < 60 ? hh * 60 + mm : NaN; });
+    /* «6 a 2» sin decir mañana o tarde: mejor no afirmar si está abierto */
+    if (!/[ap] ?m/.test(t) && horas.every(x => x <= 720)) return [];
     if (!dias.length || horas.length < 2 || horas.some(isNaN)) return [];
     for (let i = 0; i + 1 < horas.length; i += 2) out.push({ d: sinDoble(dias), a: horas[i], c: horas[i + 1] });
   }
@@ -253,7 +255,7 @@ export function limpiarHtmlLibre(h, reservados = []) {
 
 function imagen(s, id, extra = '') {
   const f = s.fotos.find(x => x.id === id); if (!f) return '';
-  return '<img src="' + rutaFoto(s, id) + '" alt="' + esc(f.alt) + '"' + extra + '>';
+  return '<img src="' + esc(rutaFoto(s, id)) + '" alt="' + esc(f.alt) + '" width="1200" height="800" decoding="async"' + (/loading|fetchpriority/.test(extra) ? '' : ' loading="lazy"') + extra + '>';
 }
 export const rutaFoto = (s, id) => (s.fotosUrl && s.fotosUrl[id]) || 'img/' + id + (s.fotoSvg && s.fotoSvg.includes(id) ? '.svg' : '.jpg');
 const enlaceDe = (s, b, reserva) => {

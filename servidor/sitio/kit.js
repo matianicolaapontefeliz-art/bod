@@ -39,7 +39,7 @@ export const ESTILOS = {
 `,
   },
   fuerte: {
-    nombre: 'fuerte', para: 'gimnasios, barberías, talleres, autos, construcción, deportes, seguridad',
+    nombre: 'fuerte', para: 'gimnasios, barberías, talleres, autos, deportes, seguridad',
     titulos: ['Barlow Condensed', 'wght@600;700;800', "'Arial Narrow', system-ui, sans-serif", 800], texto: ['Barlow', 'wght@400;500;600', "system-ui, 'Segoe UI', sans-serif"],
     radio: '4px', radioChico: '2px', radioBoton: '2px', sombra: '0 2px 2px rgb(0 0 0/.12),0 18px 34px -20px rgb(0 0 0/.55)',
     colores: { fondo: '#101113', texto: '#f2f0eb', primario: '#f2b705', acento: '#e5532d' },
@@ -55,6 +55,22 @@ h3{font-size:clamp(1.4rem,1.2rem + .7vw,1.75rem)}
 .portada--dividida .portada__imagen img{clip-path:polygon(8% 0,100% 0,92% 100%,0 100%);border-radius:0}
 .tarjeta{background:var(--superficie)}
 .carta__linea h4{text-transform:uppercase;letter-spacing:.02em}
+.paso::before{border-radius:var(--radio-chico)}
+`,
+  },
+  obra: {
+    nombre: 'obra', para: 'ferreterías, materiales de construcción, pinturas, constructoras, plomería, electricidad',
+    titulos: ['Archivo', 'wght@600;800', "'Arial Black', system-ui, sans-serif", 800], texto: ['Public Sans', 'wght@400;500;700', "system-ui, 'Segoe UI', sans-serif"],
+    radio: '6px', radioChico: '4px', radioBoton: '6px', sombra: '0 1px 0 rgb(20 20 20/.08),0 12px 24px -18px rgb(20 20 20/.4)',
+    colores: { fondo: '#f6f5f1', texto: '#1c1d1f', primario: '#0f4c81', acento: '#e08a00' },
+    sello: String.raw`
+/* Sello de obra: cinta de seguridad, tornillos en las esquinas y etiquetas de estante */
+h1,h2{letter-spacing:-.025em}
+.cabecera{border-bottom:6px solid;border-image:repeating-linear-gradient(135deg,var(--acento) 0 14px,var(--texto) 14px 28px) 6}
+.portada--dividida .portada__imagen img{border-radius:var(--radio);aspect-ratio:5/4;box-shadow:-14px 14px 0 var(--acento)}
+.tarjeta{border:2px solid var(--texto);border-radius:var(--radio)}
+.tarjeta .precio{display:inline-block;padding:.3rem .65rem;background:var(--acento);color:var(--sobre-acento);border-radius:var(--radio-chico);font-weight:800}
+.tarjeta__icono{border-radius:var(--radio-chico)}
 .paso::before{border-radius:var(--radio-chico)}
 `,
   },
@@ -367,6 +383,7 @@ input,select,textarea{caret-color:var(--primario);accent-color:var(--primario)}
 .carta__puntos{flex:1;min-width:1.5rem;border-bottom:2px dotted color-mix(in srgb,var(--texto) 25%,transparent);transform:translateY(-.3rem)}
 .carta__plato p{margin-top:.2rem;color:var(--texto-suave);font-size:.95rem}
 .carta__plato .boton{margin-top:.7rem}
+.carta__grupo:only-child ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));column-gap:clamp(2rem,5vw,4.5rem)}
 
 /* ---------- Filas alternadas ---------- */
 .filas{display:grid;gap:clamp(3rem,7vw,6rem)}

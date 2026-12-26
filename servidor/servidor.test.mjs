@@ -94,10 +94,10 @@ try {
   IA = m => (/Llenas una ficha/.test(m.messages[0].content) ? JSON.stringify(/809/.test(ult(m)) ? fichaIA : { tipo: 'barbería' }) : /editas una página/.test(m.messages[0].content) ? JSON.stringify({ resumen: 'Cambié el color', colores: { primario: '#0b5d3b' } }) : /director de arte/.test(m.messages[0].content) ? JSON.stringify(planIA) : 'Charla normal.');
   w = await despertar(); const T = (m, o = {}) => charla(w, m, { chat: 'taller', ...o }).then(texto); r = await T('hazme una página web para mi barbería'); ok(/se llama el negocio/.test(r) && /WhatsApp/.test(r) && !/archivo:/.test(r), 'primero pregunta lo que falta'); ok(await hasta(() => guardado('taller')) === r, 'la pregunta queda guardada');
   ok(await T('¿qué hora es en Madrid?') === 'Charla normal.', 'una pregunta aparte se contesta normal');
-  r = await T('Barbería El Fígaro en Santiago, corte RD$500, 809-555-1234, lunes a sábado de 9 a 7'); l = archivos(r); const ind = l.find(x => x[0] === 'index.html')?.[1] || ''; ok(/✅ \*\*Lista/.test(r) && l.length === 5, 'con los datos crea la página: ' + l.map(x => x[0]));
+  r = await T('Barbería El Fígaro en Santiago, corte RD$500, 809-555-1234, lunes a sábado de 9 a 7'); l = archivos(r); const ind = l.find(x => x[0] === 'index.html')?.[1] || '', marca1 = l.find(x => x[0] === 'marca.css')?.[1] || ''; ok(/✅ \*\*Lista/.test(r) && l.length === 5, 'con los datos crea la página: ' + l.map(x => x[0]));
   ok(ind.includes('wa.me/18095551234') && ind.includes('RD$500') && !/569876|RD\$750/.test(ind), 'con sus datos, no los de la IA'); ok(ind.includes('images.unsplash.com'), 'con foto libre del giro');
   r = await T('cambia el color a verde'); l = archivos(r); ok(/Cambié el color/.test(r) && l.find(x => x[0] === 'marca.css')[1].includes('#0b5d3b'), 'cambia solo el color'); ok(l.find(x => x[0] === 'index.html')[1].split('<main')[1] === ind.split('<main')[1], 'el resto de la página queda igual');
-  r = await T('deshaz'); ok(/quedó como antes/.test(r) && archivos(r).find(x => x[0] === 'marca.css')[1].includes('#8a2b1f'), 'deshaz vuelve a la anterior');
+  r = await T('deshaz'); ok(/quedó como antes/.test(r) && archivos(r).find(x => x[0] === 'marca.css')[1] === marca1 && !marca1.includes('#0b5d3b'), 'deshaz vuelve a la anterior');
   ok(await T('gracias, cuéntame de la historia de Roma') === 'Charla normal.', 'la charla sigue normal con una página abierta');
 
   titulo('Estudio de la madrugada: respeta el botón de pausa');
