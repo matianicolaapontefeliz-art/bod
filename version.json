@@ -1,14 +1,25 @@
 {
-  "version": "3.51",
-  "nombre": "XIOM.IA reparada",
+  "version": "3.52",
+  "nombre": "Taller de páginas web",
   "fecha": "2026-12-26",
   "novedades": [
-    "XIOM.IA ya no se queda sin llamadas al despertar: antes gastaba casi todas en revisar sus tablas y contestaba «No pude pensar ahora mismo».",
-    "Las respuestas largas se guardan completas, y si se corta el internet la respuesta aparece sola al volver.",
-    "Las páginas web: los estilos y los botones se hacen viendo la página entera, y si una parte falla se entrega lo demás.",
-    "Las preguntas que llegan desde GROW ya no reciben recuerdos ni datos privados de Matías."
+    "Cuando pides una página para un negocio, XIOM.IA te pregunta una sola vez lo que falta (o escribe «hazla así» para empezar ya).",
+    "Usa solo los datos que le das: lo que falta queda marcado como pendiente, sin teléfonos ni precios inventados.",
+    "Se revisa antes de mostrártela.",
+    "Pide cambios hablando: «cambia el color a verde», «agrega un menú» o «deshaz»."
   ],
   "historial": [
+    {
+      "version": "3.51",
+      "nombre": "XIOM.IA reparada",
+      "fecha": "2026-12-26",
+      "novedades": [
+        "XIOM.IA ya no se queda sin llamadas al despertar: antes gastaba casi todas en revisar sus tablas y contestaba «No pude pensar ahora mismo».",
+        "Las respuestas largas se guardan completas, y si se corta el internet la respuesta aparece sola al volver.",
+        "Las páginas web: los estilos y los botones se hacen viendo la página entera, y si una parte falla se entrega lo demás.",
+        "Las preguntas que llegan desde GROW ya no reciben recuerdos ni datos privados de Matías."
+      ]
+    },
     {
       "version": "3.50",
       "nombre": "El doble de código en todos los lenguajes",
