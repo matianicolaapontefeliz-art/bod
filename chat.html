@@ -991,7 +991,7 @@ async function apiJson(ruta, datos, metodo) {
 function mensajeError(e) {
   if (e.datos && e.datos.desconectado && ES_MOVIL) { localStorage.removeItem('bod-movil'); delete CFG.clave; }
   if (e.datos && e.datos.vuelve) return e.message + ' Vuelve a las ' + new Date(e.datos.vuelve).toLocaleTimeString('es-DO', { hour: 'numeric', minute: '2-digit' }) + ' (tu hora). Mientras tanto puedo aprender: usa /aprende o /leer.';
-  if (/Failed to fetch|NetworkError/i.test(e.message)) return 'No me pude conectar. Revisa el internet.';
+  if (/Failed to fetch|NetworkError|network error|load failed|connection was lost/i.test(e.message)) return 'Se cortó la conexión. Revisa el internet; si XIOM.IA ya te estaba respondiendo, su respuesta aparecerá aquí sola.';
   return e.message;
 }
 
@@ -1054,7 +1054,7 @@ async function conversar(texto, op = {}) {
     return todo;
   } catch (e) {
     d.remove();
-    if (e.name === 'AbortError') { cancelado = true; if (todo) { estado.msgs.push({ de: 'bod', texto: todo + ' […]', t: Date.now() }); guardar(); linea('bod', formatear(todo + ' […]')); } decir('Paré.'); }
+    if (e.name === 'AbortError') { cancelado = true; estado.parada = { t: Date.now(), inicio: separarPensamiento(todo).texto.slice(0, 80) }; if (todo) { estado.msgs.push({ de: 'bod', texto: todo + ' […]', t: Date.now() }); guardar(); linea('bod', formatear(todo + ' […]')); } decir('Paré.'); }
     else { const t = mensajeError(e); estado.msgs.push({ de: 'err', texto: t, t: Date.now() }); guardar(); linea('err', esc(t)); }
   } finally { ocupado = false; parar = null; ponerEstado(); abajo(); bateriaPronto(); }
   return null;
@@ -1896,8 +1896,10 @@ async function sincronizar() {
       guardar(); pintarTodo(); decir('Seguimos la conversación que tenías en ' + (ES_MOVIL ? 'la laptop' : 'el teléfono') + '.', 'sis'); abajo(); return;
     }
     if (!j.mensajes.length) return;
+    /* El servidor guarda la respuesta aunque el aparato se desconecte: si la paraste tú (Esc), no vuelve a salir */
+    const pa = estado.parada, parada = f => pa && f.rol !== 'yo' && Math.abs(f.creado * 1000 - pa.t) < (pa.inicio ? 180000 : 40000) && f.texto.trim().startsWith(pa.inicio);
     const recientes = estado.msgs.slice(-12);
-    const nuevos = j.mensajes.filter(f => !recientes.some(m => (m.de === 'yo') === (f.rol === 'yo') && m.texto.trim() === f.texto.trim()));
+    const nuevos = j.mensajes.filter(f => !parada(f) && !recientes.some(m => (m.de === 'yo') === (f.rol === 'yo') && m.texto.trim() === f.texto.trim()));
     estado.ultimoId = maxId;
     if (nuevos.length) { for (const f of nuevos) { const m = aMsg(f); estado.msgs.push(m); m.interno ? linea('sis', 'resultados de mis acciones') : m.de === 'yo' ? linea('yo', esc(m.texto)) : linea('bod', formatear(m.texto)); } abajo(); }
     guardar();

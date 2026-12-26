@@ -51,11 +51,12 @@ export function conBases(env, opc = {}) {
   const marcarDesfase = n => { ESTADO.desfase[n] = Date.now(); };
 
   /* Copia lo escrito en `n` hacia la otra base, sin hacer esperar a nadie */
+  const copias = []; /* cada una dice si quedó bien; solo las espera quien lo pide (copiasListas) */
   const espejar = (n, items, resultados) => {
     const o = otra(n); if (!items.length) return;
-    if (Date.now() < ESTADO.caido[o]) { marcarDesfase(o); return; }
+    if (Date.now() < ESTADO.caido[o]) { marcarDesfase(o); copias.push(false); return; }
     const lote = items.map((it, i) => paraCopia(it.sql, it.args, resultados[i]));
-    fondo((async () => { try { await B[o].batch(lote.map(x => B[o].prepare(x.sql).bind(...x.args))); } catch (e) { if (esInfra(e)) caida(o, e); marcarDesfase(o); ESTADO.ultimoError = 'espejo ' + o + ': ' + String(e.message || e).slice(0, 140); } })());
+    copias.push(fondo((async () => { try { await B[o].batch(lote.map(x => B[o].prepare(x.sql).bind(...x.args))); return true; } catch (e) { if (esInfra(e)) caida(o, e); marcarDesfase(o); ESTADO.ultimoError = 'espejo ' + o + ': ' + String(e.message || e).slice(0, 140); return false; } })()));
   };
 
   /* Ejecuta una lista de sentencias (una sola o un batch) en su base principal; si falla por infraestructura, en la de respaldo */
@@ -83,6 +84,8 @@ export function conBases(env, opc = {}) {
     return st;
   };
   const db = {
+    /* ¿Lo último que se escribió quedó también en la otra base? Espera a las copias pendientes */
+    copiasListas: async () => (await Promise.all(copias.splice(0))).every(Boolean),
     prepare: sql => mk(sql),
     async batch(lista) {
       const salida = new Array(lista.length);

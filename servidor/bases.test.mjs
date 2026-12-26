@@ -49,6 +49,19 @@ ok((await cD1.execute("SELECT valor FROM ajustes WHERE clave='z'")).rows.length 
 ok(ESTADO.desfase.turso > 0, 'anota que Turso quedó atrasada');
 tFalla = false;
 
+/* copiasListas: solo dice que sí cuando TODO lo escrito quedó también en la otra base (de eso depende no volver a crear las tablas) */
+ESTADO.caido.d1 = ESTADO.caido.turso = 0; await env.DB.copiasListas();
+await env.DB.batch([env.DB.prepare("CREATE TABLE IF NOT EXISTS nuevas (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT)"), env.DB.prepare("CREATE INDEX IF NOT EXISTS i_nuevas ON nuevas(texto)")]);
+ok(await env.DB.copiasListas() === true && (await tablas(cT)).includes('nuevas'), 'las tablas creadas en lote quedan en las dos bases');
+tFalla = true; await env.DB.prepare('INSERT INTO nuevas (texto) VALUES (?1)').bind('a').run(); ok(await env.DB.copiasListas() === false, 'si la copia falla, lo dice');
+await env.DB.prepare('INSERT INTO nuevas (texto) VALUES (?1)').bind('b').run(); ok(await env.DB.copiasListas() === false, 'y también mientras la otra base está en pausa');
+tFalla = false; ESTADO.caido.turso = 0; await env.DB.prepare('INSERT INTO nuevas (texto) VALUES (?1)').bind('c').run(); ok(await env.DB.copiasListas() === true, 'al volver, dice que sí');
+ok((await cT.execute('SELECT id, texto FROM nuevas')).rows.map(r => r.id + r.texto).join() === '3c', 'y la copia conserva el número de la principal');
+/* Un servidor recién despertado que solo PREPARA las tablas (sin crearlas) también copia con el mismo número */
+conBases.autoid = {}; const otro = conBases({ DB: d1, TURSO_URL: 'x', TURSO_TOKEN: 'y' }, { crear: crearT }); otro.DB.prepare('CREATE TABLE IF NOT EXISTS nuevas (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT)');
+await otro.DB.prepare('INSERT INTO nuevas (texto) VALUES (?1)').bind('d').run(); await otro.DB.copiasListas();
+ok((await cT.execute('SELECT id, texto FROM nuevas ORDER BY id')).rows.map(r => r.id + r.texto).join() === '3c,4d', 'recién despertado, los números siguen iguales');
+
 /* Errores de SQL NO activan el respaldo */
 let msg = ''; try { await env.DB.prepare('INSERT INTO ajustes (clave, valor) VALUES (?1, ?2)').bind('k', 'otra').run(); } catch (e) { msg = e.message; }
 ok(/constraint|unique/i.test(msg) && !esInfra(new Error(msg)), 'una clave repetida es error de SQL, no de infraestructura');
