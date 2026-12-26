@@ -107,6 +107,15 @@ try {
   e = await E({ accion: 'guardar', cambios: { fotos: { portada: { url: fu, alt: 'Mi local' }, logo: { url: fu }, nosotros: { url: 'https://malo.com/x.jpg' } } } }); ok(idx(e).includes(fu) && idx(e).includes('Mi local') && idx(e).includes('marca__logo') && !idx(e).includes('malo.com'), 'foto y logo propios; enlaces ajenos no');
   r = await T('cambia el color a verde'); const tras = archivos(r).find(x => x[0] === 'index.html')[1]; ok(tras.includes(fu) && tras.includes('marca__logo') && tras.includes('RD$600') && tras.includes('Barbería Nueva'), 'un cambio por chat respeta lo hecho en el editor');
   e = await E({ accion: 'volver', id: conf }); ok(!idx(e).includes(fu) && idx(e).includes('RD$600'), 'vuelve a la versión elegida');
+  titulo('Publicar con un enlace');
+  const pag = (await import('./paginas/worker.js')).default, abrirP = (u, o) => pag.fetch(new Request(u, o), { DB: D1 });
+  ok((await E({ accion: 'publicar' }, 'mala')).s === 401, 'sin clave no se publica'); ok((await E({ accion: 'publicar', version: 1 })).s === 409, 'no publica una versión vieja');
+  e = await E({ accion: 'publicar' }); const enl = e.publicado.url; ok(/^https:\/\/paginas-xiom\.[^/]+\/barberia-[a-z-]+$/.test(enl), 'da el enlace: ' + enl);
+  let pr = await abrirP(enl), ph = await pr.text(); ok(pr.status === 200 && ph.includes('RD$600') && ph.includes('<style>') && !/(href|src)="(css|js)\//.test(ph) && ph.includes('canonical'), 'la página sale completa en un solo archivo'); ok(ph.split('</body>').length === 2 && !/maestra|"dicho"/.test(ph), 'sin datos internos');
+  ok((await abrirP(enl, { headers: { 'If-None-Match': pr.headers.get('ETag') } })).status === 304 && (await abrirP(enl, { method: 'POST' })).status === 405 && (await abrirP(enl.replace(/[^/]+$/, 'otra'))).status === 404, 'solo se puede leer');
+  e = await E({ accion: 'guardar', cambios: { textos: { 'secciones.1.items.0.precio': 'RD$700' } } }); ok(e.publicado.alDia === false && !(await (await abrirP(enl)).text()).includes('RD$700'), 'un cambio guardado no sale solo');
+  e = await E({ accion: 'publicar', version: e.version }); ok(e.publicado.url === enl && (await (await abrirP(enl)).text()).includes('RD$700'), 'al publicar otra vez el enlace es el mismo');
+  ok(/Publicar con un enlace/.test(await T('publica mi página')), 'si lo pide por chat, le dice cómo'); e = await E({ accion: 'quitar' }); ok(e.publicado === null && (await abrirP(enl)).status === 404, 'quitar el enlace la saca de internet');
   ok(await T('gracias, cuéntame de la historia de Roma') === 'Charla normal.', 'la charla sigue normal con una página abierta');
 
   titulo('Estudio de la madrugada: respeta el botón de pausa');

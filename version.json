@@ -1,15 +1,25 @@
 {
-  "version": "3.53",
-  "nombre": "Editor de páginas",
+  "version": "3.54",
+  "nombre": "Publicar con un enlace",
   "fecha": "2026-12-26",
   "novedades": [
-    "Toca «editar página» para cambiar textos, colores, fotos y logo sin programar, viendo la página en celular o computadora.",
-    "Cada cambio guarda una versión: puedes volver a cualquiera de las últimas 20.",
-    "Descarga la página en un ZIP con las fotos adentro.",
-    "Cada negocio sale con su propio estilo y colores, y pasa una lista de calidad antes de mostrarse.",
-    "No inventa ingredientes, entregas, experiencia ni otros datos que no le diste."
+    "Pon tu página en internet gratis: «editar página» → «Publicar con un enlace».",
+    "Lo que cambies después no sale hasta que toques «Publicar los cambios».",
+    "Puedes quitar el enlace cuando quieras; tu página no se borra."
   ],
   "historial": [
+    {
+      "version": "3.53",
+      "nombre": "Editor de páginas",
+      "fecha": "2026-12-26",
+      "novedades": [
+        "Toca «editar página» para cambiar textos, colores, fotos y logo sin programar, viendo la página en celular o computadora.",
+        "Cada cambio guarda una versión: puedes volver a cualquiera de las últimas 20.",
+        "Descarga la página en un ZIP con las fotos adentro.",
+        "Cada negocio sale con su propio estilo y colores, y pasa una lista de calidad antes de mostrarse.",
+        "No inventa ingredientes, entregas, experiencia ni otros datos que no le diste."
+      ]
+    },
     {
       "version": "3.52",
       "nombre": "Taller de páginas web",

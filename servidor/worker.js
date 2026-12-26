@@ -17,6 +17,7 @@ import { normalizarSitio, renderizar } from './sitio/render.js';
 import { leerFicha, preguntaDe, fichaEnTexto, quiereYa, cancela, revisarSitio, fallosDeContenido, pendientes, faltantes, FICHA_VACIA } from './sitio/entrevista.js';
 import { camposDe, fotosDe, coloresDe, aplicarEdicion, tipoDeImagen } from './sitio/editor.js';
 import { ponerFotos, giroDe } from './sitio/fotos.js';
+import { DIRECCION, TOPE, TABLA as TABLA_PUBLICADOS, enlaceDe, enUnaPieza, quierePublicar } from './sitio/publicar.js';
 import { pulirSitio, revisarCalidad } from './sitio/calidad.js';
 import H_PROG from '../habilidades/programacion-profesional/SKILL.md';
 import H_WEB from '../habilidades/web-artifacts-builder/SKILL.md';
@@ -79,6 +80,7 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS sitios (chat TEXT PRIMARY KEY, datos TEXT NOT NULL DEFAULT '{}', anterior TEXT NOT NULL DEFAULT '', creado INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS sitios_versiones (id INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, datos TEXT NOT NULL, nota TEXT NOT NULL DEFAULT '', creado INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS sitios_versiones_chat ON sitios_versiones (chat, id)`,
+  TABLA_PUBLICADOS,
   `CREATE TABLE IF NOT EXISTS sitios_fotos (id TEXT PRIMARY KEY, tipo TEXT NOT NULL, datos TEXT NOT NULL, creado INTEGER NOT NULL)`,
 ];
 let esquemaListo = false;
@@ -2380,7 +2382,8 @@ async function editorSitio(url, req, env, h) {
   const chat = texto(b.chat || url.searchParams.get('chat'), 60), previo = chat && await sitioDe(env, chat), actual = previo && Array.isArray(previo.datos.secciones) ? previo.datos : null;
   if (!actual) return mal('En esta conversación todavía no hay una página del taller.', 404);
   const listaV = async () => (await env.DB.prepare('SELECT id, nota, creado FROM sitios_versiones WHERE chat = ?1 ORDER BY id DESC LIMIT 20').bind(chat).all()).results || [];
-  const todo = async s => { const versiones = await listaV(); return { campos: camposDe(s), colores: coloresDe(s), fotos: fotosDe(s), archivos: archivosSitio(s), version: versiones.length ? versiones[0].id : 0, versiones }; };
+  const publicada = () => env.DB.prepare('SELECT enlace, version, actualizado FROM sitios_publicados WHERE chat = ?1').bind(chat).first();
+  const todo = async s => { const versiones = await listaV(), p = await publicada(); return { publicado: p ? { url: DIRECCION + p.enlace, alDia: !!versiones.length && p.version === versiones[0].id } : null, pendientes: pendientes(s, actual.ficha || FICHA_VACIA).map(x => x.replace(/\*\*/g, '')), campos: camposDe(s), colores: coloresDe(s), fotos: fotosDe(s), archivos: archivosSitio(s), version: versiones.length ? versiones[0].id : 0, versiones }; };
   const sano = d => { const s = normalizarSitio(d, {}); s.carpeta = d.carpeta; return s; };
   if (req.method === 'GET') return json(await todo(sano(actual)), 200, h);
   const guardar = async (s, extra, nota) => {
@@ -2389,6 +2392,17 @@ async function editorSitio(url, req, env, h) {
     await env.DB.prepare('INSERT INTO mensajes (chat, rol, texto, modelo, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(chat, 'bod', texto(t, MAX_RESPUESTA), 'taller-web', ahora()).run();
     return json({ ok: true, texto: t, ...(await todo(s)) }, 200, h);
   };
+  /* Publicar: una copia fija de la versión guardada. Lo que se cambie después no sale hasta que se vuelva a publicar */
+  if (b.accion === 'quitar') { await env.DB.prepare('DELETE FROM sitios_publicados WHERE chat = ?1').bind(chat).run(); return json({ ok: true, publicado: null }, 200, h); }
+  if (b.accion === 'publicar') {
+    const s = sano(actual), v = (await listaV())[0], ya = await publicada(); if (s.numeroEjemplo) return mal('Falta tu WhatsApp: ponlo en «El negocio», guarda y publica. Sin él, los botones no llevan a ningún lado.');
+    if (v && b.version && +b.version !== v.id) return mal('Esta página cambió en otro aparato. Cierra el editor y ábrelo otra vez antes de publicar.', 409);
+    if (!ya && ((await env.DB.prepare('SELECT COUNT(*) n FROM sitios_publicados').first()) || {}).n >= TOPE) return mal('Ya hay ' + TOPE + ' páginas publicadas, que es el tope. Quita el enlace de una que no uses.', 409);
+    let enlace = ya && ya.enlace; if (!enlace) { enlace = enlaceDe(s.negocio); if (await env.DB.prepare('SELECT 1 x FROM sitios_publicados WHERE enlace = ?1').bind(enlace).first()) enlace += '-' + crypto.randomUUID().slice(0, 5); }
+    const html = enUnaPieza(archivosSitio(s), DIRECCION + enlace); if (html.length > 900000) return mal('La página pesa demasiado para publicarla.');
+    await env.DB.prepare('INSERT INTO sitios_publicados (enlace, chat, html, version, creado, actualizado) VALUES (?1, ?2, ?3, ?4, ?5, ?5) ON CONFLICT(chat) DO UPDATE SET html = ?3, version = ?4, actualizado = ?5').bind(enlace, chat, html, v ? v.id : 0, ahora()).run();
+    return json({ ok: true, publicado: { url: DIRECCION + enlace, alDia: true } }, 200, h);
+  }
   if (b.accion === 'volver') {
     const v = await env.DB.prepare('SELECT datos, creado FROM sitios_versiones WHERE id = ?1 AND chat = ?2').bind(+b.id || 0, chat).first(); if (!v) return mal('No encontré esa versión.', 404);
     const d = JSON.parse(v.datos); return guardar(sano(d), { dicho: d.dicho, ficha: d.ficha }, 'Volví a una versión anterior');
@@ -2415,7 +2429,7 @@ async function tallerWeb(req, env, ctx, h, b, chatId, pregunta, anotarPregunta, 
   };
   let it, ficha = null, dicho = '', pedido = pregunta;
   if (espera && cancela(pregunta)) { await soltar(); return null; }
-  it = intencionWeb(pregunta, { haySitio: !!actual, negocio: actual ? [actual.negocio, actual.lema, actual.descripcion].join(' ') : '' });
+  it = actual && !espera && quierePublicar(pregunta) ? { tipo: 'publicar' } : intencionWeb(pregunta, { haySitio: !!actual, negocio: actual ? [actual.negocio, actual.lema, actual.descripcion].join(' ') : '' });
   if (espera && (!it || it.tipo === 'editar')) {
     /* Contesta la entrevista (o habla de otra cosa: entonces no aporta ningún dato y sigue la charla normal) */
     if (/\?\s*$/.test(pregunta)) return null;
@@ -2434,6 +2448,7 @@ async function tallerWeb(req, env, ctx, h, b, chatId, pregunta, anotarPregunta, 
   const armar = (s, d, f, crear = false) => { const v = revisarSitio(s, { dicho: d, ficha: f || FICHA_VACIA }), giro = giroDe(f && f.tipo, s.negocio, d), x = crear ? pulirSitio(v.sitio, f, giro) : v.sitio; return { sitio: ponerFotos(x, s.sinFotos ? null : giro, crear || s.sinFotos ? null : actual), hechos: v.hechos }; };
   ctx.waitUntil((async () => {
     try {
+      if (it.tipo === 'publicar') return di('Para publicarla: toca **«editar página»** (junto a la página), abre **«Publicar con un enlace»** y toca **«Publicar»**. Ahí mismo copias el enlace, y puedes quitarlo cuando quieras.');
       if (it.tipo === 'deshacer') {
         const a = previo && previo.anterior; if (!a || !Array.isArray(a.secciones)) return di('No tengo una versión anterior de esta página para volver.');
         di('↩️ Vuelvo a la versión anterior…\n'); await entregar(deshacerSitio(a), { dicho: a.dicho, ficha: a.ficha }, actual, 'Deshacer'); return di('\n✅ Listo: la página quedó como antes.');
